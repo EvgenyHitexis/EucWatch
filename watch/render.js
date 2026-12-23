@@ -31,6 +31,11 @@ exports.draw = function (g, state) {
     box(r);text(target.label,(r[0]+r[2])/2,(r[1]+r[3])/2-size/2,size);
   }
   function controls(){layout.targets(state).forEach(button);}
+  function fitted(value,slot){put(value,slot,fittedSize(value,slot.size,slot.rect[2]-slot.rect[0]));}
+  function presetMessage(message){
+    if(message.reason){fitted(message.text,slots.preset_lines[0]);fitted(message.reason,slots.preset_lines[1]);}
+    else fitted(message.text,slots.preset_line);
+  }
   g.clear();
   if (!state.awake) return;
   slots=layout.slots(state);
@@ -57,12 +62,20 @@ exports.draw = function (g, state) {
       }
     }
   }else if (state.screen === 'presets') {
-    put('RIDING PRESETS',slots.title);
+    if(state.horn_feedback)put(state.horn_feedback.message,slots.banner_text);
+    else if(state.preset_message)presetMessage(state.preset_message);
+    else put('RIDING PRESETS',slots.title);
     var result=state.preset_attempt;
     if(result&&!result.pending)put('At attempt: actual/requested, now = fresh value',slots.note);
     layout.targets(state).forEach(function(target,index){
       button(target);
-      if(target.disabled)put(state.presets[index].configured?'Unavailable':'Unconfigured',slots.unavailable[index]);
+      if(target.disabled)put(state.presets_menu[index].reason,slots.unavailable[index]);
+      // The preset the wheel confirmed: black on a filled band.
+      if(target.payload.slot===state.confirmed_preset){
+        var mark=slots.confirmed[index],band=mark.rect,word=mark.text;
+        g.setColor(1);g.fillRect(band[0],band[1],band[2],band[3]);
+        g.setColor(0);g.setFont('Vector',word.size);g.setFontAlign(0,-1);g.drawString('Confirmed',(word.rect[0]+word.rect[2])/2,word.rect[1]);
+      }
     });
     if(result&&!result.pending&&!state.horn_feedback){
       var labels={pedal_sensitivity:'Sensitivity',dynamic_assist:'Assist',pedal_dip_compensation:'Dip'};
@@ -71,7 +84,7 @@ exports.draw = function (g, state) {
         if(current!==null&&current!==field.actual)line+=' now '+current;
         put(line,slots.results[index]);
       });
-    }else if(state.horn_feedback){var banner=slots.banner.rect;g.setColor(0);g.fillRect(banner[0],banner[1],banner[2],banner[3]);put(state.horn_feedback.message,slots.banner_text);}
+    }
   } else if (state.screen === 'settings') {
     var message=state.horn_feedback?state.horn_feedback.message:state.validation_error||(state.link_state==='stuck'?d.connection:state.wheel_link_error)||(state.settings_damaged?'Settings damaged':state.persistence_error?'Configuration needs review':'');
     put(message||'SETTINGS',message?slots.message:slots.title);controls();
@@ -106,9 +119,11 @@ exports.draw = function (g, state) {
     put('W '+d.watch_battery_percent+'%',slots.watch_battery);
     var tip=slots.battery_tip.rect;box(slots.battery.rect);g.fillRect(tip[0],tip[1],tip[2],tip[3]);
     if (d.charging) put('+',slots.charging);
-    put(d.speed,slots.speed); put('km/h',slots.speed_unit);
+    put(d.speed,slots.speed);
+    var said=!state.horn_feedback&&state.preset_message;
+    if(!said)put('km/h',slots.speed_unit);
     if(state.horn_feedback)put(state.horn_feedback.message,slots.message);
-    else if(state.preset_attempt){var attempt=state.preset_attempt,current=state.confirmed_preset;put(attempt.name+', '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!current?'Unconfirmed':attempt.status),slots.message);}
+    else if(said)presetMessage(said);
     else if(state.settings_damaged)put((state.settings_fallback==='standard'?'Standard':'Last good')+' settings in use',slots.message);
     put('PWM',slots.pwm_label); put(d.pwm+'%',slots.pwm);
     var divider=slots.divider.rect;g.setColor(1); g.drawLine(divider[0],divider[1],divider[2],divider[3]);

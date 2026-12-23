@@ -21,6 +21,11 @@ exports.create = function (options) {
   var alerts=require('sw-alerts').create({output:options.vibration_output,settings:config.alerts});
   var commandEvents=[],controlFeedback='',control=require('sw-preset-control').create({send:submit});
   var horn=require('sw-horn').create({send:submit});
+  // The Preset message {text,reason}. A confirmed one lasts 5 s while the confirmation does; a failed one, until the
+  // next button press or touch.
+  var presetMessage=null,messageKey='',confirmedAt=null;
+  var failures={'Confirmation timeout':'Wheel did not confirm','Submission timeout':'Sending timed out','Wheel session ended':'Wheel link ended',
+    'Saved configuration changed':'Presets were changed','Telemetry is stale, disconnected or recovery active':'Lost the wheel'};
   var viewModule=require('sw-view'),percent=viewModule.percent;
   var screenView=viewModule.create(options,{current:current,alerts:alerts,control:control,editor:editor,alertEditor:alertEditor,horn:horn,
     transportStatus:transportStatus,disconnectAvailable:disconnectAvailable}),view=screenView.view;
@@ -33,9 +38,24 @@ exports.create = function (options) {
     control.tick(clock.now(),{fresh:fresh(),session:session,revision:config.revision,recovery:recovery});
     var result=control.view(),attempt=result.attempt,key=attempt?attempt.id+':'+attempt.status+':'+!!result.confirmed:'';
     if(attempt&&key!==controlFeedback){controlFeedback=key;feedback=attempt.name+', '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!result.confirmed?'Unconfirmed':attempt.status);}
+    followPreset(result);
     var previous=horn.view();horn.tick(clock.now(),session);
     if(previous&&!horn.view()&&feedback===previous.message)feedback='';
     if(horn.view())feedback=horn.view().message;
+  }
+  function followPreset(result){
+    var attempt=result.attempt;if(!attempt)return;
+    var status=attempt.pending?'Applying':attempt.status,key=attempt.id+':'+status;
+    if(key!==messageKey){
+      messageKey=key;confirmedAt=status==='Confirmed'?clock.now():null;
+      presetMessage={text:attempt.name+', '+status,reason:attempt.pending||status==='Confirmed'?null:failures[attempt.reason]||'Could not send'};
+    }
+    if(confirmedAt!==null&&(!result.confirmed||clock.now()-confirmedAt>=5-0.000000001)){presetMessage=null;confirmedAt=null;}
+  }
+  // A button press or touch.
+  function dismissMessage(){
+    if(control.pending())presetMessage={text:control.view().attempt.name+', Applying',reason:null};
+    else if(confirmedAt===null)presetMessage=null;
   }
   function requestHorn(){
     var reason=recovery?'recovery mode':control.pending()?'preset applying':!awake||!fresh()?'connection unavailable':!options.command_output?'control transport unavailable':null;
@@ -76,7 +96,7 @@ exports.create = function (options) {
   // What the screen state is built from, as it stands now.
   function current(){
     return {session:session,connected:connected,fresh:fresh(),established:established,awake:awake,screen:screen,recovery:recovery,
-      button_down:buttonDown,wake_cycle:wakeCycle,feedback:feedback,telemetry:telemetry,last_valid:lastValid,watch_battery:watchBattery,
+      button_down:buttonDown,wake_cycle:wakeCycle,feedback:feedback,preset_message:presetMessage,telemetry:telemetry,last_valid:lastValid,watch_battery:watchBattery,
       command_events:commandEvents,config:config,persistence_error:persistenceError,settings_fallback:settingsFallback,validation_error:validationError,
       devices:devices,wheel_link_error:wheelLinkError,valid_frames:validFrames,rejected_frames:rejectedFrames,parser:parser,
       received_at:receivedAt,recovery_in:recoveryIn()};
@@ -119,6 +139,7 @@ exports.create = function (options) {
       payload = payload || {};
       core.tick();
       var before=screen;
+      if(name==='interact'||name==='swipe')dismissMessage();
       // Link events from the transport: they change connection state, never the screen.
       if (name === 'session_start') resetSession();
       else if (name === 'connected') { if (payload.session === session) { connected = true; established = true; awake = true; } }
@@ -136,6 +157,7 @@ exports.create = function (options) {
         }else if(payload.direction==='right'&&screen==='presets')screen='dashboard';
       } } else if (name === 'sleep') { if (awake && screen === 'settings') awake = false; }
       else if (name === 'button_down') { if (!buttonDown) {
+        dismissMessage();
         buttonDown = true; buttonStarted = clock.now(); wakeCycle = !awake; awake = true;
         if(wakeCycle)feedback='Wake only';else requestHorn();
       } } else if (name === 'button_up') { buttonDown = false; wakeCycle = false; buttonStarted = null; }
@@ -161,7 +183,7 @@ exports.create = function (options) {
         if(edited&&(edited.leave||saveEditor(edited.save))){leaveEditor();screen='preset_slots';}
       }
       else if(name==='preset_apply'){
-        if(control.pending()){feedback='Preset already applying';return view();}
+        if(control.pending()){feedback='Preset already applying';presetMessage={text:feedback,reason:null};return view();}
         if(typeof payload.slot!=='number'||Math.floor(payload.slot)!==payload.slot||payload.slot<1||payload.slot>4)throw new Error('A fixed preset slot is required');
         var preset=config.presets[payload.slot-1];
         if(!preset.configured)throw new Error('Preset slot is unconfigured');

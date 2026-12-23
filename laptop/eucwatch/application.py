@@ -17,6 +17,7 @@ from .configuration import (
 from .control import PresetControl
 from .horn import HornRequests
 from .persistence import SAVE_FAILED, ConfigStore, MemoryStore
+from .preset_message import PresetMessage
 from .protocol import CHARACTERISTIC, decode, decode_settings
 from .recording import Replay
 from .simulator import Simulator
@@ -116,6 +117,7 @@ class Application:
         self.live_link: Callable[[], tuple[str, str | None]] | None = None
         self.command_events: list[dict[str, Any]] = []
         self.control = PresetControl(self._submit_control, self._control_event)
+        self.preset_message = PresetMessage()
         self.simulated_receipts: list[dict[str, Any]] = []
         self.control_status: tuple[int, str] | None = None
         self.horn = HornRequests(self._control_event)
@@ -248,6 +250,7 @@ class Application:
             )
         self.confirmed_preset = deepcopy(self.control.confirmed) if self.control.confirmed and self.control.confirmed["kind"] == "preset" else None
         attempt = self.control.attempt
+        self.preset_message.follow(attempt, self.control.confirmed is not None, self.elapsed())
         if attempt is not None:
             status = (attempt["id"], attempt["status"])
             if status != self.control_status:
@@ -469,6 +472,7 @@ class Application:
     def _preset_apply(self, name: str, payload: dict[str, Any]) -> bool | None:
         slot = presets.validate_slot(payload.get("slot"))
         if self.control.pending:
+            self.preset_message.refuse("Preset already applying")
             return IGNORED
         preset = self.config["presets"][slot - 1]
         if not preset["configured"]:
@@ -525,6 +529,7 @@ class Application:
             self.feedback = self.horn.feedback["message"]
 
     def _swipe(self, name: str, payload: dict[str, Any]) -> None:
+        self.preset_message.dismiss()
         self.face.swipe(payload, self.config)
 
     def _alerts_begin(self, name: str, payload: dict[str, Any]) -> None:
@@ -590,6 +595,7 @@ class Application:
 
     def _button_down(self, name: str, payload: dict[str, Any]) -> None:
         if not self.face.button_down:
+            self.preset_message.dismiss()
             self.face.press(self.elapsed())
             if self.face.wake_cycle:
                 self.feedback = "Wake only"
@@ -600,7 +606,8 @@ class Application:
         self.face.release()
 
     def _interact(self, name: str, payload: dict[str, Any]) -> None:
-        pass
+        if name == "interact":
+            self.preset_message.dismiss()
 
     ACTIONS: ClassVar[dict[str, ActionDeclaration]] = {
         "live_start": ActionDeclaration(_live_start, replay=True, internal=True),
@@ -744,6 +751,29 @@ class Application:
     def fresh(self) -> bool:
         return self.wheel.fresh(self.elapsed())
 
+    def _menu_slot(self, preset: dict[str, Any], live: bool) -> dict[str, Any]:
+        """One slot of the Preset menu: whether it can be used now, and if not, why."""
+        reason = None
+        if not preset["configured"]:
+            reason = "Not set up"
+        elif (
+            not live
+            or self.face.recovery
+            or self.mode not in ("simulator", "live")
+            or (self.mode == "live" and self._command_adapter() is None)
+        ):
+            reason = "No wheel"
+        elif self.control.pending:
+            reason = "Busy"
+        return {
+            "id": preset["id"],
+            "name": preset["name"],
+            "configured": preset["configured"],
+            "available": reason is None,
+            "reason": reason,
+            "revision": self.config["revision"],
+        }
+
     def view(self) -> dict[str, Any]:
         self.tick()
         live = self.fresh()
@@ -770,35 +800,16 @@ class Application:
             "confirmed_preset": None if self.confirmed_preset is None else self.confirmed_preset["slot"],
             "link_state": link_state,
             "link_reason": link_reason,
-            # Shared with the watch view; inert until their behavior is built.
+            # Shared with the watch view; inert until its behavior is built.
             "alert_signs": [],
-            "preset_message": None,
+            "preset_message": self.preset_message.view(),
             "settings_damaged": self.settings_fallback is not None,
             "settings_fallback": self.settings_fallback,
             "preset_attempt": self.control.view(),
             "actual_settings": deepcopy(self.control.actual),
             "command_events": deepcopy(self.command_events),
             "horn_feedback": deepcopy(self.horn.feedback),
-            "presets_menu": [
-                {
-                    "id": preset["id"],
-                    "name": preset["name"],
-                    "configured": preset["configured"],
-                    "available": bool(
-                        preset["configured"]
-                        and live
-                        and not self.control.pending
-                        and not self.face.recovery
-                        and self.mode in ("simulator", "live")
-                        and (
-                            self.mode == "simulator"
-                            or self._command_adapter() is not None
-                        )
-                    ),
-                    "revision": self.config["revision"],
-                }
-                for preset in self.config["presets"]
-            ],
+            "presets_menu": [self._menu_slot(preset, live) for preset in self.config["presets"]],
             "persistence_error": self.persistence_error,
             "vibration": self.alerts.view(),
             "replay": None if self.replay is None else self.replay.status(),

@@ -46,8 +46,9 @@ exports.targets=function(state,options){
   // Back does what a swipe up does here.
   if(state.screen==='connection')return state.link_state==='none_found'?
     [target([12,130,228,176],'Try again','transport_toggle'),target([12,182,228,228],'Back','swipe',{direction:'up'})]:state.devices.map(function(device,index){return target([8,40+index*38,232,74+index*38],device.name,'device_select',{id:device.id});});
-  if(state.screen==='presets')return state.presets.map(function(preset,index){var detail=state.preset_attempt&&!state.preset_attempt.pending&&!state.horn_feedback,x=9+(index%2)*115,y=(detail?43:36)+Math.floor(index/2)*(detail?81:98);
-    return {rect:[x,y,x+105,y+(detail?71:90)],size:14,label:preset.name,action:'preset_apply',payload:{slot:preset.id},disabled:!state.presets_menu[index].available};});
+  // The buttons never move: the message stands above them and an attempt's readings below.
+  if(state.screen==='presets')return state.presets.map(function(preset,index){var x=9+(index%2)*115,y=43+Math.floor(index/2)*81;
+    return {rect:[x,y,x+105,y+71],size:14,label:preset.name,action:'preset_apply',payload:{slot:preset.id},disabled:!state.presets_menu[index].available};});
   return [];
 };
 exports.hit=function(state,x,y,options){var targets=exports.targets(state,options),i,r;for(i=0;i<targets.length;i++){r=targets[i].rect;if(!targets[i].disabled&&x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return targets[i];}return null;};
@@ -70,9 +71,11 @@ exports.slots=function(state){
     return {heading:[slot(60,8,180,12,0,state.preset_page===3?9:undefined),slot(60,23,180,12)],
       notice:[slot(60,8,180,10,0,23),slot(60,23,180,10,0,23)],position:row(49,12)};
   }
-  if(state.screen==='presets')return {title:row(10,15),note:slot(0,28,240,8),
-    results:[slot(0,200,240,9),slot(0,212,240,9),slot(0,224,240,9)],
+  // A Preset message is one line, or two when it gives a reason.
+  if(state.screen==='presets')return {title:row(10,15),preset_line:row(10,16),preset_lines:[row(3,16),row(22,16)],note:slot(0,199,240,8),
+    results:[slot(0,208,240,9),slot(0,218,240,9),slot(0,228,240,9)],
     unavailable:exports.targets(state).map(function(target){var r=target.rect;return slot(r[0],r[3]-18,r[2],10);}),
+    confirmed:exports.targets(state).map(function(target){var r=target.rect;return {rect:[r[0]+3,r[3]-20,r[2]-3,r[3]-3],text:slot(r[0],r[3]-18,r[2],12)};}),
     banner:mark(0,0,239,31),banner_text:row(10,11)};
   if(state.screen==='settings')return {title:row(10,15),message:row(10,10)};
   if(state.screen==='alerts')return {title:slot(56,6,184,12),title_over_message:slot(56,2,184,12),
@@ -87,6 +90,8 @@ exports.slots=function(state){
   return {wheel_name:slot(12,9,120,11,-1),watch_battery:slot(192,9,228,11,1),
     battery:mark(179,8,189,20),battery_tip:mark(182,5,186,7),charging:slot(163,7,173,13,1),
     speed:row(33,69),speed_unit:row(110,12),message:row(121,10),
+    // A Preset message takes the place of the speed's unit.
+    preset_line:row(111,16),preset_lines:[row(103,14),row(117,14)],
     pwm_label:slot(13,145,60,13,-1),pwm:slot(100,132,228,33,1),divider:mark(12,176,228,176),
     wheel_battery:slot(12,182,130,18,-1),cell_voltage:slot(130,187,228,13,1),wheel_battery_dim:mark(12,180,228,203),
     stale_frame:mark(8,210,232,233),connection:row(215,12),
