@@ -118,5 +118,10 @@ exports.draw = function (g, state) {
     if (!state.fresh) box(slots.stale_frame.rect);
     put(d.connection,slots.connection);
   }
+  // While the side button is held: the time left before recovery, over the top of any screen, in the preset menu's banner.
+  if(state.recovery_in){
+    var top=layout.slots({awake:true,screen:'presets',presets:[]}),band=top.banner.rect;
+    g.setColor(0);g.fillRect(band[0],band[1],band[2],band[3]);put('Recovery in '+state.recovery_in,top.banner_text,18);
+  }
   g.flip();
 };

@@ -67,13 +67,19 @@ exports.create = function (options) {
     if((name==='swipe'||name.indexOf('preset_')===0)&&state.request){copy.editor_id=state.request.id;if(state.input)copy.entry_id=state.input.id;}
     return copy;
   }
+  // Whole seconds left before a held button opens recovery, from the fifth second of the hold; otherwise null.
+  function recoveryIn(){
+    if(!buttonDown||recovery)return null;
+    var held=clock.now()-buttonStarted+0.000000001;
+    return held>=5&&held<30?Math.ceil(30-held):null;
+  }
   // What the screen state is built from, as it stands now.
   function current(){
     return {session:session,connected:connected,fresh:fresh(),established:established,awake:awake,screen:screen,recovery:recovery,
       button_down:buttonDown,wake_cycle:wakeCycle,feedback:feedback,telemetry:telemetry,last_valid:lastValid,watch_battery:watchBattery,
       command_events:commandEvents,config:config,persistence_error:persistenceError,settings_fallback:settingsFallback,validation_error:validationError,
       devices:devices,wheel_link_error:wheelLinkError,valid_frames:validFrames,rejected_frames:rejectedFrames,parser:parser,
-      received_at:receivedAt};
+      received_at:receivedAt,recovery_in:recoveryIn()};
   }
   function updateAlerts(){alerts.evaluate(clock.now(),{fresh:fresh(),pwm:telemetry?telemetry.pwm_percent:null,speed:telemetry?Math.abs(telemetry.speed_kmh):null,battery:telemetry?percent(telemetry.voltage_V):null});}
   core = {
