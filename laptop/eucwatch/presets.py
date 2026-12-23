@@ -20,7 +20,7 @@ ENTRY_ACTIONS = ('preset_input_key', 'preset_input_page', 'preset_input_accept',
 ACTIONS = ('preset_update', 'preset_cancel', 'preset_save', 'preset_include_dip', 'preset_page',
            'preset_input_begin') + ENTRY_ACTIONS
 NAME_KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-NUMBER_KEYS = ('1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', '<')
+NUMBER_KEYS = ('1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Del')
 NAME_LENGTH = 24
 _LOW, _HIGH = WHOLE_PERCENTAGE
 PERCENTAGE_LENGTH = len(str(_HIGH))
@@ -83,6 +83,8 @@ class PresetEditor:
       it clears the reason first. Raises ValueError for a refused action. Returns None,
       {'leave': True}, or {'save': replacement} for the caller to persist; a refused Save
       sets the reason and returns None.
+    - A number entry opens on the present value, which the first digit replaces; Del and Clear
+      edit it instead.
     - swipe(payload): left/right turn the field page unless an entry is open; up closes the
       entry, otherwise returns True so the caller leaves the editor.
     - view(persistence_error): the complete editor view, keyed as the Application publishes it.
@@ -95,6 +97,7 @@ class PresetEditor:
         self._draft: dict[str, Any] | None = None
         self._page = 0
         self._input: dict[str, Any] | None = None
+        self._untouched = False  # a number entry with no key since it opened
         self._short_reason = ''
 
     def open(self, config: dict[str, Any], slot: Any) -> None:
@@ -223,6 +226,7 @@ class PresetEditor:
         field = FIELDS[self._page]
         self._input = {'id': self._next_entry_id, 'field': field, 'text': str(self._draft[field]),
                        'letters': 0, 'lowercase': False}
+        self._untouched = field != 'name'
         self._next_entry_id += 1
 
     def _input_page(self, delta: Any) -> None:
@@ -236,15 +240,18 @@ class PresetEditor:
         entry = self._input
         if key == 'Clear':
             entry['text'] = ''
-        elif key == '<':
+        elif key == 'Del':
             entry['text'] = entry['text'][:-1]
         elif key == 'a/A' and entry['field'] == 'name':
             entry['lowercase'] = not entry['lowercase']
         elif key in _keys(entry) or (key == ' ' and entry['field'] == 'name'):
+            if self._untouched:
+                entry['text'] = ''
             if len(entry['text']) < (NAME_LENGTH if entry['field'] == 'name' else PERCENTAGE_LENGTH):
                 entry['text'] += key
         else:
             raise ValueError('Invalid preset input key')
+        self._untouched = False
 
     def _accept_input(self) -> None:
         assert self._input is not None and self._draft is not None

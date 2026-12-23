@@ -153,7 +153,7 @@ exports.create = function (options) {
           if(screen==='preset_slots')screen='settings';
           else if(screen==='threshold'){alertEditor.action('threshold_cancel');screen=alertScreen();}
           else if(screen==='alerts'){alertEditor.close();screen=alertScreen();}
-          else if(screen==='settings'||screen==='connection')screen='dashboard';
+          else if(screen==='settings'||screen==='connection'||screen==='presets')screen='dashboard';
         }else if(payload.direction==='right'&&screen==='presets')screen='dashboard';
       } } else if (name === 'sleep') { if (awake && screen === 'settings') awake = false; }
       else if (name === 'button_down') { if (!buttonDown) {

@@ -91,7 +91,7 @@ class PresetEditorModuleTests(unittest.TestCase):
         view = self.editor.view()
         self.assertEqual((view['preset_previous_page'], view['preset_next_page']), (2, 0))
         self.act('preset_input_begin')
-        self.assertEqual(self.editor.view()['preset_keys'], ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', '<'])
+        self.assertEqual(self.editor.view()['preset_keys'], ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Del'])
         with self.assertRaisesRegex(ValueError, 'Invalid preset input key'):
             self.act('preset_input_key', key='A')
 

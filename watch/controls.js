@@ -19,7 +19,7 @@ exports.targets=function(state,options){
       rows=rows.concat(state.preset_keys.map(function(key,index){var x=12+index%(isNameEntry?4:3)*(isNameEntry?56:74),y=(isNameEntry?44:52)+Math.floor(index/(isNameEntry?4:3))*(isNameEntry?38:35);return target([x,y,x+(isNameEntry?48:68),y+32],key,'preset_input_key',{key:key});}));
       if(isNameEntry)rows=rows.concat([
         target([12,158,52,190],'a/A','preset_input_key',{key:'a/A'}),target([56,158,96,190],'Space','preset_input_key',{key:' '}),
-        target([100,158,140,190],'Clear','preset_input_key',{key:'Clear'}),target([144,158,184,190],'<','preset_input_key',{key:'<'}),
+        target([100,158,140,190],'Clear','preset_input_key',{key:'Clear'}),target([144,158,184,190],'Del','preset_input_key',{key:'Del'}),
         target([188,158,228,190],(input.letters+1)+'/3','preset_input_page',{delta:1})]);
       if(field==='pedal_dip_compensation')rows.push(target([144,4,228,44],state.preset_draft.dip_included?'Included':'Omitted','preset_include_dip',{included:!state.preset_draft.dip_included}));
     }else{
@@ -40,7 +40,7 @@ exports.targets=function(state,options){
       target([12,196,116,236],'Cancel','alerts_cancel'),target([124,196,228,236],'Save','alerts_save')]);
   }
   if(state.screen==='threshold'){
-    return require('sw-alert-editor').keys.map(function(key,index){var x=12+(index%3)*74,y=52+Math.floor(index/3)*35;return target([x,y,x+68,y+32],key==='backspace'?'<':key,'threshold_key',{key:key});}).concat([
+    return require('sw-alert-editor').keys.map(function(key,index){var x=12+(index%3)*74,y=52+Math.floor(index/3)*35;return target([x,y,x+68,y+32],key==='backspace'?'Del':key,'threshold_key',{key:key});}).concat([
       target([12,196,116,236],'Cancel','threshold_cancel'),target([124,196,228,236],'Set value','threshold_done')]);
   }
   // Back does what a swipe up does here.
@@ -61,15 +61,16 @@ exports.slots=function(state){
   function row(top,size,chars){return slot(12,top,228,size,0,chars);}
   function mark(left,top,right,bottom){return {rect:[left,top,right,bottom]};}
   if(state.recovery)return {title:row(90,24),notice:row(125,12)};
-  if(state.screen==='preset_slots')return {title:row(7,15),error:row(7,10,38)};
+  // A refusal's reason takes up to as many lines as its slots, broken between words.
+  if(state.screen==='preset_slots')return {title:row(7,15),notice:[row(1,10,38),row(11,10,38),row(21,10,38)]};
   if(state.screen==='preset_editor'){
     if(state.preset_input){
       var dip=state.preset_input.field==='pedal_dip_compensation',right=dip?136:228,chars=dip?24:38;
-      return {label:slot(12,2,right,12),notice:[slot(12,1,right,10,0,chars),slot(12,13,right,10,0,chars)],
-        value:slot(12,21,right,20),value_with_notice:slot(12,26,right,16)};
+      return {label:slot(12,2,right,12),notice:[slot(12,0,right,10,0,chars),slot(12,10,right,10,0,chars),slot(12,20,right,10,0,chars)],
+        value:slot(12,21,right,20),value_with_notice:slot(12,30,right,14)};
     }
     return {heading:[slot(60,8,180,12,0,state.preset_page===3?9:undefined),slot(60,23,180,12)],
-      notice:[slot(60,8,180,10,0,23),slot(60,23,180,10,0,23)],position:row(49,12)};
+      notice:[slot(60,8,180,10,0,23),slot(60,18,180,10,0,23),slot(60,28,180,10,0,23),slot(60,38,180,10,0,23)],position:row(49,12)};
   }
   // A Preset message is one line, or two when it gives a reason.
   if(state.screen==='presets')return {title:row(10,15),preset_line:row(10,16),preset_lines:[row(3,16),row(22,16)],note:slot(0,199,240,8),
@@ -79,7 +80,7 @@ exports.slots=function(state){
     banner:mark(0,0,239,31),banner_text:row(10,11)};
   if(state.screen==='settings')return {title:row(10,15),message:row(10,10)};
   if(state.screen==='alerts')return {title:slot(56,6,184,12),title_over_message:slot(56,2,184,12),
-    message:[slot(56,16,184,10,0,23),slot(56,27,184,10,0,23),slot(56,38,184,10,0,23)],
+    message:[slot(56,15,184,9,0,23),slot(56,24,184,9,0,23),slot(56,33,184,9,0,23),slot(56,42,184,9,0,23)],
     position:slot(56,24,184,12),lost_note:row(111,14)};
   if(state.screen==='threshold')return {title:row(2,12),title_over_notice:row(1,12),notice:row(14,10),
     value:row(20,20),value_under_notice:row(27,20)};

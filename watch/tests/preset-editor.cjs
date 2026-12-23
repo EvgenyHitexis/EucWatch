@@ -88,7 +88,7 @@ function editing(slot=1){
   act('preset_input_begin');assert.deepEqual(keys(),'ABCDEFGHIJKL'.split(''));act('preset_input_key',{key:'Clear'});
   act('preset_input_page',{delta:1});act('preset_input_key',{key:'a/A'});
   assert.deepEqual(keys(),['m','n','o','p','q','r','s','t','u','v','w','x']);
-  type('mno p');act('preset_input_key',{key:'<'});
+  type('mno p');act('preset_input_key',{key:'Del'});
   assert.equal(view().input.text,'mno ');
   act('preset_input_page',{delta:-1});act('preset_input_page',{delta:-1});
   assert.equal(view().input.letters,2);
@@ -98,14 +98,14 @@ function editing(slot=1){
   assert.throws(()=>act('preset_input_page',{delta:2}),/Invalid name keypad page/);
   act('preset_input_accept');act('preset_page',{page:1});act('preset_input_begin');
   assert.deepEqual(view().input,{id:2,field:'pedal_sensitivity',text:'0',letters:0,lowercase:false});
-  assert.deepEqual(keys(),['1','2','3','4','5','6','7','8','9','Clear','0','<']);
-  type('1234');assert.equal(view().input.text,'012');
+  assert.deepEqual(keys(),['1','2','3','4','5','6','7','8','9','Clear','0','Del']);
+  type('1234');assert.equal(view().input.text,'123','the first digit replaces the value shown');
   assert.throws(()=>act('preset_input_key',{key:' '}),/Invalid preset input key/,'a percentage has no space');
   assert.throws(()=>act('preset_input_page',{delta:1}),/Invalid name keypad page/);
   act('preset_input_key',{key:'Clear'});type('101');act('preset_input_accept');
   assert.equal(view().input.text,'101','an invalid entry stays open beside its reason');
   assert.equal(view().request.reason,'Error: Pedal sensitivity: enter a whole percentage 0-100');
-  act('preset_input_key',{key:'<'});
+  act('preset_input_key',{key:'Del'});
   assert.equal(view().request.reason,'','the next editor action clears the reason');
   act('preset_input_accept');
   assert.equal(view().draft.pedal_sensitivity,10);assert.equal(view().draft.name,'mno 01234567890123456789');

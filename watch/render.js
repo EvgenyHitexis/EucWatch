@@ -1,5 +1,5 @@
 /* Original 240x240, 1-bpp presentation; Canvas layout carried to Espruino Graphics.
-   The alert editor keeps its title above a message, wrapped at spaces into up to three 23-character lines, and the
+   Both editors wrap a refusal's reason at spaces. The alert editor keeps its title above it, and the
    threshold keypad keeps the alert's name above "Invalid threshold", as the laptop Canvas does (frontend/src/main.ts). */
 exports.draw = function (g, state) {
   var d = state.dashboard, i, x, y, layout = require('sw-controls'), slots;
@@ -20,6 +20,9 @@ exports.draw = function (g, state) {
     }
     return lines;
   }
+  function wrapped(value,lines){wrap(value,lines[0].chars,lines.length).forEach(function(line,index){put(line,lines[index]);});}
+  // A reason as the screens word it: a failed save in its short form, without "Error: ".
+  function plain(reason){return (reason||'').replace(require('sw-configuration').saveFailed+'Error: ','Save failed: ').replace(/^Error: /,'');}
   // Every position comes from sw-controls: put() draws value in a text slot, box() outlines a rect.
   function put(value,slot,size,ink){
     var r=slot.rect;
@@ -46,23 +49,23 @@ exports.draw = function (g, state) {
   slots=layout.slots(state);
   if (state.recovery) { put('RECOVERY',slots.title); put('Wheel controls unavailable',slots.notice); g.flip(); return; }
   if(state.screen==='preset_slots'){
-    if(state.persistence_error)put(state.persistence_error.slice(0,slots.error.chars),slots.error);else put('PRESETS',slots.title);
+    if(state.persistence_error)wrapped(plain(state.persistence_error),slots.notice);else put('PRESETS',slots.title);
     controls();
   }else if(state.screen==='preset_editor'){
     var slot=state.preset_draft,page=state.preset_page,labels=require('sw-preset-editor').labels;
     if(slot){
-      var notice=(state.validation_error||state.persistence_error||'').replace(require('sw-configuration').saveFailed+'Error: ','Save failed: ').replace(/^Error: /,'');
+      var notice=plain(state.validation_error||state.persistence_error);
       controls();
       if(state.preset_input){
         notice=notice.replace(/^.*: enter a whole percentage 0-100$/,'Enter whole % (0-100)');
         var input=state.preset_input,dip=input.field==='pedal_dip_compensation';
-        if(notice){var first=slots.notice[0],second=slots.notice[1];put(notice.slice(0,first.chars),first);put(notice.slice(first.chars,first.chars+second.chars),second);}
+        if(notice)wrapped(notice,slots.notice);
         else put(dip?'Pedal dip %':labels[page],slots.label);
         var value=notice?slots.value_with_notice:slots.value;
         put(input.text||'-',value,fittedSize(input.text||'-',value.size,value.rect[2]-value.rect[0]));
       }else{
-        var heading=notice||labels[page],lines=notice?slots.notice:slots.heading,split=lines[0].chars||heading.length;
-        put(heading.slice(0,split),lines[0]);put(heading.slice(split,notice?split+lines[1].chars:undefined),lines[1]);
+        if(notice)wrapped(notice,slots.notice);
+        else{var lines=slots.heading,split=lines[0].chars||labels[page].length;put(labels[page].slice(0,split),lines[0]);put(labels[page].slice(split),lines[1]);}
         put('SLOT '+slot.id+' - '+(page+1)+'/4',slots.position);
       }
     }
@@ -97,7 +100,7 @@ exports.draw = function (g, state) {
     var name=['pwm','speed','battery','lost'][state.alert_page],label=require('sw-configuration').alertDefinitions[name].label;
     controls();
     var message=state.validation_error||state.persistence_error||(state.vibration.output_error?'Vibration output unavailable':'')||(state.horn_feedback?state.horn_feedback.message:'');
-    if(message){put(label,slots.title_over_message);wrap(message.replace(/^Error: /,''),slots.message[0].chars,slots.message.length).forEach(function(line,index){put(line,slots.message[index]);});}
+    if(message){put(label,slots.title_over_message);wrapped(plain(message),slots.message);}
     else {put(label,slots.title);put((state.alert_page+1)+'/4',slots.position);}
     if(name==='lost')put('1 short pulse',slots.lost_note);
   }else if(state.screen==='threshold'){
