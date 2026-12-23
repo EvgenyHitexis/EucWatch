@@ -9,7 +9,7 @@ exports.create=function(options){
       if(row.phase==='stop'){off('scheduler');return;}
       if(row.phase!=='start'||(row.duration_s!==0.15&&row.duration_s!==0.5))throw new Error('Unsupported motor pulse');
       if(on)throw new Error('Motor output already active');
-      try{options.write(1);on=true;record(true,'scheduler');}
+      try{options.write(1);on=true;record(true,'scheduler');error=null;}
       catch(exception){error=String(exception);try{options.write(0);}catch(ignored){}throw exception;}
       timer=options.timers.setTimeout(function(){timer=null;off('deadline');},row.duration_s*1000);
     },stop:function(){stopped=true;off('shutdown');options.write(0);},
