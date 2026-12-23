@@ -65,7 +65,7 @@ function environment(){
       // Synthetic variable-width glyph metrics at the native Graphics boundary.
       stringWidth(value){return Array.from(String(value)).reduce((width,character)=>width+(character==='W'?1:character==='i'?.25:.55)*this.font,0);},
       setPixel(x,y,value){const n=y*240+x;const bytes=new Uint8Array(this.buffer);if(value)bytes[n>>3]|=1<<(n&7);else bytes[n>>3]&=~(1<<(n&7));return this;},
-      drawString(value,x,y){assert.match(String(value),/^[\x00-\x7f]*$/,'the watch font has only plain ASCII: '+JSON.stringify(value));this.ops.push({kind:'text',value,x,y,size:this.font,align:this.align,width:this.stringWidth(value)});return this;},
+      drawString(value,x,y){assert.match(String(value),/^[\x00-\x7f]*$/,'the watch font has only plain ASCII: '+JSON.stringify(value));this.ops.push({kind:'text',value,x,y,size:this.font,align:this.align,width:this.stringWidth(value),...(this.color===0?{color:0}:{})});return this;},
       drawRect(x1,y1,x2,y2){this.ops.push({kind:'rect',x1,y1,x2,y2});return this;},
       fillRect(x1,y1,x2,y2){this.ops.push({kind:'fill',x1,y1,x2,y2});return this;},
       drawLine(x1,y1,x2,y2){this.ops.push({kind:'line',x1,y1,x2,y2});return this;}};
@@ -172,7 +172,7 @@ function frame(fields={}){
 function svg(ops,style){
   assert.ok(style==='regression'||style==='touch-layout','unknown SVG style '+style);
   const escape=style==='touch-layout'?value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'):value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;');
-  const body=ops.map(op=>op.kind==='text'?`<text x="${op.x}" y="${op.y+op.size}" font-size="${op.size}" text-anchor="${op.align===-1?'start':op.align===1?'end':'middle'}">${escape(op.value)}</text>`:op.kind==='line'?`<line x1="${op.x1}" y1="${op.y1}" x2="${op.x2}" y2="${op.y2}" stroke="white"/>`:`<rect x="${op.x1}" y="${op.y1}" width="${op.x2-op.x1}" height="${op.y2-op.y1}" fill="${op.kind==='fill'?'white':'none'}" stroke="white"/>`).join('\n');
+  const body=ops.map(op=>op.kind==='text'?`<text x="${op.x}" y="${op.y+op.size}" font-size="${op.size}"${op.color===0?' fill="black"':''} text-anchor="${op.align===-1?'start':op.align===1?'end':'middle'}">${escape(op.value)}</text>`:op.kind==='line'?`<line x1="${op.x1}" y1="${op.y1}" x2="${op.x2}" y2="${op.y2}" stroke="white"/>`:`<rect x="${op.x1}" y="${op.y1}" width="${op.x2-op.x1}" height="${op.y2-op.y1}" fill="${op.kind==='fill'?'white':'none'}" stroke="white"/>`).join('\n');
   const open=style==='touch-layout'?'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240">':'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">';
   return `${open}<rect width="240" height="240" fill="black"/><g fill="white" font-family="sans-serif">${body}</g></svg>\n`;
 }

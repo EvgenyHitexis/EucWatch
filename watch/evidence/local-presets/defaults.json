@@ -1266,24 +1266,24 @@
     }
   ],
   "source_sha256": {
-    "watch/alert-editor.js": "f94e916eb34f525d87d3e13db1c12d47e7cad053993a84b626bf636cd76a6d9c",
-    "watch/alerts.js": "37e778e87f1cf7c4224a3b87a1dd4982a84095cf5d24f0378aab162f3edd0e99",
-    "watch/app.js": "bd5b216ced0d38653f39685026130eca77e7bce8389d075c8cabb9beae0c6f31",
+    "watch/alert-editor.js": "eb66a7aa4e115437c68f15c63e1d7c9ccda815d0064529bbb7bc2c4b8b2606e9",
+    "watch/alerts.js": "3f54e76528dba7df7f90c38c675a91f397932fc36ede2d65bcb067119d8f6123",
+    "watch/app.js": "236c556be94eac4ea7e79830851303370f32484e9ab55295101df4893b963c39",
     "watch/boot.js": "9327fe457d1681e60f5d93fee6428a2d8433938b5aeec4b73e7aa2637c134ef3",
     "watch/configuration.js": "e8cb0e57f65da71213b44000ee0e5a2d9e7172687f9d95a5d5b9a4417263acd2",
-    "watch/controls.js": "0149b6d7fda2fea79e61f7b868356674f8337253b00a9e22b2f7ee5d30a1664d",
+    "watch/controls.js": "81e26bd35e9c0951599c355d4a7ecede74ee6d3911c528053e6a64f519b82279",
     "watch/display.js": "6471e8383ad163f9bae99a7e711bddd4a4a377deccf2e54191175d006de5f4ae",
     "watch/hardware.js": "932d9d2a2c5599304b4f764e4344f72269b050c942f476c5928cebc876131f03",
     "watch/horn.js": "d03479b8306fe88289b4b4932375b3efb4e696f44e8cad8deea9a93b83bd756c",
     "watch/main.js": "38476984057f6b86be064644ea6fafd75c1ba32ec4f84e7381ec8e2cc045804f",
-    "watch/motor.js": "7814a91690a99773458bbb9282be0b95ae863b1142dbac1892336b56de2a7cae",
+    "watch/motor.js": "eea64a5f0c303beb1dadaa427c7d9ae826ca95452a374f66bdad987b781e4002",
     "watch/preset-control.js": "245c955784a7bbb8e3c830ba334e0e572909ba83feb6647558be093fceeb1f77",
-    "watch/preset-editor.js": "5c02b1cfe051d26b259f70279e947de96dc431ab649cf1b5919df1c670df03fa",
+    "watch/preset-editor.js": "5e33328f1f3dc3bab1837503397b43f437c4513a41af70f370cb499c959e11b8",
     "watch/protocol.js": "173c2d4d534747a7e251ae06fb0b28a0578af8e3db229afd676ac2f6a2ab11b8",
     "watch/recovery.js": "3193158e9f0e9ff050911b59e5e79d5e74dbbf6684d29714128fcc5652b57248",
-    "watch/render.js": "503b21e9aeadb795cfcedcab4956cce77b0796425903a2c7528af1b67f0a528e",
+    "watch/render.js": "144277c6e7adb1bc8c63942eed4ed0878d06f145e4855ca1b8d6d49295355e2e",
     "watch/store.js": "ae30448c6d00f1f2bfdabeae179e5ff10bc9f1a27b7c5642fbdbae85d662495d",
-    "watch/transport.js": "d9947fc9a0c8577edaf3813f1d316106b8440ed9eefb608cb6a411d4b2ecaff5",
-    "watch/view.js": "3deaad48ce8a40d23fdca90ccc718186c861c717e1645d30109d97ad24e0911c"
+    "watch/transport.js": "6178a1d422f57e765582fae2137013e535d74ec755cacebff98381866e99a1b2",
+    "watch/view.js": "fbc87f3fbe496f76f79411f7afcad4b1b8d02c65625b6f6566ab1f17541e38b3"
   }
 }

@@ -2,130 +2,130 @@
   "issue": 50,
   "manifest": {
     "schema": 1,
-    "version": "86774e51",
+    "version": "97123e37",
     "runtime": {
       "BOARD": "P22",
       "VERSION": "2v14"
     },
-    "main": "sw-86774e51-main",
-    "recovery": "sw-86774e51-boot",
+    "main": "sw-97123e37-main",
+    "recovery": "sw-97123e37-boot",
     "files": [
       {
-        "name": "sw-86774e51-alert-editor",
-        "bytes": 5340,
-        "sha256": "65f0b9edb16cbe3d4fa936191f82b07a4ebb2521dcaa09fea1264e4397a54236",
-        "crc32": "af364ff7"
+        "name": "sw-97123e37-alert-editor",
+        "bytes": 5559,
+        "sha256": "0b11175ef0f70fbcd930fc6581ec60b9a10351f3e639dbb9dc33223c9c7d5f5c",
+        "crc32": "35f17363"
       },
       {
-        "name": "sw-86774e51-alerts",
-        "bytes": 4696,
-        "sha256": "37e778e87f1cf7c4224a3b87a1dd4982a84095cf5d24f0378aab162f3edd0e99",
-        "crc32": "9150e3c8"
+        "name": "sw-97123e37-alerts",
+        "bytes": 5001,
+        "sha256": "3f54e76528dba7df7f90c38c675a91f397932fc36ede2d65bcb067119d8f6123",
+        "crc32": "5220367c"
       },
       {
-        "name": "sw-86774e51-app",
-        "bytes": 15776,
-        "sha256": "94c2c3c34e3e8aa011fd62e1b2813c1e4206a6f3eaf11f0cce55f3577afee85c",
-        "crc32": "61546ebe"
+        "name": "sw-97123e37-app",
+        "bytes": 17478,
+        "sha256": "30182131bce4f2edcc1e37058da35b8e5fe652adb8d9681bbacd3061585ff35e",
+        "crc32": "6ab53958"
       },
       {
-        "name": "sw-86774e51-boot",
+        "name": "sw-97123e37-boot",
         "bytes": 2584,
-        "sha256": "96e1cd9ff66d2b336b090cc2bdd17683c2a9b5a80a9631726a857b980c5c6e5e",
-        "crc32": "f42fdbd8"
+        "sha256": "f702c92ad70deadcc858d3766da4724069a7608d9215f21f57bbcfc1ff6b8eb8",
+        "crc32": "91b70001"
       },
       {
-        "name": "sw-86774e51-configuration",
+        "name": "sw-97123e37-configuration",
         "bytes": 6039,
         "sha256": "e8cb0e57f65da71213b44000ee0e5a2d9e7172687f9d95a5d5b9a4417263acd2",
         "crc32": "7a8e32b8"
       },
       {
-        "name": "sw-86774e51-controls",
-        "bytes": 8297,
-        "sha256": "e95a8d320422413b19d1696f0541a7dc55d05044a89011bc5b7edd32a932651a",
-        "crc32": "3da1290a"
+        "name": "sw-97123e37-controls",
+        "bytes": 9918,
+        "sha256": "7ae9ffa62eac2552fe66582a262a5d13916383e6fe6c8f107a52faa9d40bbd27",
+        "crc32": "fafc9cfb"
       },
       {
-        "name": "sw-86774e51-display",
+        "name": "sw-97123e37-display",
         "bytes": 6744,
         "sha256": "6471e8383ad163f9bae99a7e711bddd4a4a377deccf2e54191175d006de5f4ae",
         "crc32": "47b7ad9d"
       },
       {
-        "name": "sw-86774e51-hardware",
+        "name": "sw-97123e37-hardware",
         "bytes": 3135,
-        "sha256": "d99cf968285562eaa891305f153d34e4cbfb6cbd903062d3c657e6acc4f2b3ff",
-        "crc32": "0b375a3c"
+        "sha256": "d79c23524673946bb3e42458e2fe32b6a8d97dc8267bcc63db4276324e2a49ef",
+        "crc32": "e1687406"
       },
       {
-        "name": "sw-86774e51-horn",
+        "name": "sw-97123e37-horn",
         "bytes": 1358,
         "sha256": "d03479b8306fe88289b4b4932375b3efb4e696f44e8cad8deea9a93b83bd756c",
         "crc32": "7020dd6a"
       },
       {
-        "name": "sw-86774e51-main",
+        "name": "sw-97123e37-main",
         "bytes": 3386,
-        "sha256": "37a24e9404a1e5b2f74b6c5250f67438d3516dd27eedadfe386b7e6d5e7c7294",
-        "crc32": "a7b3e8cb"
+        "sha256": "c7e3dbd5741d4736c848ecfd83726286d627bbc1295d82cbeec6295e150b50e2",
+        "crc32": "ce272d9b"
       },
       {
-        "name": "sw-86774e51-motor",
-        "bytes": 1327,
-        "sha256": "7814a91690a99773458bbb9282be0b95ae863b1142dbac1892336b56de2a7cae",
-        "crc32": "a87e41b0"
+        "name": "sw-97123e37-motor",
+        "bytes": 1338,
+        "sha256": "eea64a5f0c303beb1dadaa427c7d9ae826ca95452a374f66bdad987b781e4002",
+        "crc32": "41e46b7e"
       },
       {
-        "name": "sw-86774e51-preset-control",
+        "name": "sw-97123e37-preset-control",
         "bytes": 5361,
-        "sha256": "8ee571ef963fc38265e88bbba13701d7800ea22e56ec2bd0416561d238753520",
-        "crc32": "d4106ce6"
+        "sha256": "ff678934c473c351013b6a62858cb9cf43ff50a30b8fabf69dd96e2708fe9939",
+        "crc32": "7a1a21e6"
       },
       {
-        "name": "sw-86774e51-preset-editor",
-        "bytes": 7388,
-        "sha256": "a7a967b68b2b3e27525470dce019c03d23eb1d21a64b85590de039c92a87dac1",
-        "crc32": "320815ce"
+        "name": "sw-97123e37-preset-editor",
+        "bytes": 7592,
+        "sha256": "f855512d16b98d73cb578a220be573b4b17fa884f8da4350f8e05973bd04e1ac",
+        "crc32": "cbee8d2b"
       },
       {
-        "name": "sw-86774e51-protocol",
+        "name": "sw-97123e37-protocol",
         "bytes": 2261,
         "sha256": "173c2d4d534747a7e251ae06fb0b28a0578af8e3db229afd676ac2f6a2ab11b8",
         "crc32": "c5ce248d"
       },
       {
-        "name": "sw-86774e51-recovery",
+        "name": "sw-97123e37-recovery",
         "bytes": 1808,
-        "sha256": "dba354170291c7bceeb77f4543d53008dc4c59fd61b240d1555ca563bc071e1e",
-        "crc32": "0a3ec4af"
+        "sha256": "970f689b65ec0d4df63e18a1748f44e1cf9629ac2f3a81b162ff75c1a141f868",
+        "crc32": "a5f16056"
       },
       {
-        "name": "sw-86774e51-render",
-        "bytes": 8417,
-        "sha256": "9cec44bc401596bc0dcb496fab9c707a5bf1d591dc1f524ccc6133bbad5a5928",
-        "crc32": "e776b5e4"
+        "name": "sw-97123e37-render",
+        "bytes": 9859,
+        "sha256": "9964a19b8a23e0634ca3c95e7843b2ef6eebea9c33275917441a7257f0e68be4",
+        "crc32": "dd01264e"
       },
       {
-        "name": "sw-86774e51-store",
+        "name": "sw-97123e37-store",
         "bytes": 3691,
-        "sha256": "ded8cb60c9435edfa7e31de92602a9df0c009905cc2faa30900e1779b8f0c899",
-        "crc32": "a6291079"
+        "sha256": "d273a292e5684eb8932b868c7e9916a87278343e499b74c6c14cd3841e9dc390",
+        "crc32": "e21dfe3f"
       },
       {
-        "name": "sw-86774e51-transport",
-        "bytes": 10990,
-        "sha256": "eb9ffa675f1a47871aa413f79ef990cc133f87654e9cd51c8fc3d7db3ff8fde9",
-        "crc32": "d8f7f004"
+        "name": "sw-97123e37-transport",
+        "bytes": 12512,
+        "sha256": "6178a1d422f57e765582fae2137013e535d74ec755cacebff98381866e99a1b2",
+        "crc32": "e2e335fb"
       },
       {
-        "name": "sw-86774e51-view",
-        "bytes": 5462,
-        "sha256": "bdc3043f3c0bf341f4c8032bc9d0c25f3d805ad38b1505e33739aaedf4dcaa6b",
-        "crc32": "354895a0"
+        "name": "sw-97123e37-view",
+        "bytes": 7115,
+        "sha256": "78edadbd1df9b75a41f0d3f51a8091570169f711b7d8aa74f78021b5616a4677",
+        "crc32": "5bc9f2a0"
       },
       {
-        "name": "sw-86774e51-notice",
+        "name": "sw-97123e37-notice",
         "bytes": 4958,
         "sha256": "6611699176860c4dd1527c3922743d435a7380123fc24fc05b47de62cc2511c5",
         "crc32": "76d7ef9b"
@@ -134,36 +134,36 @@
   },
   "rehearsal": {
     "status": "local-bundle-verified",
-    "version": "86774e51",
+    "version": "97123e37",
     "files": 20,
-    "bytes": 109018,
+    "bytes": 117697,
     "deployment": "not performed; full application, laptop acceptance and separate authorization required",
     "provenance": "synthetic Storage/runtime/authorization only",
     "plan": {
-      "required_bytes": 113100,
+      "required_bytes": 121780,
       "available_bytes": 1000000,
       "first_install": true,
       "writes": [
-        "sw-86774e51-alert-editor",
-        "sw-86774e51-alerts",
-        "sw-86774e51-app",
-        "sw-86774e51-boot",
-        "sw-86774e51-configuration",
-        "sw-86774e51-controls",
-        "sw-86774e51-display",
-        "sw-86774e51-hardware",
-        "sw-86774e51-horn",
-        "sw-86774e51-main",
-        "sw-86774e51-motor",
-        "sw-86774e51-preset-control",
-        "sw-86774e51-preset-editor",
-        "sw-86774e51-protocol",
-        "sw-86774e51-recovery",
-        "sw-86774e51-render",
-        "sw-86774e51-store",
-        "sw-86774e51-transport",
-        "sw-86774e51-view",
-        "sw-86774e51-notice"
+        "sw-97123e37-alert-editor",
+        "sw-97123e37-alerts",
+        "sw-97123e37-app",
+        "sw-97123e37-boot",
+        "sw-97123e37-configuration",
+        "sw-97123e37-controls",
+        "sw-97123e37-display",
+        "sw-97123e37-hardware",
+        "sw-97123e37-horn",
+        "sw-97123e37-main",
+        "sw-97123e37-motor",
+        "sw-97123e37-preset-control",
+        "sw-97123e37-preset-editor",
+        "sw-97123e37-protocol",
+        "sw-97123e37-recovery",
+        "sw-97123e37-render",
+        "sw-97123e37-store",
+        "sw-97123e37-transport",
+        "sw-97123e37-view",
+        "sw-97123e37-notice"
       ],
       "activation_last": "sw-active.json",
       "deletions": []
@@ -172,26 +172,26 @@
       "status": "verified"
     },
     "writes": [
-      "sw-86774e51-alert-editor",
-      "sw-86774e51-alerts",
-      "sw-86774e51-app",
-      "sw-86774e51-boot",
-      "sw-86774e51-configuration",
-      "sw-86774e51-controls",
-      "sw-86774e51-display",
-      "sw-86774e51-hardware",
-      "sw-86774e51-horn",
-      "sw-86774e51-main",
-      "sw-86774e51-motor",
-      "sw-86774e51-preset-control",
-      "sw-86774e51-preset-editor",
-      "sw-86774e51-protocol",
-      "sw-86774e51-recovery",
-      "sw-86774e51-render",
-      "sw-86774e51-store",
-      "sw-86774e51-transport",
-      "sw-86774e51-view",
-      "sw-86774e51-notice",
+      "sw-97123e37-alert-editor",
+      "sw-97123e37-alerts",
+      "sw-97123e37-app",
+      "sw-97123e37-boot",
+      "sw-97123e37-configuration",
+      "sw-97123e37-controls",
+      "sw-97123e37-display",
+      "sw-97123e37-hardware",
+      "sw-97123e37-horn",
+      "sw-97123e37-main",
+      "sw-97123e37-motor",
+      "sw-97123e37-preset-control",
+      "sw-97123e37-preset-editor",
+      "sw-97123e37-protocol",
+      "sw-97123e37-recovery",
+      "sw-97123e37-render",
+      "sw-97123e37-store",
+      "sw-97123e37-transport",
+      "sw-97123e37-view",
+      "sw-97123e37-notice",
       ".bootrst",
       "sw-active.json"
     ],
@@ -633,33 +633,33 @@
   ],
   "versioned_runtime": "fresh/migrated/custom local configuration and Save survive compatible startup; no draft, command or confirmation replay",
   "native_imports": [
-    "sw-86774e51-main",
-    "sw-86774e51-hardware",
-    "sw-86774e51-display",
-    "sw-86774e51-motor",
-    "sw-86774e51-render",
-    "sw-86774e51-store",
-    "sw-86774e51-configuration",
-    "sw-86774e51-app",
-    "sw-86774e51-protocol",
-    "sw-86774e51-configuration",
-    "sw-86774e51-preset-editor",
-    "sw-86774e51-configuration",
-    "sw-86774e51-alert-editor",
-    "sw-86774e51-configuration",
-    "sw-86774e51-alerts",
-    "sw-86774e51-preset-control",
-    "sw-86774e51-protocol",
-    "sw-86774e51-horn",
-    "sw-86774e51-view",
-    "sw-86774e51-configuration",
-    "sw-86774e51-controls",
-    "sw-86774e51-transport",
-    "sw-86774e51-controls",
-    "sw-86774e51-controls",
-    "sw-86774e51-controls"
+    "sw-97123e37-main",
+    "sw-97123e37-hardware",
+    "sw-97123e37-display",
+    "sw-97123e37-motor",
+    "sw-97123e37-render",
+    "sw-97123e37-store",
+    "sw-97123e37-configuration",
+    "sw-97123e37-app",
+    "sw-97123e37-protocol",
+    "sw-97123e37-configuration",
+    "sw-97123e37-preset-editor",
+    "sw-97123e37-configuration",
+    "sw-97123e37-alert-editor",
+    "sw-97123e37-configuration",
+    "sw-97123e37-alerts",
+    "sw-97123e37-preset-control",
+    "sw-97123e37-protocol",
+    "sw-97123e37-horn",
+    "sw-97123e37-view",
+    "sw-97123e37-configuration",
+    "sw-97123e37-controls",
+    "sw-97123e37-transport",
+    "sw-97123e37-controls",
+    "sw-97123e37-controls",
+    "sw-97123e37-controls"
   ],
   "recovery": "held button bypasses imports; absent main retains recovery guard",
-  "artifact": ".test-output/watch-preset-editor/86774e51",
+  "artifact": ".test-output/watch-preset-editor/97123e37",
   "hardware": "all hardware, flash capacity and authorization are simulated; display/input/vibration, memory fit, live controls and deployment pending"
 }
