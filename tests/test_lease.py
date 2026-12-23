@@ -150,6 +150,15 @@ class LeaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.app.view()["button"]["down"])
         self.assertEqual(self.app.view()["command_events"], [])
 
+    async def test_release_of_a_held_button_is_accepted_after_the_session_changed(self):
+        owner = self.lease.acquire(None)
+        old = self.app.session
+        self.app.action("button_down")
+        self.app.action("simulator_start")
+        self.assertGreater(self.app.session, old)
+        await self.lease.act(self.request(owner, "release", "button_up", epoch=old))
+        self.assertFalse(self.app.view()["button"]["down"])
+
     async def test_internal_transport_callbacks_are_refused_from_the_browser(self):
         owner = self.lease.acquire(None)
         self.app.action("connect")

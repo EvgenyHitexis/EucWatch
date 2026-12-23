@@ -142,7 +142,10 @@ class ControllerLease:
             if key in self._seen:
                 raise Conflict("Duplicate action was already processed; its response expired")
             epoch = payload.pop("epoch", None)
-            if type(epoch) is not int or epoch != self.behavior.session:
+            # The release of a held button is safe in any session; refusing it would leave the button held.
+            if name != "button_up" and (
+                type(epoch) is not int or epoch != self.behavior.session
+            ):
                 raise Conflict("Application session changed; refresh before acting")
             await self._route(name, payload)
             result = self.snapshot()
