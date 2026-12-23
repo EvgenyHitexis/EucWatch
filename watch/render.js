@@ -87,7 +87,7 @@ exports.draw = function (g, state) {
     if(!state.devices.length)text(state.transport&&state.transport.error?'Discovery failed':'Discovering...',120,90,14);
     for(i=0;i<state.devices.length;i++){
       y=40+i*38;g.setColor(1);g.drawRect(8,y,232,y+34);
-      text((state.devices[i].name||'Unnamed wheel').slice(0,22),120,y+4,13);
+      text((state.devices[i].name||'Unnamed wheel').replace(/[^ -~]+/g,'?').slice(0,22),120,y+4,13);
       text(state.devices[i].id,120,y+19,9);
     }
   } else {
