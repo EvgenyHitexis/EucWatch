@@ -144,15 +144,20 @@
       ]
     },
     "watch/evidence/touch-layout/navigation.json": {
-      "sha256": "e6d85b5559881ff57f71ff147f665eaa66af50c0a1ea5e18829b03c611b59505",
-      "commit": "6ddf5e546be94a4064ff0c409401e2651a035305",
+      "sha256": "46db99bbbdcbcc02c83f70d76a776b8610d1a62f28d26627459389539846c8cf",
+      "commit": "3f9bed82b5663336946b515b58e7201af759dda9",
       "earlier_commits": [
-        "b5fa8cf27f6fda545ddac9bdbec8a3f8109e8392"
+        "b5fa8cf27f6fda545ddac9bdbec8a3f8109e8392",
+        "6ddf5e546be94a4064ff0c409401e2651a035305"
       ]
     },
     "watch/evidence/touch-layout/value-editor.json": {
       "sha256": "3db734b080b6502a677074c5aabed2a8aa93bd1637a60436ba464fca4b10c24f",
       "commit": "6ddf5e546be94a4064ff0c409401e2651a035305"
+    },
+    "watch/evidence/touch-layout/navigation-dashboard.svg": {
+      "sha256": "2270daaab48603035172d1e39dab976869b92a3d0c7bc761a94109932292b60c",
+      "commit": "3f9bed82b5663336946b515b58e7201af759dda9"
     }
   }
 }

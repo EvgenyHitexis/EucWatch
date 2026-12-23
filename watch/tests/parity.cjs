@@ -21,13 +21,12 @@ const actions={
   command_result:{laptop:'command_result',watch:(app,{write,...result},writes)=>{const {attempt,session,index}=writes[write];app.action('command_result',{attempt,session,index,...result});}},
   horn_result:{laptop:'horn_result',watch:(app,{write,...result},writes)=>{const {request,session}=writes[write];app.action('horn_result',{request,session,...result});}},
 };
-const rounded=value=>value===undefined?value:JSON.parse(JSON.stringify(value,(_key,item)=>typeof item==='number'?Math.round(item*1e6)/1e6:item));
 const eventCount=vibration=>vibration.event_count===undefined?vibration.events.length:vibration.event_count;
 // Where the copies differ. Each changes one compared value of one copy ('watch' or 'laptop'); memory lasts for that
 // copy's ride. A known_difference_ one passes over a difference nothing says is meant, until it is mended.
 const normalizers={
   // Times are binary fractions that may differ far below a microsecond.
-  rounded_numbers:rounded,
+  rounded_numbers:value=>value===undefined?value:JSON.parse(JSON.stringify(value,(_key,item)=>typeof item==='number'?Math.round(item*1e6)/1e6:item)),
   // The watch keeps a bounded vibration history and counts all events; the laptop's history starts again with the mode.
   // Compare the events each step added.
   new_vibration_events(value,field,view,copy,memory){
@@ -35,6 +34,8 @@ const normalizers={
     const count=eventCount(view.vibration),previous=memory.events||0,added=count>=previous?count-previous:count;
     memory.events=count;return added?value.slice(-added):[];
   },
+  // The watch font has no long dash: a missing dashboard number is - on the watch and stays a long dash on the laptop.
+  missing_number_dash:(value,field,view,copy)=>copy==='laptop'&&field.startsWith('dashboard.')&&value==='\u2014'?'-':value,
   // Espruino words a refusal reason with a leading "Error: ".
   espruino_error_prefix:(value,field)=>field==='validation_error'?message(value):field==='preset_editor'&&value?{...value,reason:message(value.reason)}:value,
   // The percentage range in a refusal is written 0–100 on the laptop and 0-100 on the watch.

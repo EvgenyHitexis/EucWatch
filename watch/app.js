@@ -30,7 +30,7 @@ exports.create = function (options) {
   function updateControl(){
     control.tick(clock.now(),{fresh:fresh(),session:session,revision:config.revision,recovery:recovery});
     var result=control.view(),attempt=result.attempt,key=attempt?attempt.id+':'+attempt.status+':'+!!result.confirmed:'';
-    if(attempt&&key!==controlFeedback){controlFeedback=key;feedback=attempt.name+' · '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!result.confirmed?'Unconfirmed':attempt.status);}
+    if(attempt&&key!==controlFeedback){controlFeedback=key;feedback=attempt.name+', '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!result.confirmed?'Unconfirmed':attempt.status);}
     var previous=horn.view();horn.tick(clock.now(),session);
     if(previous&&!horn.view()&&feedback===previous.message)feedback='';
     if(horn.view())feedback=horn.view().message;
