@@ -75,7 +75,9 @@ exports.create = function (options) {
       established_connection: established, button: { down: buttonDown, wake_cycle: wakeCycle }, feedback: feedback,
       telemetry: values, watch_battery: watchBattery,
       vibration:vibration,
-      preset_attempt:controlState.attempt,confirmed_preset:controlState.confirmed&&controlState.confirmed.kind==='preset'?controlState.confirmed:null,actual_settings:controlState.actual,
+      preset_attempt:controlState.attempt,confirmed_preset:controlState.confirmed&&controlState.confirmed.kind==='preset'?controlState.confirmed.slot:null,actual_settings:controlState.actual,
+      // Shared with the laptop view; inert until their behavior is built.
+      link_state:'idle',link_reason:null,alert_signs:[],preset_message:null,settings_damaged:false,
       horn_feedback:horn.view(),command_events:configuration.copy(commandEvents),
       config:configuration.copy(config),alerts_draft:alertView.draft,alert_page:alertView.page,persistence_error:persistenceError,validation_error:validationError,
       threshold_entry:alertView.entry,

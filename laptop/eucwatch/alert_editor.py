@@ -16,8 +16,6 @@ ACTIONS = ("alerts_update", "alerts_page", "alerts_adjust", "alerts_save", "aler
 KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "backspace")
 ENTRY_LENGTH = 8
 OUT_OF_RANGE = "Threshold outside supported range"
-# The keypad header is narrow: under the alert's name it shows this short form of any reason, as watch/render.js does.
-REFUSED_SHORT = "Invalid threshold"
 # The entry texts Set value reads as a number, as JavaScript's Number() reads them; any other text is no number.
 _NUMBER = re.compile(r"(\d+\.?\d*|\.\d+)(e[+-]?\d+)?")
 
@@ -57,8 +55,8 @@ class AlertEditor:
       action clears the reason; an accepted Save leaves it to the caller's close(). Returns None,
       {'leave': True} for Cancel (the draft is already discarded), or {'save': replacement}, the
       validated replacement configuration, for the caller to persist.
-    - view(): the alert draft, the alert editor view (None without a draft) and every alert's
-      label, unit and limit, keyed as the Application publishes them.
+    - view(): the alert draft, the alert page, the threshold entry ({alert, text} or None), the
+      reason and every alert's label, unit and limit, keyed as the Application publishes them.
     """
 
     def __init__(self):
@@ -181,44 +179,11 @@ class AlertEditor:
         self._draft[alert]["threshold"] = value
         self._entry = None
 
-    def _entry_view(self) -> dict[str, Any] | None:
-        if self._entry is None:
-            return None
-        alert = self._entry["alert"]
-        label, unit, _ = ALERT_DEFINITIONS[alert]
-        return {"alert": alert, "label": label, "unit": unit, "text": self._entry["text"],
-                "display": f"{self._entry['text'] or '—'} {unit}",
-                "notice": REFUSED_SHORT if self._reason else ""}
-
-    def _editor_view(self) -> dict[str, Any] | None:
-        if self._draft is None:
-            return None
-        alert = ALERTS[self._page]
-        label, unit, limit = ALERT_DEFINITIONS[alert]
-        setting = self._draft[alert]
-        threshold = setting.get("threshold")
-        measurement = limit is not None
-        return {
-            "page": self._page,
-            "previous_page": (self._page + 3) % 4,
-            "next_page": (self._page + 1) % 4,
-            "alert": alert,
-            "label": label,
-            "unit": unit,
-            "enabled": setting["enabled"],
-            "toggle_label": "Enabled" if setting["enabled"] else "Disabled",
-            "threshold": None if threshold is None else number_text(threshold),
-            "threshold_label": None if not measurement else "Not set" if threshold is None
-            else f"{number_text(threshold)} {unit}",
-            "note": None if measurement else "1 short pulse",
-            "reason": self._reason,
-            "entry": self._entry_view(),
-            "keys": [{"key": key, "label": "<" if key == "backspace" else key} for key in KEYS],
-        }
-
     def view(self) -> dict[str, Any]:
         return {
             "alerts_draft": deepcopy(self._draft),
-            "alert_editor": self._editor_view(),
+            "alert_page": self._page,
+            "threshold_entry": deepcopy(self._entry),
+            "validation_error": self._reason or None,
             "alert_definitions": {name: definition._asdict() for name, definition in ALERT_DEFINITIONS.items()},
         }

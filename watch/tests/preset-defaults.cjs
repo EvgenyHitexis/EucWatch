@@ -55,7 +55,7 @@ const results=[];
     const chunks=fixture.default_packets[i].flatMap(packet=>[packet.slice(0,40),packet.slice(40)].filter(Boolean));
     assert.deepEqual(env.bleWrites.slice(before),chunks);
     const p=fixture.fresh.presets[i];env.advance(now+=100);env.notification(frame(settings(p.pedal_sensitivity,p.dynamic_assist,83)));env.advance(now+=100);env.notification(frame(settings(p.pedal_sensitivity,p.dynamic_assist,83)));
-    assert.equal(running.core.view().confirmed_preset.slot,i+1);
+    assert.equal(running.core.view().confirmed_preset,i+1);
     results.push({slot:i+1,expected_packets:fixture.default_packets[i],observed_chunks:env.bleWrites.slice(before),dip:running.core.view().actual_settings.pedal_dip_compensation});
   }
   running.stop();

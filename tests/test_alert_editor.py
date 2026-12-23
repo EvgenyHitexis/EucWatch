@@ -28,54 +28,36 @@ def settings(app=None):
 class AlertEditorTests(unittest.TestCase):
     def test_pages_cycle_through_the_four_alerts(self):
         app = settings()
-        editor = app.action("alerts_begin")["alert_editor"]
-        self.assertEqual(
-            (editor["page"], editor["alert"], editor["label"], editor["unit"]),
-            (0, "pwm", "High PWM", "%"),
-        )
-        self.assertEqual((editor["previous_page"], editor["next_page"]), (3, 1))
-        self.assertEqual(editor["toggle_label"], "Disabled")
-        self.assertEqual(editor["threshold_label"], "Not set")
-        seen = []
-        for page in (1, 2, 3, 0):
-            editor = app.action("alerts_page", page=page)["alert_editor"]
-            seen.append((editor["page"], editor["alert"], editor["label"], editor["unit"]))
-        self.assertEqual(seen, [
-            (1, "speed", "High speed", "km/h"),
-            (2, "battery", "Low wheel battery", "%"),
-            (3, "lost", "Lost telemetry", ""),
-            (0, "pwm", "High PWM", "%"),
+        state = app.action("alerts_begin")
+        self.assertEqual(state["alert_page"], 0)
+        self.assertEqual([(name, row["label"], row["unit"]) for name, row in state["alert_definitions"].items()], [
+            ("pwm", "High PWM", "%"),
+            ("speed", "High speed", "km/h"),
+            ("battery", "Low wheel battery", "%"),
+            ("lost", "Lost telemetry", ""),
         ])
-        lost = app.action("alerts_page", page=3)["alert_editor"]
-        self.assertEqual((lost["previous_page"], lost["next_page"]), (2, 0))
-        self.assertIsNone(lost["threshold_label"])
-        self.assertEqual(lost["note"], "1 short pulse")
+        seen = [app.action("alerts_page", page=page)["alert_page"] for page in (1, 2, 3, 0, 3)]
+        self.assertEqual(seen, [1, 2, 3, 0, 3])
         for page in (-1, 4, 1.0, True, None):
             with self.subTest(page=page), self.assertRaisesRegex(ValueError, "alert page"):
                 app.action("alerts_page", page=page)
-        self.assertEqual(app.view()["alert_editor"]["page"], 3)
+        self.assertEqual(app.view()["alert_page"], 3)
 
     def test_keypad_entry_sets_the_draft_threshold_only_on_set_value(self):
         app = settings()
         saved = app.action("alerts_begin")["config"]
-        entry = app.action("threshold_begin", alert="pwm")["alert_editor"]["entry"]
-        self.assertEqual(entry, {"alert": "pwm", "label": "High PWM", "unit": "%",
-                                 "text": "", "display": "— %", "notice": ""})
+        entry = app.action("threshold_begin", alert="pwm")["threshold_entry"]
+        self.assertEqual(entry, {"alert": "pwm", "text": ""})
         for key in ("7", "0"):
             state = app.action("threshold_key", key=key)
-        self.assertEqual(state["alert_editor"]["entry"]["display"], "70 %")
+        self.assertEqual(state["threshold_entry"]["text"], "70")
         self.assertEqual(state["alerts_draft"]["pwm"]["threshold"], None)
         state = app.action("threshold_done")
-        self.assertIsNone(state["alert_editor"]["entry"])
+        self.assertIsNone(state["threshold_entry"])
         self.assertEqual(state["alerts_draft"]["pwm"], {"enabled": False, "threshold": 70})
-        self.assertEqual(state["alert_editor"]["threshold_label"], "70 %")
         self.assertEqual(state["config"], saved)
-        entry = app.action("threshold_begin", alert="pwm")["alert_editor"]["entry"]
+        entry = app.action("threshold_begin", alert="pwm")["threshold_entry"]
         self.assertEqual(entry["text"], "70")
-        self.assertEqual(
-            [key["label"] for key in app.view()["alert_editor"]["keys"]],
-            ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "<"],
-        )
 
     def test_keypad_accepts_eight_characters_and_one_decimal_point(self):
         app = settings()
@@ -84,29 +66,27 @@ class AlertEditorTests(unittest.TestCase):
         app.action("threshold_begin", alert="speed")
         for key in "12.3.45678.9":
             state = app.action("threshold_key", key=key)
-        self.assertEqual(state["alert_editor"]["entry"]["text"], "12.34567")
+        self.assertEqual(state["threshold_entry"]["text"], "12.34567")
         app.action("threshold_key", key="backspace")
         state = app.action("threshold_key", key="backspace")
-        self.assertEqual(state["alert_editor"]["entry"]["display"], "12.345 km/h")
+        self.assertEqual(state["threshold_entry"]["text"], "12.345")
         for key in ("Clear", "<", "-", "e", 1, None, "00"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "threshold key"):
                 app.action("threshold_key", key=key)
-        self.assertEqual(app.view()["alert_editor"]["entry"]["text"], "12.345")
+        self.assertEqual(app.view()["threshold_entry"]["text"], "12.345")
         state = app.action("threshold_done")
         self.assertEqual(state["alerts_draft"]["speed"]["threshold"], 12.345)
-        self.assertEqual(state["alert_editor"]["threshold_label"], "12.345 km/h")
         app.action("threshold_begin", alert="speed")
         for _ in range(6):
             app.action("threshold_key", key="backspace")
         state = app.action("threshold_key", key="backspace")
-        self.assertEqual(state["alert_editor"]["entry"]["display"], "— km/h")
+        self.assertEqual(state["threshold_entry"]["text"], "")
 
     def test_set_value_reads_the_entry_as_a_number_or_no_threshold(self):
         app = settings()
         app.action("alerts_begin")
-        for keys, threshold, label in (
-            ("", None, "Not set"), ("007", 7, "7 %"), ("5.", 5, "5 %"), (".5", 0.5, "0.5 %"),
-            ("0.00005", 0.00005, "0.00005 %"), ("100", 100, "100 %"), ("0", 0, "0 %"),
+        for keys, threshold in (
+            ("", None), ("007", 7), ("5.", 5), (".5", 0.5), ("0.00005", 0.00005), ("100", 100), ("0", 0),
         ):
             with self.subTest(keys=keys):
                 app.action("threshold_begin", alert="pwm")
@@ -117,9 +97,8 @@ class AlertEditorTests(unittest.TestCase):
                 state = app.action("threshold_done")
                 self.assertEqual(state["alerts_draft"]["pwm"]["threshold"], threshold)
                 self.assertIs(type(state["alerts_draft"]["pwm"]["threshold"]), type(threshold))
-                self.assertEqual(state["alert_editor"]["threshold_label"], label)
         app.action("alerts_update", alert="pwm", threshold=1e-07)
-        entry = app.action("threshold_begin", alert="pwm")["alert_editor"]["entry"]
+        entry = app.action("threshold_begin", alert="pwm")["threshold_entry"]
         self.assertEqual(entry["text"], "1e-7")
 
     def test_keypad_cancel_and_swipe_up_discard_only_the_entry(self):
@@ -133,13 +112,14 @@ class AlertEditorTests(unittest.TestCase):
                 app.action("threshold_key", key="7")
                 state = app.action(leave[0], **leave[1])
                 self.assertEqual(state["screen"], "settings")
-                self.assertIsNone(state["alert_editor"]["entry"])
-                self.assertEqual(state["alert_editor"]["page"], 2)
+                self.assertIsNone(state["threshold_entry"])
+                self.assertEqual(state["alert_page"], 2)
                 self.assertEqual(state["alerts_draft"]["pwm"]["threshold"], 70)
         # Keypad Cancel needs no open entry and changes nothing; Set value does need one.
         before = app.view()
         state = app.action("threshold_cancel")
-        self.assertEqual((state["alerts_draft"], state["alert_editor"]), (before["alerts_draft"], before["alert_editor"]))
+        for field in ("alerts_draft", "alert_page", "threshold_entry"):
+            self.assertEqual(state[field], before[field])
         with self.assertRaisesRegex(ValueError, "No threshold entry is open"):
             app.action("threshold_done")
         for alert in ("lost", "rain", None):
@@ -151,7 +131,6 @@ class AlertEditorTests(unittest.TestCase):
         app.action("alerts_begin")
         state = app.action("alerts_adjust", alert="pwm", delta=1)
         self.assertEqual(state["alerts_draft"]["pwm"]["threshold"], 0)  # Not set starts at 0.
-        self.assertEqual(state["alert_editor"]["threshold_label"], "0 %")
         app.action("alerts_adjust", alert="pwm", delta=-1)
         self.assertEqual(app.view()["alerts_draft"]["pwm"]["threshold"], 0)
         for alert, start, delta, expected in (
@@ -186,7 +165,7 @@ class AlertEditorTests(unittest.TestCase):
                 app.action("alerts_save")
             state = app.view()
             self.assertEqual(state["config"], saved)
-            self.assertEqual(state["alert_editor"]["reason"], "A threshold is required to enable High PWM")
+            self.assertEqual(state["validation_error"], "A threshold is required to enable High PWM")
             return state
 
         fail()
@@ -197,21 +176,21 @@ class AlertEditorTests(unittest.TestCase):
                                  ("threshold_key", {"key": "1"}), ("threshold_begin", {"alert": "lost"})):
             with self.subTest(refused=refused), self.assertRaises(ValueError):
                 app.action(refused, **payload)
-            self.assertIn("threshold is required", app.view()["alert_editor"]["reason"])
+            self.assertIn("threshold is required", app.view()["validation_error"])
         for change, payload in (("alerts_page", {"page": 1}), ("alerts_update", {"alert": "lost", "enabled": False}),
                                 ("alerts_adjust", {"alert": "speed", "delta": 1}),
                                 ("threshold_begin", {"alert": "pwm"}), ("threshold_cancel", {})):
             with self.subTest(change=change):
                 fail()
-                self.assertEqual(app.action(change, **payload)["alert_editor"]["reason"], "")
+                self.assertIsNone(app.action(change, **payload)["validation_error"])
         fail()
         app.action("threshold_begin", alert="pwm")
         app.action("threshold_key", key="7")
         app.action("threshold_key", key="0")
         state = app.action("threshold_done")
-        self.assertEqual(state["alert_editor"]["reason"], "")
+        self.assertIsNone(state["validation_error"])
         state = app.action("alerts_save")
-        self.assertIsNone(state["alert_editor"])
+        self.assertIsNone(state["alerts_draft"])
         self.assertEqual(state["config"]["revision"], saved["revision"] + 1)
         self.assertEqual(state["config"]["alerts"]["pwm"], {"enabled": True, "threshold": 70})
         self.assertEqual(state["config"]["alerts"]["speed"], {"enabled": False, "threshold": 0})
@@ -220,10 +199,10 @@ class AlertEditorTests(unittest.TestCase):
 
     def test_a_missing_threshold_names_the_alert_the_editor_shows(self):
         # The same messages are pinned on the watch in watch/tests/alert-editor.cjs.
-        for page, alert, title, message in (
-            (0, "pwm", "High PWM", "A threshold is required to enable High PWM"),
-            (1, "speed", "High speed", "A threshold is required to enable High speed"),
-            (2, "battery", "Low wheel battery", "A threshold is required to enable Low wheel battery"),
+        for page, alert, message in (
+            (0, "pwm", "A threshold is required to enable High PWM"),
+            (1, "speed", "A threshold is required to enable High speed"),
+            (2, "battery", "A threshold is required to enable Low wheel battery"),
         ):
             with self.subTest(alert=alert):
                 app = settings()
@@ -233,8 +212,8 @@ class AlertEditorTests(unittest.TestCase):
                 with self.assertRaises(ValueError) as refused:
                     app.action("alerts_save")
                 self.assertEqual(str(refused.exception), message)
-                editor = app.view()["alert_editor"]
-                self.assertEqual((editor["label"], editor["reason"]), (title, message))
+                state = app.view()
+                self.assertEqual((state["alert_page"], state["validation_error"]), (page, message))
 
     def test_set_value_refuses_an_entry_outside_the_limits_or_without_a_number(self):
         # The watch refuses the same entries (shared trace and watch/tests/alert-editor.cjs).
@@ -251,15 +230,12 @@ class AlertEditorTests(unittest.TestCase):
                     app.action("threshold_done")
                 self.assertEqual(str(refused.exception), "Threshold outside supported range")
                 state = app.view()
-                self.assertEqual(state["alert_editor"]["reason"], "Threshold outside supported range")
-                self.assertEqual(state["alert_editor"]["entry"]["text"], keys)
-                # The keypad header shows the short form under the alert's name, as the watch does.
-                self.assertEqual(state["alert_editor"]["entry"]["notice"], "Invalid threshold")
+                self.assertEqual(state["validation_error"], "Threshold outside supported range")
+                self.assertEqual(state["threshold_entry"]["text"], keys)
                 self.assertIsNone(state["alerts_draft"][alert]["threshold"])
                 # The next key is accepted and clears the explanation.
                 state = app.action("threshold_key", key="backspace")
-                self.assertEqual(state["alert_editor"]["reason"], "")
-                self.assertEqual(state["alert_editor"]["entry"]["notice"], "")
+                self.assertIsNone(state["validation_error"])
         app = settings()
         app.action("alerts_begin")
         app.action("alerts_page", page=1)
@@ -282,7 +258,7 @@ class AlertEditorTests(unittest.TestCase):
                 with self.assertRaises(ValueError) as refused:
                     app.action("alerts_save")
                 self.assertEqual(str(refused.exception), message)
-                self.assertEqual(app.view()["alert_editor"]["reason"], message)
+                self.assertEqual(app.view()["validation_error"], message)
                 self.assertEqual(app.view()["config"]["revision"], 0)
 
     def test_cancel_discards_the_draft_and_keeps_the_saved_alerts(self):
@@ -291,7 +267,6 @@ class AlertEditorTests(unittest.TestCase):
         app.action("alerts_update", alert="pwm", enabled=True, threshold=70)
         app.action("alerts_page", page=2)
         state = app.action("alerts_cancel")
-        self.assertIsNone(state["alert_editor"])
         self.assertIsNone(state["alerts_draft"])
         self.assertEqual(state["config"], saved)
         self.assertEqual(state["screen"], "settings")
@@ -313,16 +288,16 @@ class AlertEditorTests(unittest.TestCase):
                 for action, payload in actions:
                     state = app.action(action, **payload)
                 self.assertEqual(state["screen"], "settings")
-                self.assertIsNone(state["alert_editor"])
+                self.assertIsNone(state["threshold_entry"])
                 self.assertIsNone(state["alerts_draft"])
-                editor = app.action("alerts_begin")["alert_editor"]
-                self.assertEqual((editor["page"], editor["entry"], editor["reason"]), (0, None, ""))
+                state = app.action("alerts_begin")
+                self.assertEqual((state["alert_page"], state["threshold_entry"], state["validation_error"]), (0, None, None))
         app = settings()
         app.action("alerts_begin")
         app.action("alerts_page", page=2)
         app.action("threshold_begin", alert="battery")
-        editor = app.action("alerts_begin")["alert_editor"]  # Reopening starts afresh.
-        self.assertEqual((editor["page"], editor["entry"]), (0, None))
+        state = app.action("alerts_begin")  # Reopening starts afresh.
+        self.assertEqual((state["alert_page"], state["threshold_entry"]), (0, None))
 
     def test_an_open_editor_keeps_the_screen_awake(self):
         clock = ManualClock()
@@ -375,19 +350,15 @@ class AlertEditorTests(unittest.TestCase):
         app = settings()
         app.action("alerts_begin")
         app.action("alerts_page", page=1)
-        for threshold, label in ((float("nan"), "NaN km/h"), (float("inf"), "Infinity km/h"),
-                                 (1e21, "1e+21 km/h"), (123456789012.5, "123456789012.5 km/h"),
-                                 (-3, "-3 km/h")):
+        for threshold, text in ((float("inf"), "Infinity"), (1e21, "1e+21"), (123456789012.5, "123456789012.5"),
+                                (-3, "-3"), (float("nan"), "NaN")):
             with self.subTest(threshold=threshold):
                 app.action("alerts_update", alert="speed", threshold=threshold)
-                self.assertEqual(app.view()["alert_editor"]["threshold_label"], label)
-        app.action("alerts_update", alert="speed", threshold=float("nan"))
-        entry = app.action("threshold_begin", alert="speed")["alert_editor"]["entry"]
-        self.assertEqual(entry["text"], "NaN")
+                self.assertEqual(app.action("threshold_begin", alert="speed")["threshold_entry"]["text"], text)
         app.action("threshold_cancel")
         with self.assertRaisesRegex(ValueError, "Invalid High speed threshold"):
             app.action("alerts_save")
-        self.assertEqual(app.view()["alert_editor"]["reason"], "Invalid High speed threshold (0-3276.7 km/h)")
+        self.assertEqual(app.view()["validation_error"], "Invalid High speed threshold (0-3276.7 km/h)")
 
     def test_cancel_leaves_and_discards_the_draft_at_the_editor(self):
         editor = AlertEditor()
@@ -398,11 +369,11 @@ class AlertEditorTests(unittest.TestCase):
         self.assertTrue(editor.entry_open())
         self.assertEqual(editor.action("alerts_cancel", {}, default_configuration()), {"leave": True})
         self.assertEqual((editor.is_open(), editor.entry_open()), (False, False))
-        self.assertEqual((editor.view()["alerts_draft"], editor.view()["alert_editor"]), (None, None))
+        self.assertEqual((editor.view()["alerts_draft"], editor.view()["threshold_entry"]), (None, None))
 
     def test_no_editor_view_without_an_alert_draft(self):
         app = settings()
-        self.assertIsNone(app.view()["alert_editor"])
+        self.assertIsNone(app.view()["alerts_draft"])
         with self.assertRaises(ValueError):
             app.action("alerts_page", page=1)
 
@@ -419,10 +390,8 @@ class AlertEditorTests(unittest.TestCase):
             except ValueError as exc:
                 refused = str(exc)
             view = editor.view()
-            shown = view["alert_editor"]
-            entry = shown["entry"] and {"alert": shown["entry"]["alert"], "text": shown["entry"]["text"]}
-            observed = {"page": shown["page"], "entry": entry, "draft": view["alerts_draft"],
-                        "refused": refused, "reason": shown["reason"]}
+            observed = {"page": view["alert_page"], "entry": view["threshold_entry"], "draft": view["alerts_draft"],
+                        "refused": refused, "reason": view["validation_error"] or ""}
             if result is not None:
                 observed["saved"] = {"revision": result["save"]["revision"], "alerts": result["save"]["alerts"]}
             with self.subTest(step=index, action=step["action"], payload=step["payload"]):
