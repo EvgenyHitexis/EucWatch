@@ -61,7 +61,7 @@ class RecordFlowSourceTests(unittest.TestCase):
         self.assertIn('tests/support.py', sources)
         self.assertIn('tests/test_browser_evidence.py', sources)
         self.assertIn('laptop/eucwatch/application.py', sources)
-        self.assertIn('frontend/src/main.ts', sources)
+        self.assertLessEqual({'frontend/src/main.ts', 'frontend/src/panel.ts', 'frontend/src/watch-screen.ts'}, set(sources))
         for key in sources:
             with self.subTest(key=key):
                 self.assertFalse(Path(key).is_absolute())
