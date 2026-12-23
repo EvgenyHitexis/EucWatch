@@ -2,7 +2,7 @@
   "spec": "docs/design/preset-value-editor.md",
   "provenance": "Actual laptop pointer trace through native CST816/main/Graphics/Storage; simulated hardware, clock, flash and BLE",
   "trace": "docs/acceptance/evidence/touch-layout/value-editor-laptop.json",
-  "trace_sha256": "6b693c2b0ba161b47e80c0c5e9cce8b5e369149eaa31f8479f6afecda6653d5d",
+  "trace_sha256": "18572c51fc902da5333ebcccc4e0d486a19167b96c80a1656acb774670138186",
   "events": 100,
   "renderings": [
     {
@@ -257,12 +257,12 @@
         },
         {
           "kind": "text",
-          "value": "<",
+          "value": "Del",
           "x": 164,
           "y": 168,
           "size": 12,
           "align": 0,
-          "width": 6.6000000000000005
+          "width": 19.8
         },
         {
           "kind": "rect",
@@ -316,28 +316,28 @@
           "kind": "text",
           "value": "Preset name must contain 1-24 readable",
           "x": 120,
-          "y": 1,
+          "y": 0,
           "size": 10,
           "align": 0,
           "width": 206
         },
         {
           "kind": "text",
-          "value": " characters",
+          "value": "characters",
           "x": 120,
-          "y": 13,
+          "y": 10,
           "size": 10,
           "align": 0,
-          "width": 60.5
+          "width": 55
         },
         {
           "kind": "text",
           "value": "-",
           "x": 120,
-          "y": 26,
-          "size": 16,
+          "y": 30,
+          "size": 14,
           "align": 0,
-          "width": 8.8
+          "width": 7.700000000000001
         }
       ]
     },
@@ -529,12 +529,12 @@
         },
         {
           "kind": "text",
-          "value": "<",
+          "value": "Del",
           "x": 194,
           "y": 165,
           "size": 16,
           "align": 0,
-          "width": 8.8
+          "width": 26.400000000000002
         },
         {
           "kind": "rect",
@@ -572,28 +572,19 @@
           "kind": "text",
           "value": "Enter whole % (0-100)",
           "x": 120,
-          "y": 1,
+          "y": 0,
           "size": 10,
           "align": 0,
           "width": 115.5
         },
         {
           "kind": "text",
-          "value": "",
-          "x": 120,
-          "y": 13,
-          "size": 10,
-          "align": 0,
-          "width": 0
-        },
-        {
-          "kind": "text",
           "value": "101",
           "x": 120,
-          "y": 26,
-          "size": 16,
+          "y": 30,
+          "size": 14,
           "align": 0,
-          "width": 26.400000000000002
+          "width": 23.1
         }
       ]
     },
@@ -785,12 +776,12 @@
         },
         {
           "kind": "text",
-          "value": "<",
+          "value": "Del",
           "x": 194,
           "y": 165,
           "size": 16,
           "align": 0,
-          "width": 8.8
+          "width": 26.400000000000002
         },
         {
           "kind": "rect",
@@ -828,28 +819,19 @@
           "kind": "text",
           "value": "Enter whole % (0-100)",
           "x": 120,
-          "y": 1,
+          "y": 0,
           "size": 10,
           "align": 0,
           "width": 115.5
         },
         {
           "kind": "text",
-          "value": "",
-          "x": 120,
-          "y": 13,
-          "size": 10,
-          "align": 0,
-          "width": 0
-        },
-        {
-          "kind": "text",
           "value": "101",
           "x": 120,
-          "y": 26,
-          "size": 16,
+          "y": 30,
+          "size": 14,
           "align": 0,
-          "width": 26.400000000000002
+          "width": 23.1
         }
       ]
     },
@@ -1041,12 +1023,12 @@
         },
         {
           "kind": "text",
-          "value": "<",
+          "value": "Del",
           "x": 194,
           "y": 165,
           "size": 16,
           "align": 0,
-          "width": 8.8
+          "width": 26.400000000000002
         },
         {
           "kind": "rect",
@@ -1084,28 +1066,19 @@
           "kind": "text",
           "value": "Enter whole % (0-100)",
           "x": 120,
-          "y": 1,
+          "y": 0,
           "size": 10,
           "align": 0,
           "width": 115.5
         },
         {
           "kind": "text",
-          "value": "",
-          "x": 120,
-          "y": 13,
-          "size": 10,
-          "align": 0,
-          "width": 0
-        },
-        {
-          "kind": "text",
           "value": "101",
           "x": 120,
-          "y": 26,
-          "size": 16,
+          "y": 30,
+          "size": 14,
           "align": 0,
-          "width": 26.400000000000002
+          "width": 23.1
         }
       ]
     },
@@ -1297,12 +1270,12 @@
         },
         {
           "kind": "text",
-          "value": "<",
+          "value": "Del",
           "x": 194,
           "y": 165,
           "size": 16,
           "align": 0,
-          "width": 8.8
+          "width": 26.400000000000002
         },
         {
           "kind": "rect",
@@ -1340,28 +1313,19 @@
           "kind": "text",
           "value": "Enter whole % (0-100)",
           "x": 120,
-          "y": 1,
+          "y": 0,
           "size": 10,
           "align": 0,
           "width": 115.5
         },
         {
           "kind": "text",
-          "value": "",
-          "x": 120,
-          "y": 13,
-          "size": 10,
-          "align": 0,
-          "width": 0
-        },
-        {
-          "kind": "text",
           "value": "101",
           "x": 120,
-          "y": 26,
-          "size": 16,
+          "y": 30,
+          "size": 14,
           "align": 0,
-          "width": 26.400000000000002
+          "width": 23.1
         }
       ]
     },
@@ -1553,12 +1517,12 @@
         },
         {
           "kind": "text",
-          "value": "<",
+          "value": "Del",
           "x": 194,
           "y": 165,
           "size": 16,
           "align": 0,
-          "width": 8.8
+          "width": 26.400000000000002
         },
         {
           "kind": "rect",
@@ -1596,28 +1560,19 @@
           "kind": "text",
           "value": "Enter whole % (0-100)",
           "x": 120,
-          "y": 1,
+          "y": 0,
           "size": 10,
           "align": 0,
           "width": 115.5
         },
         {
           "kind": "text",
-          "value": "",
-          "x": 120,
-          "y": 13,
-          "size": 10,
-          "align": 0,
-          "width": 0
-        },
-        {
-          "kind": "text",
           "value": "-",
           "x": 120,
-          "y": 26,
-          "size": 16,
+          "y": 30,
+          "size": 14,
           "align": 0,
-          "width": 8.8
+          "width": 7.700000000000001
         }
       ]
     },
@@ -1809,12 +1764,12 @@
         },
         {
           "kind": "text",
-          "value": "<",
+          "value": "Del",
           "x": 194,
           "y": 165,
           "size": 16,
           "align": 0,
-          "width": 8.8
+          "width": 26.400000000000002
         },
         {
           "kind": "rect",
@@ -1868,28 +1823,19 @@
           "kind": "text",
           "value": "Enter whole % (0-100)",
           "x": 74,
-          "y": 1,
+          "y": 0,
           "size": 10,
           "align": 0,
           "width": 115.5
         },
         {
           "kind": "text",
-          "value": "",
-          "x": 74,
-          "y": 13,
-          "size": 10,
-          "align": 0,
-          "width": 0
-        },
-        {
-          "kind": "text",
           "value": "101",
           "x": 74,
-          "y": 26,
-          "size": 16,
+          "y": 30,
+          "size": 14,
           "align": 0,
-          "width": 26.400000000000002
+          "width": 23.1
         }
       ]
     }
