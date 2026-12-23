@@ -1,6 +1,6 @@
 /** The watch on the page: what the 240 × 240 Canvas draws, its touches and its physical button. */
 import { renderPresets, type Preset, type PresetOperation, type WatchPresetView } from './preset-editor';
-import { muted, Painter, watchHit, watchSlots, watchTargets, white, type Slot } from './watch-layout';
+import { muted, Painter, watchHit, watchSlots, watchTargets, white, type Rect, type Slot, type Slots } from './watch-layout';
 import type { ScenarioView } from './scenarios';
 
 interface Dashboard {
@@ -21,7 +21,10 @@ export interface AlertSettings {
   battery: MeasurementAlert;
   lost: { enabled: boolean };
 }
-interface PresetMenuSlot { id: number; name: string; configured: boolean; available: boolean; revision: number }
+interface PresetMenuSlot { id: number; name: string; configured: boolean; available: boolean; reason: string | null; revision: number }
+interface PresetMessage { text: string; reason: string | null }
+// The watch layout's slots for the Preset message and the confirmed mark.
+type PresetSlots = Slots & { preset_line: Slot; preset_lines: Slot[]; confirmed: { rect: Rect; text: Slot }[] };
 interface LiveStatus {
   devices: { address: string; name: string; rssi: number; service_uuids: string[] }[];
   selected: string | null;
@@ -71,6 +74,7 @@ export interface View extends WatchPresetView {
   configuration_export: unknown;
   preset_attempt: PresetOperation | null;
   confirmed_preset: number | null;
+  preset_message: PresetMessage | null;
   live: LiveStatus | null;
   persistence_error: string | null;
   settings_damaged: boolean;
@@ -149,13 +153,23 @@ function render(view: View | null, available: boolean, alertError: string, prese
 }
 
 function renderPresetMenu(view: View, available: boolean): void {
-  const slots = watchSlots(view), result = view.preset_attempt;
-  painter.put('RIDING PRESETS', slots.title);
+  const slots = watchSlots(view) as PresetSlots, result = view.preset_attempt;
+  if (view.horn_feedback) painter.put(view.horn_feedback.message, slots.banner_text);
+  else if (view.preset_message) renderPresetMessage(view.preset_message, slots);
+  else painter.put('RIDING PRESETS', slots.title);
   if (result && !result.pending) painter.put('At attempt: actual/requested, now = fresh value', slots.note);
   watchTargets(view).forEach((target, index) => {
     const disabled = target.disabled || !available, color = disabled ? muted : white;
     painter.button(target, color);
-    if (disabled) painter.put(view.config.presets[index].configured ? 'Unavailable' : 'Unconfigured', slots.unavailable[index], color);
+    // Only the laptop can lose its application; the watch's layout has no word for that.
+    const reason = target.disabled ? view.presets_menu[index].reason : disabled ? 'No app' : null;
+    if (reason) painter.put(reason, slots.unavailable[index], color);
+    // The preset the wheel confirmed: black on a filled band.
+    if (available && target.payload.slot === view.confirmed_preset) {
+      const mark = slots.confirmed[index];
+      painter.fill(mark.rect);
+      painter.put('Confirmed', mark.text, '#000000');
+    }
   });
   if (result && !result.pending && !view.horn_feedback) {
     const labels: Record<string, string> = { pedal_sensitivity: 'Sensitivity', dynamic_assist: 'Assist', pedal_dip_compensation: 'Dip' };
@@ -165,12 +179,19 @@ function renderPresetMenu(view: View, available: boolean): void {
       if (current !== null && current !== field.actual) line += ` now ${current}`;
       painter.put(line, slots.results[index]);
     });
-  } else if (view.horn_feedback) {
-    painter.fill(slots.banner.rect, '#000000');
-    painter.put(view.horn_feedback.message, slots.banner_text);
   }
   const names = view.config.presets.map(preset => `slot ${preset.id}: ${preset.name}, ${preset.configured ? 'configured' : 'unconfigured'}`).join('; ');
-  canvas.setAttribute('aria-label', `Preset menu. Four fixed slots: ${names}. ${view.presets_menu?.some(slot=>slot.available) && available ? 'Tap one eligible slot to apply immediately.' : 'Application unavailable.'} Swipe right to return without applying.${view.horn_feedback ? ` ${view.horn_feedback.message}` : ''}`);
+  canvas.setAttribute('aria-label', `Preset menu. Four fixed slots: ${names}. ${view.presets_menu?.some(slot=>slot.available) && available ? 'Tap one eligible slot to apply immediately.' : 'Application unavailable.'} Swipe right to return without applying.${view.confirmed_preset ? ` Slot ${view.confirmed_preset} confirmed by the wheel.` : ''}${view.preset_message ? ` ${spoken(view.preset_message)}.` : ''}${view.horn_feedback ? ` ${view.horn_feedback.message}` : ''}`);
+}
+
+// A message as a screen reader hears it: a dot between the preset's name and its result.
+const spoken = ({ text, reason }: PresetMessage): string => text.replace(/, (?=[^,]*$)/, ' \u00b7 ') + (reason ? `: ${reason}` : '');
+
+function renderPresetMessage({ text, reason }: PresetMessage, slots: PresetSlots): void {
+  const line = (value: string, slot: Slot) => painter.put(value, slot, white, painter.fitted(value, slot.size, slot.rect[2] - slot.rect[0]));
+  if (!reason) return line(text, slots.preset_line);
+  line(text, slots.preset_lines[0]);
+  line(reason, slots.preset_lines[1]);
 }
 
 function renderSettings(view: View): void {
@@ -187,7 +208,7 @@ function renderSettings(view: View): void {
 function figure(value: string | undefined): string { return value === undefined || value === '\u2014' ? '-' : value; }
 
 function renderRiding(view: View | null, available: boolean): void {
-  const d = view?.dashboard, slots = watchSlots(view);
+  const d = view?.dashboard, slots = watchSlots(view) as PresetSlots;
   const connected = !!view?.fresh && available;
   painter.put(view?.settings_damaged ? 'Settings damaged' : 'SHERMAN L', slots.wheel_name);
   painter.put(`W ${figure(d?.watch_battery_percent)}%`, slots.watch_battery);
@@ -196,12 +217,10 @@ function renderRiding(view: View | null, available: boolean): void {
   const speed = connected ? d!.speed : '—';
   const pwm = connected ? d!.pwm : '—';
   painter.put(figure(speed), slots.speed);
-  painter.put('km/h', slots.speed_unit);
-  const attempt=view?.preset_attempt;
-  const status = attempt ? attempt.pending ? 'Applying' : attempt.status==='Confirmed' && !view?.confirmed_preset ? 'Unconfirmed' : attempt.status : '';
-  const presetFeedback=attempt ? `${attempt.name} · ${status}` : '';
+  const said = view?.horn_feedback ? null : view?.preset_message;
+  if (!said) painter.put('km/h', slots.speed_unit);
   if(view?.horn_feedback)painter.put(view.horn_feedback.message,slots.message);
-  else if(attempt) painter.put(`${attempt.name}, ${status}`,slots.message);
+  else if(said) renderPresetMessage(said, slots);
   else if(view?.settings_damaged) painter.put(`${view.settings_fallback==='standard' ? 'Standard' : 'Last good'} settings in use`,slots.message);
   painter.put('PWM', slots.pwm_label);
   painter.put(`${figure(pwm)}%`, slots.pwm);
@@ -219,7 +238,7 @@ function renderRiding(view: View | null, available: boolean): void {
     painter.put(wrapLines(reason, why.chars!, 1)[0], why);
   } else painter.put(connection, slots.connection);
   const summary = `Speed ${speed} km/h; PWM ${pwm} percent; estimated wheel battery ${d?.wheel_battery_percent ?? '—'} percent; average cell voltage ${d?.average_cell_voltage ?? '—'} volts; simulated watch battery ${d?.watch_battery_percent ?? '—'} percent; ${connection}${reason ? `: ${reason}` : ''}${d?.wheel_battery_dimmed ? '; wheel battery dimmed' : ''}`;
-  canvas.setAttribute('aria-label', summary+(presetFeedback ? `; ${presetFeedback}` : '')+(view?.horn_feedback ? `; ${view.horn_feedback.message}` : '')+(view?.settings_damaged ? '; Settings damaged' : ''));
+  canvas.setAttribute('aria-label', summary+(view?.preset_message ? `; ${spoken(view.preset_message)}` : '')+(view?.horn_feedback ? `; ${view.horn_feedback.message}` : '')+(view?.settings_damaged ? '; Settings damaged' : ''));
   canvas.dataset.fresh = String(connected);
   canvas.dataset.batteryDimmed = String(!!d?.wheel_battery_dimmed || !available);
 }
