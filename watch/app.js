@@ -20,6 +20,9 @@ exports.create = function (options) {
   var alerts=require('sw-alerts').create({output:options.vibration_output,settings:config.alerts});
   var commandEvents=[],controlFeedback='',control=require('sw-preset-control').create({send:submit});
   var horn=require('sw-horn').create({send:submit});
+  var viewModule=require('sw-view'),percent=viewModule.percent;
+  var view=viewModule.create(options,{current:current,alerts:alerts,control:control,editor:editor,alertEditor:alertEditor,horn:horn,
+    transportStatus:transportStatus,disconnectAvailable:disconnectAvailable}).view;
   function submit(row){
     commandEvents.push(configuration.copy(row));if(commandEvents.length>64)commandEvents.shift();
     try{if(!options.command_output)throw new Error('Live control transport unavailable');options.command_output(configuration.copy(row));}
@@ -63,43 +66,16 @@ exports.create = function (options) {
     if((name==='swipe'||name.indexOf('preset_')===0)&&state.request){copy.editor_id=state.request.id;if(state.input)copy.entry_id=state.input.id;}
     return copy;
   }
-  function percent(voltage) {
-    return voltage <= 119.02 ? 0 : voltage >= 148.05 ? 100 : Math.max(0, Math.min(100, Math.round((voltage - 119.02) / 0.2903)));
+  // What the screen state is built from, as it stands now.
+  function current(){
+    return {session:session,connected:connected,fresh:fresh(),established:established,awake:awake,screen:screen,recovery:recovery,
+      button_down:buttonDown,wake_cycle:wakeCycle,feedback:feedback,telemetry:telemetry,last_valid:lastValid,watch_battery:watchBattery,
+      command_events:commandEvents,config:config,persistence_error:persistenceError,validation_error:validationError,
+      devices:devices,wheel_link_error:wheelLinkError,valid_frames:validFrames,rejected_frames:rejectedFrames,parser:parser,
+      received_at:receivedAt,paint_count:paintCount,last_paint:lastPaint,paint_duration:paintDuration,
+      max_paint_duration:maxPaintDuration,visible_receipt:visibleReceipt,max_receipt_to_paint:maxReceiptToPaint};
   }
   function updateAlerts(){alerts.evaluate(clock.now(),{fresh:fresh(),pwm:telemetry?telemetry.pwm_percent:null,speed:telemetry?Math.abs(telemetry.speed_kmh):null,battery:telemetry?percent(telemetry.voltage_V):null});}
-  function view() {
-    var live = fresh(), values = telemetry,vibration=alerts.view(),controlState=control.view(),editing=editor.view(),alertView=alertEditor.view();
-    vibration.output=options.vibration_status?options.vibration_status():null;
-    return { mode: 'watch',session: session, elapsed_s: clock.now(), connected: connected,
-      fresh: live, awake: awake, screen: screen, recovery: recovery,
-      established_connection: established, button: { down: buttonDown, wake_cycle: wakeCycle }, feedback: feedback,
-      telemetry: values, watch_battery: watchBattery,
-      vibration:vibration,
-      preset_attempt:controlState.attempt,confirmed_preset:controlState.confirmed&&controlState.confirmed.kind==='preset'?controlState.confirmed.slot:null,actual_settings:controlState.actual,
-      // Shared with the laptop view; inert until their behavior is built.
-      link_state:'idle',link_reason:null,alert_signs:[],preset_message:null,settings_damaged:false,
-      horn_feedback:horn.view(),command_events:configuration.copy(commandEvents),
-      config:configuration.copy(config),alerts_draft:alertView.draft,alert_page:alertView.page,persistence_error:persistenceError,validation_error:validationError,
-      threshold_entry:alertView.entry,
-      preset_editor:editing.request,preset_draft:editing.draft,preset_page:editing.page,preset_input:editing.input,
-      preset_keys:editing.keys,preset_previous_page:editing.previous_page,preset_next_page:editing.next_page,
-      devices:devices,transport:transportStatus(),disconnect_available:disconnectAvailable(),wheel_link_error:wheelLinkError,
-      diagnostics: { valid_frames: validFrames, rejected_frames: rejectedFrames,
-        retained_bytes: parser.status().retained_bytes, display_frames: paintCount,
-        framebuffer_bytes: 7200, last_frame_received_s: receivedAt,
-        last_display_s:lastPaint,last_paint_duration_s:paintDuration,max_paint_duration_s:maxPaintDuration,
-        visible_frame_received_s:visibleReceipt,max_receipt_to_paint_s:maxReceiptToPaint,
-        memory: options.memory ? options.memory() : null },
-      presets:configuration.copy(config.presets),
-      presets_menu:config.presets.map(function(preset){return {id:preset.id,available:!!(preset.configured&&live&&!control.pending()&&!recovery&&awake&&options.command_output)};}),
-      dashboard: { speed: live ? String(Math.round(Math.abs(values.speed_kmh))) : '—',
-        pwm: live ? String(Math.round(values.pwm_percent)) : '—',
-        wheel_battery_percent: values ? String(percent(values.voltage_V)) : '—',
-        average_cell_voltage: values ? (Math.round(values.voltage_V / 36 * 100+1e-9)/100).toFixed(2) : '—',
-        wheel_battery_dimmed: !live, watch_battery_percent: String(watchBattery.percent),
-        watch_battery_simulated: false, charging: watchBattery.charging,
-        connection: live ? 'Connected' : connected ? lastValid === null ? 'Waiting for telemetry' : 'Telemetry lost' : established ? 'Disconnected' : 'Not connected' } };
-  }
   core = {
     view: view,
     ownership:function(){return {session:session,recovery:recovery};},
