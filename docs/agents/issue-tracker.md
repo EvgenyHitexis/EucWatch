@@ -19,11 +19,11 @@ For multiline bodies, write the exact text to a temporary file and pass it with 
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent>` for a new issue, `gh issue edit <child> --parent <parent>` for an existing one. If that fails, put `Part of #<parent>` at the top of the child body.
 - **Comment on an issue**: `gh issue comment <number> --body-file <path>`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Close**: `gh issue close <number> --comment "..."`. `Closes #N` in a PR body does not fire here, because PRs merge into `research/watch-recovery` and GitHub closes issues only from the default branch (`research/sherman-l-horn`). After the PR merges, close the issue by hand: `gh issue close N --comment "<PR link>, merge commit <sha>"`.
+- **Close**: `gh issue close <number> --comment "..."`. `Closes #N` in a PR body or commit message closes the issue when it merges into the default branch, `main`. Leave the keyword out when the issue must stay open after the merge, and refer to it as `#N` instead.
 
 ## Branches and merging
 
-Work goes through pull requests. Each issue gets its own branch (e.g. `issue/72-environment-fixes`) cut from `research/watch-recovery`. Push it and open a PR against `research/watch-recovery` (`gh pr create --base research/watch-recovery`), as #71 did. That is not the repository's default branch, so pass `--base` every time, and close the issue by hand after the merge (see **Close** above).
+Work goes through pull requests. Each issue gets its own branch (e.g. `issue/72-environment-fixes`) cut from `main`, the default and only long-lived branch. Push it and open a PR against `main` (`gh pr create --base main`). Delete the branch after the merge. See **Close** above for closing keywords.
 
 ## Pull requests as a triage surface
 

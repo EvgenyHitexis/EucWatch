@@ -112,7 +112,7 @@ def run_once(copy: Path, command: list[str]) -> tuple[str, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("base", help="the ref without the fix, e.g. HEAD~1 or research/watch-recovery")
+    parser.add_argument("base", help="the ref without the fix, e.g. HEAD~1 or main")
     parser.add_argument("test", help="the test file, e.g. tests/browser_backup.py or watch/tests/preset-editor.cjs")
     parser.add_argument("names", nargs="*", help="test names in a unittest module, or the arguments a script takes")
     parser.add_argument("--runs", type=int, default=1, help="how many times each copy runs the test (default 1)")
