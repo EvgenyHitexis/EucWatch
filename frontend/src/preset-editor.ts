@@ -59,8 +59,12 @@ export function wrapLines(value: string, width: number, count: number): string[]
   }
   return lines;
 }
-const putWrapped = (painter: Painter, value: string, lines: Slot[]) =>
-  wrapLines(value, lines[0].chars!, lines.length).forEach((line, index) => painter.put(line, lines[index]));
+// Returns how many lines the value took.
+function putWrapped(painter: Painter, value: string, lines: Slot[]): number {
+  const shown = wrapLines(value, lines[0].chars!, lines.length);
+  shown.forEach((line, index) => painter.put(line, lines[index]));
+  return shown.length;
+}
 
 export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): void {
   if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return;
@@ -76,10 +80,10 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
   const draft = view.preset_draft!, page = view.preset_page, field = view.preset_fields[page], input = view.preset_input, labels = view.preset_labels;
   const notice = !available ? 'Application unavailable' : view.preset_notice || error;
   if (input) {
-    if (notice) {
-      putWrapped(painter, drawn(!available ? notice : view.preset_entry_notice || error), slots.notice as Slot[]);
-    } else painter.put(field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page], slots.label);
-    const value = notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
+    const used = notice ? putWrapped(painter, drawn(!available ? notice : view.preset_entry_notice || error), slots.notice as Slot[]) : 0;
+    if (!notice) painter.put(field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page], slots.label);
+    const { value_below_notice: below } = slots as unknown as { value_below_notice: Slot };
+    const value = used > 3 ? below : notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
     painter.put(typed, value, white, painter.fitted(typed, value.size, value.rect[2] - value.rect[0]));
   } else {
     if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);

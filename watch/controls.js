@@ -66,8 +66,11 @@ exports.slots=function(state){
   if(state.screen==='preset_editor'){
     if(state.preset_input){
       var dip=state.preset_input.field==='pedal_dip_compensation',right=dip?136:228,chars=dip?24:38;
-      return {label:slot(12,2,right,12),notice:[slot(12,0,right,10,0,chars),slot(12,10,right,10,0,chars),slot(12,20,right,10,0,chars)],
-        value:slot(12,21,right,20),value_with_notice:slot(12,30,right,14)};
+      var lines=[slot(12,0,right,10,0,chars),slot(12,10,right,10,0,chars),slot(12,20,right,10,0,chars)];
+      // The dip header is narrow, so its reason may need a fourth line; the value then moves below it.
+      if(dip)lines.push(slot(12,30,right,10,0,chars));
+      return {label:slot(12,2,right,12),notice:lines,
+        value:slot(12,21,right,20),value_with_notice:slot(12,30,right,14),value_below_notice:slot(12,40,right,11)};
     }
     return {heading:[slot(60,8,180,12,0,state.preset_page===3?9:undefined),slot(60,23,180,12)],
       notice:[slot(60,8,180,10,0,23),slot(60,18,180,10,0,23),slot(60,28,180,10,0,23),slot(60,38,180,10,0,23)],position:row(49,12)};

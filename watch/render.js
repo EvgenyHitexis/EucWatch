@@ -20,7 +20,7 @@ exports.draw = function (g, state) {
     }
     return lines;
   }
-  function wrapped(value,lines){wrap(value,lines[0].chars,lines.length).forEach(function(line,index){put(line,lines[index]);});}
+  function wrapped(value,lines){var shown=wrap(value,lines[0].chars,lines.length);shown.forEach(function(line,index){put(line,lines[index]);});return shown.length;}
   // A reason as the screens word it: a failed save in its short form, without "Error: ".
   function plain(reason){return (reason||'').replace(require('sw-configuration').saveFailed+'Error: ','Save failed: ').replace(/^Error: /,'');}
   // Every position comes from sw-controls: put() draws value in a text slot, box() outlines a rect.
@@ -59,9 +59,9 @@ exports.draw = function (g, state) {
       if(state.preset_input){
         notice=notice.replace(/^.*: enter a whole percentage 0-100$/,'Enter whole % (0-100)');
         var input=state.preset_input,dip=input.field==='pedal_dip_compensation';
-        if(notice)wrapped(notice,slots.notice);
-        else put(dip?'Pedal dip %':labels[page],slots.label);
-        var value=notice?slots.value_with_notice:slots.value;
+        var used=notice?wrapped(notice,slots.notice):0;
+        if(!notice)put(dip?'Pedal dip %':labels[page],slots.label);
+        var value=used>3?slots.value_below_notice:notice?slots.value_with_notice:slots.value;
         put(input.text||'-',value,fittedSize(input.text||'-',value.size,value.rect[2]-value.rect[0]));
       }else{
         if(notice)wrapped(notice,slots.notice);
