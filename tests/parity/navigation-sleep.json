@@ -1,0 +1,17 @@
+{
+  "fields": ["screen", "awake", "button.down", "button.wake_cycle", "feedback"],
+  "steps": [
+    {"at": 29.9, "tick": true},
+    {"at": 30, "tick": true},
+    {"at": 31, "action": "button_down"},
+    {"at": 31, "action": "button_up"},
+    {"at": 32, "action": "swipe", "payload": {"direction": "left"}},
+    {"at": 32, "action": "swipe", "payload": {"direction": "right"}},
+    {"at": 32, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
+    {"at": 32, "action": "sleep"},
+    {"at": 33, "action": "swipe", "payload": {"direction": "up"}},
+    {"at": 34, "action": "button_down"},
+    {"at": 34, "action": "button_up"},
+    {"at": 35, "action": "swipe", "payload": {"direction": "up"}}
+  ]
+}

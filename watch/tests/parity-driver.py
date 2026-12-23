@@ -37,7 +37,7 @@ for operation in ride["operations"]:
             payload = dict(operation["payload"])
             if "write" in payload:
                 row = writes[payload.pop("write")]
-                payload.update({key: row[key] for key in ("attempt", "session", "index")})
+                payload.update({key: row[key] for key in ("attempt", "request", "session", "index") if key in row})
             app.action(operation["action"], **payload)
     except ValueError:
         if not ride["refusals"]:

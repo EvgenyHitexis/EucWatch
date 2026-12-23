@@ -1,0 +1,19 @@
+{
+  "fields": ["horn_feedback.message", "feedback"],
+  "frames": {
+    "moving": {"voltage": 135, "speed": 25, "pwm": 45}
+  },
+  "steps": [
+    {"at": 0, "action": "connect"},
+    {"at": 0, "raw": "moving"},
+    {"at": 0.1, "action": "button_down"},
+    {"at": 0.1, "action": "button_up"},
+    {"at": 0.2, "action": "horn_result", "payload": {"write": 0, "success": true}},
+    {"at": 1, "raw": "moving"},
+    {"at": 1.2, "action": "button_down"},
+    {"at": 1.2, "action": "button_up"},
+    {"at": 1.3, "action": "horn_result", "payload": {"write": 1, "success": false, "error": "Controlled refusal"}},
+    {"at": 3, "tick": true},
+    {"at": 5, "action": "button_down"}
+  ]
+}
