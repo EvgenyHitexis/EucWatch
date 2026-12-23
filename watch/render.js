@@ -50,7 +50,7 @@ exports.draw = function (g, state) {
   }else if (state.screen === 'presets') {
     text('RIDING PRESETS',120,10,15);
     var result=state.preset_attempt;
-    if(result&&!result.pending)text('At attempt: actual/requested · now = fresh value',120,28,8);
+    if(result&&!result.pending)text('At attempt: actual/requested, now = fresh value',120,28,8);
     var presetTargets=require('sw-controls').targets(state);
     for (i=0;i<presetTargets.length;i++) {
       var target=presetTargets[i],r=target.rect,height=r[3]-r[1];
@@ -61,7 +61,7 @@ exports.draw = function (g, state) {
     }
     if(result&&!result.pending&&!state.horn_feedback){
       var labels={pedal_sensitivity:'Sensitivity',dynamic_assist:'Assist',pedal_dip_compensation:'Dip'};
-      Object.keys(result.fields).forEach(function(name,index){var field=result.fields[name],line=labels[name]+' '+(field.actual===null?'?':field.actual)+'/'+field.requested+' '+field.state;
+      Object.keys(result.fields).forEach(function(name,index){var field=result.fields[name],line=labels[name]+' '+(field.actual===null?'-':field.actual)+'/'+field.requested+' '+field.state;
         var current=state.fresh&&state.actual_settings?state.actual_settings[name]:null;
         if(current!==null&&current!==field.actual)line+=' now '+current;
         text(line,120,200+index*12,9);
@@ -97,7 +97,7 @@ exports.draw = function (g, state) {
     if (d.charging) text('+',173,7,13,1);
     text(d.speed,120,33,69); text('km/h',120,110,12);
     if(state.horn_feedback)text(state.horn_feedback.message,120,121,10);
-    else if(state.preset_attempt){var attempt=state.preset_attempt,current=state.confirmed_preset;text(attempt.name+' · '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!current?'Unconfirmed':attempt.status),120,121,10);}
+    else if(state.preset_attempt){var attempt=state.preset_attempt,current=state.confirmed_preset;text(attempt.name+', '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!current?'Unconfirmed':attempt.status),120,121,10);}
     text('PWM',13,145,13,-1); text(d.pwm+'%',228,132,33,1);
     g.setColor(1); g.drawLine(12,176,228,176);
     text(d.wheel_battery_percent+'% est.',12,182,18,-1);
