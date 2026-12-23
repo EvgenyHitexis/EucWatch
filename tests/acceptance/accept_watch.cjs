@@ -58,10 +58,13 @@ const tests={
   },
   AC2(){
     const recovery=storage=>{const env=boot(storage);wait(env,1000);assert.ok(env.context.global.ShermanRecovery);assert.ok(screen(env),'the recovery screen says why');return env;};
+    // What a screen says, numbers aside: causes that differ only in a code number are not told in words.
+    const words=env=>screen(env).replace(/\d+/g,''),said=storage=>words(recovery(storage));
     const riding=boot();wait(riding,11000);press(riding,true);wait(riding,31000);press(riding,false);const held=recovery(riding.context.storage);
-    const failed=recovery({'sw-active.json':'{"main":"sw-missing"}'});assert.notEqual(screen(held),screen(failed),'a held button and a failed start read differently');
+    assert.ok(!ops(held).some(op=>op.value==='hold'),'a held button is told in words, not as the stored marker');
     const faulty=boot();turns(faulty,2000);turns(faulty,1500,()=>true);assert.ok(faulty.context.resets,'a failing app restarts');
-    assert.notEqual(screen(recovery(faulty.context.storage)),screen(recovery({...installed,'sw-starting':'1'})),'the stored error is told apart from an unfinished start');
+    const causes={held:words(held),failed:said({'sw-active.json':'{"main":"sw-missing"}'}),crashed:said(faulty.context.storage),unfinished:said({...installed,'sw-starting':'1'})};
+    for(const [one,other] of [['held','failed'],['held','unfinished'],['crashed','unfinished'],['crashed','failed']])assert.notEqual(causes[one],causes[other],one+' and '+other+' read differently');
     for(let attempt=0;attempt<2;attempt++){press(held,true);wait(held,4000);press(held,false);wait(held,3000);}
     assert.equal(held.context.resets,0);assert.equal(app(held),undefined,'released after 4 s, recovery stays');press(held,true);wait(held,5300);
     const started=held.context.resets?boot(held.context.storage):held;assert.ok(app(started),'held for 5 s, the app starts');assert.equal(view(started).recovery,false);
