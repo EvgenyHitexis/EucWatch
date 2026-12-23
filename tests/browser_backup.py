@@ -175,7 +175,7 @@ async def run():
             'provenance':'built Canvas and HTML panel / Chrome CDP / aiohttp / simulated wheel',
             'expected':'no transfer, synchronization or conflict entries; former touch opens local Presets without changing configuration or wheel session; upward return and local backup/import/restore remain usable',
             'observed':'passed; saved Backup slot and preferences preserved; backup export, review, Cancel, restore and invalid-import refusal exercised earlier in this flow',
-            'source_sha256':{source:hashlib.sha256(Path(source).read_bytes()).hexdigest() for source in ['frontend/src/main.ts','frontend/src/backup.ts','laptop/eucwatch/server.py','tests/browser_backup.py']},
+            'source_sha256':{source:hashlib.sha256(Path(source).read_bytes()).hexdigest() for source in ['frontend/src/main.ts','frontend/src/panel.ts','frontend/src/watch-screen.ts','frontend/src/backup.ts','laptop/eucwatch/server.py','tests/browser_backup.py']},
             'physical_operation':'none'
         })
         await page.pointer((120,215),(120,20))
