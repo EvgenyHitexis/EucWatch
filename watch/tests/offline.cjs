@@ -38,7 +38,7 @@ malformed.at(.6);const corrupt=frame(ridingFrame);corrupt[10]^=1;
 malformed.app.receive(id,Buffer.concat([corrupt,frame({...ridingFrame,firmware:7000}),Buffer.alloc(10000,42)]));
 assert.equal(malformed.app.view().diagnostics.valid_frames,1);
 assert.ok(malformed.app.view().diagnostics.retained_bytes<=98);
-malformed.at(1.01);assert.equal(malformed.app.view().dashboard.speed,'—');
+malformed.at(1.01);assert.equal(malformed.app.view().dashboard.speed,'-');
 assert.equal(malformed.app.view().dashboard.wheel_battery_dimmed,true);
 malformed.app.receive(id,Buffer.concat([frame({...ridingFrame,length:75}),frame({...ridingFrame,length:99})]));
 assert.equal(malformed.app.view().diagnostics.valid_frames,3);
@@ -62,7 +62,7 @@ for(let sample=1;sample<=200;sample++){
 for(let i=1;i<painted.length;i++)assert.ok(painted[i].at-painted[i-1].at>=.2-1e-9);
 assert.ok(timed.view().diagnostics.max_receipt_to_paint_s<=.25);
 clock=3;timed.tick();assert.equal(timed.view().fresh,false);
-clock=3.2;timed.tick();assert.equal(painted.at(-1).state.dashboard.speed,'—');
+clock=3.2;timed.tick();assert.equal(painted.at(-1).state.dashboard.speed,'-');
 const navigation=scenario();navigation.at(29);
 navigation.app.action('interact');navigation.at(31);assert.equal(navigation.app.view().awake,true);
 navigation.at(59);assert.equal(navigation.app.view().awake,false);

@@ -1,6 +1,6 @@
 {
   "fields": ["dashboard.speed", "preset_attempt.status", "preset_attempt.pending", "preset_attempt.fields", "confirmed_preset"],
-  "normalize": [],
+  "normalize": ["missing_number_dash"],
   "presets": [
     {"id": 1, "name": "Road", "configured": true, "pedal_sensitivity": 31, "dynamic_assist": 26, "pedal_dip_compensation": 0, "dip_included": false}
   ],

@@ -7675,7 +7675,7 @@
         },
         {
           "kind": "text",
-          "value": "—",
+          "value": "-",
           "x": 120,
           "y": 33,
           "size": 69,
@@ -7702,7 +7702,7 @@
         },
         {
           "kind": "text",
-          "value": "—%",
+          "value": "-%",
           "x": 228,
           "y": 132,
           "size": 33,
@@ -7718,7 +7718,7 @@
         },
         {
           "kind": "text",
-          "value": "—% est.",
+          "value": "-% est.",
           "x": 12,
           "y": 182,
           "size": 18,
@@ -7727,7 +7727,7 @@
         },
         {
           "kind": "text",
-          "value": "— V/cell",
+          "value": "- V/cell",
           "x": 228,
           "y": 187,
           "size": 13,
@@ -15425,7 +15425,7 @@
         },
         {
           "kind": "text",
-          "value": "—",
+          "value": "-",
           "x": 120,
           "y": 33,
           "size": 69,
@@ -15452,7 +15452,7 @@
         },
         {
           "kind": "text",
-          "value": "—%",
+          "value": "-%",
           "x": 228,
           "y": 132,
           "size": 33,
@@ -15468,7 +15468,7 @@
         },
         {
           "kind": "text",
-          "value": "—% est.",
+          "value": "-% est.",
           "x": 12,
           "y": 182,
           "size": 18,
@@ -15477,7 +15477,7 @@
         },
         {
           "kind": "text",
-          "value": "— V/cell",
+          "value": "- V/cell",
           "x": 228,
           "y": 187,
           "size": 13,
@@ -23175,7 +23175,7 @@
         },
         {
           "kind": "text",
-          "value": "—",
+          "value": "-",
           "x": 120,
           "y": 33,
           "size": 69,
@@ -23202,7 +23202,7 @@
         },
         {
           "kind": "text",
-          "value": "—%",
+          "value": "-%",
           "x": 228,
           "y": 132,
           "size": 33,
@@ -23218,7 +23218,7 @@
         },
         {
           "kind": "text",
-          "value": "—% est.",
+          "value": "-% est.",
           "x": 12,
           "y": 182,
           "size": 18,
@@ -23227,7 +23227,7 @@
         },
         {
           "kind": "text",
-          "value": "— V/cell",
+          "value": "- V/cell",
           "x": 228,
           "y": 187,
           "size": 13,
@@ -30925,7 +30925,7 @@
         },
         {
           "kind": "text",
-          "value": "—",
+          "value": "-",
           "x": 120,
           "y": 33,
           "size": 69,
@@ -30952,7 +30952,7 @@
         },
         {
           "kind": "text",
-          "value": "—%",
+          "value": "-%",
           "x": 228,
           "y": 132,
           "size": 33,
@@ -30968,7 +30968,7 @@
         },
         {
           "kind": "text",
-          "value": "—% est.",
+          "value": "-% est.",
           "x": 12,
           "y": 182,
           "size": 18,
@@ -30977,7 +30977,7 @@
         },
         {
           "kind": "text",
-          "value": "— V/cell",
+          "value": "- V/cell",
           "x": 228,
           "y": 187,
           "size": 13,
@@ -37111,7 +37111,7 @@
         },
         {
           "kind": "text",
-          "value": "—",
+          "value": "-",
           "x": 120,
           "y": 33,
           "size": 69,
@@ -37138,7 +37138,7 @@
         },
         {
           "kind": "text",
-          "value": "—%",
+          "value": "-%",
           "x": 228,
           "y": 132,
           "size": 33,
@@ -37154,7 +37154,7 @@
         },
         {
           "kind": "text",
-          "value": "—% est.",
+          "value": "-% est.",
           "x": 12,
           "y": 182,
           "size": 18,
@@ -37163,7 +37163,7 @@
         },
         {
           "kind": "text",
-          "value": "— V/cell",
+          "value": "- V/cell",
           "x": 228,
           "y": 187,
           "size": 13,
@@ -37275,7 +37275,7 @@
   "source_sha256": {
     "watch/alert-editor.js": "f94e916eb34f525d87d3e13db1c12d47e7cad053993a84b626bf636cd76a6d9c",
     "watch/alerts.js": "37e778e87f1cf7c4224a3b87a1dd4982a84095cf5d24f0378aab162f3edd0e99",
-    "watch/app.js": "38157b3bbc47174c7ca0bc5577efeb38b69a3aac76f78842bda9e795093e6c88",
+    "watch/app.js": "f0dfa92c83b6e1cb4c87cabcfb7103b6a4dc83177edc55f6d74dedfb4d71f6c7",
     "watch/boot.js": "17bcadbe43c2c2a7b2935f1453f5a05ecb191da171f1cbbb07e6b3d7cc3b2cb7",
     "watch/configuration.js": "e8cb0e57f65da71213b44000ee0e5a2d9e7172687f9d95a5d5b9a4417263acd2",
     "watch/controls.js": "32b44dbee778e2d5b9df8478eadeea4c017035be5d2453a4a7405d4c5ef1b63b",
@@ -37287,8 +37287,10 @@
     "watch/preset-control.js": "245c955784a7bbb8e3c830ba334e0e572909ba83feb6647558be093fceeb1f77",
     "watch/preset-editor.js": "5c02b1cfe051d26b259f70279e947de96dc431ab649cf1b5919df1c670df03fa",
     "watch/protocol.js": "173c2d4d534747a7e251ae06fb0b28a0578af8e3db229afd676ac2f6a2ab11b8",
-    "watch/render.js": "8585a4404c00d78d1475a8e6f6cd3c8fa8ac18d94405eea465840ab29d1a2293",
+    "watch/recovery.js": "99618569e95b1c24c4bb37d20e073042ec877521160ba5a1b8ab309edffe38b9",
+    "watch/render.js": "4b229a021a292476df2a359019c83c04eb6b4fc82e208f0a5e9e5059b3e6f7d7",
     "watch/store.js": "6bec86fdaa17ccc97f711ef91485929dbfc267c8f255ae250d1c5aae6aa1d32b",
-    "watch/transport.js": "eb9ffa675f1a47871aa413f79ef990cc133f87654e9cd51c8fc3d7db3ff8fde9"
+    "watch/transport.js": "eb9ffa675f1a47871aa413f79ef990cc133f87654e9cd51c8fc3d7db3ff8fde9",
+    "watch/view.js": "56c1d5309f2306be4e16ff747971e54b2f5ec6b6ec5c9eeedbde8c4e1da6c23c"
   }
 }
