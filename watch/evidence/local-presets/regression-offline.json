@@ -265,6 +265,156 @@
         "recovery": false
       },
       {
+        "at_s": 5,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 6,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 7,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 8,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 9,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 10,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 11,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 12,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 13,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 14,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 15,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 16,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 17,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 18,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 19,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 20,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 21,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 22,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 23,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 24,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 25,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 26,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 27,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 28,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
+        "at_s": 29,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      },
+      {
         "at_s": 30,
         "screen": "dashboard",
         "awake": true,
