@@ -113,20 +113,29 @@
   },
   "superseded": {
     "docs/acceptance/evidence/touch-layout/alerts-validation.png": {
-      "sha256": "910fa9b20a06654ab1997cc000ba42b321ac19d5f0bdf4fb699d250752f0244d",
-      "commit": "0942423cbedca2f42c3029f3f08c4de3bd6ae0c8"
+      "sha256": "cc12df5d83091cb1a741fd1b0dad286be5948cae8b6e3bd1d783c275b2290ef6",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440",
+      "earlier_commits": [
+        "0942423cbedca2f42c3029f3f08c4de3bd6ae0c8"
+      ]
     },
     "docs/acceptance/evidence/touch-layout/editor-laptop.json": {
       "sha256": "e83ba1234cbd2440c6f6fe1974b6a26dfaaecaed056be49c19d28de99e6cf280",
       "commit": "6ddf5e546be94a4064ff0c409401e2651a035305"
     },
     "docs/acceptance/evidence/touch-layout/invalid-name-save.png": {
-      "sha256": "a801f799db4a982a6e174e2ebe2d68016135c151a679e2b4fc763436c73dcd2c",
-      "commit": "6ddf5e546be94a4064ff0c409401e2651a035305"
+      "sha256": "4d2027ff3bcc12b932c6f1d25de0acdca3ada79ec5f60084cb86ea91902410ec",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440",
+      "earlier_commits": [
+        "6ddf5e546be94a4064ff0c409401e2651a035305"
+      ]
     },
     "docs/acceptance/evidence/touch-layout/invalid-save.png": {
-      "sha256": "17d61a37cd43626ccc76915a4255c30606dff52e5554d2ddde52b321899d1f28",
-      "commit": "6ddf5e546be94a4064ff0c409401e2651a035305"
+      "sha256": "7247d12a25dd89c2c4802f9741e62f840a77a0d3d8ba519f0e3e4cff2df46569",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440",
+      "earlier_commits": [
+        "6ddf5e546be94a4064ff0c409401e2651a035305"
+      ]
     },
     "docs/acceptance/evidence/touch-layout/navigation-laptop.json": {
       "sha256": "b0be9056791f3be36b5cff8b98dcaf87031a00e17c7cc12e247100cf42c196ac",
@@ -159,6 +168,98 @@
     "watch/evidence/touch-layout/navigation-dashboard.svg": {
       "sha256": "2270daaab48603035172d1e39dab976869b92a3d0c7bc761a94109932292b60c",
       "commit": "3f9bed82b5663336946b515b58e7201af759dda9"
+    },
+    "docs/acceptance/evidence/touch-layout/accepted-values.png": {
+      "sha256": "f2e1229144c97dc273c695d19889d32176b702da0996dee302d4fbd783c64b2b",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/alert-keypad.png": {
+      "sha256": "4ace05c1c86e83844d27db3cbe5a5c06463073cb8ebb7af8f7ebe2fc558a1220",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/alerts.png": {
+      "sha256": "ca38cd11799bf3fd681ebb4080abc5ec3bc6e28e9d1ded923994f96fb39198a3",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/failed-save.png": {
+      "sha256": "9a5c7ebfada911d1f2c0d940849eb764aeb76b4f7ffadb2efbdf56c3952b0a4d",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/invalid-dip.png": {
+      "sha256": "b579eb044e112d9f3b77f4643e3470352260b0485f6d6574fbd1dbbeb3610a39",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/invalid-name.png": {
+      "sha256": "4d2027ff3bcc12b932c6f1d25de0acdca3ada79ec5f60084cb86ea91902410ec",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/invalid-percentage.png": {
+      "sha256": "ef3b109b4448b6dc193b1373972416c3949ede462223e6ab0f42f882e9f0e6ef",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/name-entry.png": {
+      "sha256": "2d2c44695089884d5d6ea3a415ed1d4f77aba267aaaeb04a7bf9b0728601e18a",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/navigation-dashboard.png": {
+      "sha256": "11a03b4194e9c945e1c56d249eb2f46de8187cc10bee10ee078cec549f8e09a3",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/settings.png": {
+      "sha256": "30a3855d6d537a48885636606cb67de27016e176e44a8ddf030a7f53b4afc7ee",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-1-dip-input.png": {
+      "sha256": "43ea216b453b58d6391edfde0a28c3f2a89ac99cbf83dabee29200984f7f8a3a",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-1-name.png": {
+      "sha256": "37dfa9484b9aadf2e3979894fb660105157c46d735a32279086c99f0d8f9bf63",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-1-numeric.png": {
+      "sha256": "98c5768d0514a7264627a6e05510be057a3adf71484f93a64020a3666dd2c023",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-2-dip-input.png": {
+      "sha256": "43ea216b453b58d6391edfde0a28c3f2a89ac99cbf83dabee29200984f7f8a3a",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-2-name.png": {
+      "sha256": "fb8da6a8bd90336e9800104bddddda1c38180289554eab771b5c7b77e93be6df",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-2-numeric.png": {
+      "sha256": "98c5768d0514a7264627a6e05510be057a3adf71484f93a64020a3666dd2c023",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-3-dip-input.png": {
+      "sha256": "43ea216b453b58d6391edfde0a28c3f2a89ac99cbf83dabee29200984f7f8a3a",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-3-name.png": {
+      "sha256": "2f15813e52e1306cb1f1f40ccc29bb5d0c7497d91e8b3e5dd17dd2c6ed9a07fa",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-3-numeric.png": {
+      "sha256": "98c5768d0514a7264627a6e05510be057a3adf71484f93a64020a3666dd2c023",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-4-dip-input.png": {
+      "sha256": "43ea216b453b58d6391edfde0a28c3f2a89ac99cbf83dabee29200984f7f8a3a",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-4-name.png": {
+      "sha256": "9826cce855b6c754d316cf2e5ba368ca347d8eab8d8839555b01695cd93b25c2",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/slot-4-numeric.png": {
+      "sha256": "98c5768d0514a7264627a6e05510be057a3adf71484f93a64020a3666dd2c023",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+    },
+    "docs/acceptance/evidence/touch-layout/value-failed-save.png": {
+      "sha256": "f768e3d8a380e4d4b3a075519bb3d3fe089f683611cd23b1a7adc130c97b708b",
+      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
     }
   }
 }
