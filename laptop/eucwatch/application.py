@@ -17,9 +17,10 @@ from .configuration import (
 from .control import PresetControl
 from .horn import HornRequests
 from .persistence import SAVE_FAILED, ConfigStore, MemoryStore
-from .protocol import CHARACTERISTIC, Assembler, Telemetry, decode, decode_settings
+from .protocol import CHARACTERISTIC, decode, decode_settings
 from .recording import Replay
 from .simulator import Simulator
+from .wheel_session import WheelSession
 
 
 def rounded(value: float, places: int = 0) -> str:
@@ -62,13 +63,7 @@ class Application:
         self.clock = clock or SystemClock()
         self.host_clock = self.clock
         self.controlled = False
-        self.mode = "idle"
-        self.session = 0
-        self.connected = False
-        self.last_valid: float | None = None
-        self.telemetry: Telemetry | None = None
-        self.parser = Assembler()
-        self.valid_frames = 0
+        self.wheel = WheelSession()
         self.simulator = Simulator()
         self.simulating = False
         self.last_emission = 0.0
@@ -84,7 +79,6 @@ class Application:
         self.recovery = False
         self.feedback = ""
         self.last_interaction = self.elapsed()
-        self.established_connection = False
         self.event_sink = event_sink
         self.recording_error: str | None = None
         self.replay: Replay | None = None
@@ -112,6 +106,14 @@ class Application:
         self.simulated_receipts: list[dict[str, Any]] = []
         self.control_status: tuple[int, str] | None = None
         self.horn = HornRequests(self._control_event)
+
+    @property
+    def mode(self) -> str:
+        return self.wheel.mode
+
+    @property
+    def session(self) -> int:
+        return self.wheel.number
 
     def _command_adapter(self):
         if self.mode == "live" and self.live_command_output is not None:
@@ -202,7 +204,7 @@ class Application:
             and self.control.attempt["status"] == "confirming"
         ):
             # A frame begun before submission completion is not fresh evidence.
-            self.parser = Assembler()
+            self.wheel.restart_parser()
 
     def _update_control(self) -> None:
         self.control.tick(
@@ -262,11 +264,11 @@ class Application:
         now = self.elapsed()
         # Process ordinary virtual-time gaps through the freshness deadline.
         # Resume takes a separate cancellation path and never replays pulses.
-        if self.alerts.fresh and not self.fresh() and self.last_valid is not None:
-            expiry = min(now, self.last_valid + 1)
+        if self.alerts.fresh and not self.fresh() and self.wheel.last_valid is not None:
+            expiry = min(now, self.wheel.last_valid + 1)
             self.alerts.tick(expiry, inclusive=False)
             self.alerts.evaluate(expiry, fresh=False)
-        values = self.telemetry
+        values = self.wheel.telemetry
         self.alerts.evaluate(
             now,
             fresh=self.fresh(),
@@ -302,11 +304,9 @@ class Application:
         self.clock = self.host_clock
         self.time_offset = 0
         self.previous_clock = self.clock.read()
-        self.mode = "live"
-        self.session += 1
-        self.connected = False
-        self.last_valid = None
-        self.parser = Assembler()
+        self.wheel.mode = "live"
+        self.wheel.reset()
+        self.wheel.connected = False
         self.button_down = False
         self.button_started = None
         self.wake_cycle = False
@@ -314,17 +314,15 @@ class Application:
 
     def _live_connected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
-            self.connected = True
-            self.established_connection = True
+            self.wheel.connected = True
+            self.wheel.established_connection = True
             self.awake = True
             self._event("transport", transition="connected")
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
-            self.connected = False
-            self.session += 1
-            self.last_valid = None
-            self.parser = Assembler()
+            self.wheel.reset()
+            self.wheel.connected = False
             self._event(
                 "transport", transition="disconnected", reason=payload.get("reason")
             )
@@ -344,30 +342,26 @@ class Application:
         self.clock = ManualClock() if controlled else self.host_clock
         self.time_offset = 0
         self.previous_clock = self.clock.read()
-        self.mode = mode
-        self.session += 1
-        self.connected = True
-        self.established_connection = True
+        self.wheel.mode = mode
+        self.wheel.reset()
+        self.wheel.connected = True
+        self.wheel.established_connection = True
         self.awake = True
         self.last_interaction = self.elapsed()
         # Time-source changes cannot create a button-hold interval.
         if self.button_down:
             self.button_started = self.elapsed()
-        self.last_valid = None
-        self.parser = Assembler()
         self.simulating = name == "simulator_start"
         self._event("transport", transition="connected")
         if self.simulating:
             self._emit()
 
     def _disconnect(self, name: str, payload: dict[str, Any]) -> None:
-        self.connected = False
-        self.session += 1
-        self.last_valid = None
-        self.parser = Assembler()
+        self.wheel.reset()
+        self.wheel.connected = False
         self.simulating = False
         if name == "stop":
-            self.mode = "idle"
+            self.wheel.mode = "idle"
             self.replay = None
         self._event(
             "transport", transition="stopped" if name == "stop" else "disconnected"
@@ -377,7 +371,7 @@ class Application:
         self.simulator.configure(payload)
 
     def _simulator_emit(self, name: str, payload: dict[str, Any]) -> None:
-        if self.mode != "simulator" or not self.connected:
+        if self.mode != "simulator" or not self.wheel.connected:
             raise ValueError("Simulator is not connected")
         self._emit()
 
@@ -401,12 +395,10 @@ class Application:
         if not isinstance(recording, Replay):
             raise ValueError("A validated wheel recording is required")
         self.alerts.reset(self.elapsed(), clear_trace=True)
-        self.session += 1
-        self.mode = "replay"
+        self.wheel.reset()
+        self.wheel.mode = "replay"
         self.simulating = False
-        self.connected = False
-        self.last_valid = None
-        self.parser = Assembler()
+        self.wheel.connected = False
         first = recording.rows[0]
         initial_time = first.get("behavior_elapsed_s", first["receipt_elapsed_s"])
         self.clock = ManualClock(initial_time)
@@ -436,30 +428,28 @@ class Application:
                 had_fresh = self.alerts.had_fresh
                 self.alerts.reset(self.elapsed())
                 self.alerts.had_fresh = had_fresh
-                self.last_valid = None
+                self.wheel.last_valid = None
             self.tick()
             event = row["event"]
             if event == "transport":
-                self.session += 1
-                self.parser = Assembler()
-                self.last_valid = None
+                self.wheel.reset()
                 self.replay_source_session = row["session"]
                 if row["transition"] != "resume":
-                    self.connected = row["transition"] == "connected"
+                    self.wheel.connected = row["transition"] == "connected"
                 self.button_down = False
                 self.wake_cycle = False
                 self.button_started = None
-                self.established_connection |= self.connected
+                self.wheel.established_connection |= self.wheel.connected
                 if row["transition"] == "connected":
                     self.alerts.reset(self.elapsed())
-                if self.connected:
+                if self.wheel.connected:
                     self.awake = True
                     self.last_interaction = self.elapsed()
             elif event == "notification":
                 if self.replay_source_session is None:
                     self.replay_source_session = row["session"]
-                    self.connected = True
-                    self.established_connection = True
+                    self.wheel.connected = True
+                    self.wheel.established_connection = True
                 if row["session"] == self.replay_source_session:
                     self.receive(self.session, bytes.fromhex(row["raw_hex"]))
             # Recorded intents/submissions/results are evidence, never actions.
@@ -482,7 +472,7 @@ class Application:
         if self.mode == "live" and self._command_adapter() is None:
             raise ValueError("Live control transport is unavailable")
         self.screen = "dashboard"
-        self.parser = Assembler()
+        self.wheel.restart_parser()
         self.control.start(
             preset, self.config["revision"], self.session, self.elapsed()
         )
@@ -713,7 +703,7 @@ class Application:
             self.feedback = "Recovery mode"
         if (
             self.awake
-            and not self.established_connection
+            and not self.wheel.established_connection
             and not self.button_down
             and not self.recovery
             and not self.alert_editor.is_open()
@@ -724,7 +714,7 @@ class Application:
             self.awake = False
         if (
             self.simulating
-            and self.connected
+            and self.wheel.connected
             and self.elapsed() - self.last_emission >= 0.2 - 1e-9
             and self.simulator.values["traffic"] != "paused"
         ):
@@ -744,9 +734,7 @@ class Application:
             or host_boot - previous_host_boot - (host_mono - previous_host_mono) > 0.1
         ):
             self.resume_events += 1
-            self.session += 1
-            self.last_valid = None
-            self.parser = Assembler()
+            self.wheel.reset()
             # No missed synthetic notifications are delivered after resume.
             self.last_emission = self.elapsed()
             self.button_down = False
@@ -771,35 +759,29 @@ class Application:
             characteristic=CHARACTERISTIC,
             raw_hex=raw.hex(),
         )
-        if session != self.session or not self.connected:
+        if session != self.session or not self.wheel.connected:
             return
         self._update_control()
         self._update_alerts()
-        for frame in self.parser.feed(raw):
+        for frame in self.wheel.parser.feed(raw):
             telemetry = decode(frame)
             if telemetry is not None:
-                self.telemetry = telemetry
-                self.last_valid = self.elapsed()
-                self.valid_frames += 1
+                self.wheel.read(telemetry, self.elapsed())
                 self._update_alerts()
                 settings = decode_settings(frame)
                 if settings is not None:
                     self.control.observe(settings, self.elapsed(), session)
                 self._update_control()
             else:
-                self.parser.rejected += 1
+                self.wheel.parser.rejected += 1
 
     def fresh(self) -> bool:
-        return (
-            self.connected
-            and self.last_valid is not None
-            and self.elapsed() - self.last_valid < 1.0
-        )
+        return self.wheel.fresh(self.elapsed())
 
     def view(self) -> dict[str, Any]:
         self.tick()
         live = self.fresh()
-        values = self.telemetry
+        values = self.wheel.telemetry
         return {
             "mode": self.mode,
             "controlled": self.controlled,
@@ -807,7 +789,7 @@ class Application:
             "awake": self.awake,
             "button": {"down": self.button_down, "wake_cycle": self.wake_cycle},
             "recovery": self.recovery,
-            "established_connection": self.established_connection,
+            "established_connection": self.wheel.established_connection,
             "feedback": self.feedback,
             "recording_error": self.recording_error,
             "config": deepcopy(self.config),
@@ -850,13 +832,13 @@ class Application:
             "vibration": self.alerts.view(),
             "replay": None if self.replay is None else self.replay.status(),
             "session": self.session,
-            "connected": self.connected,
+            "connected": self.wheel.connected,
             "fresh": live,
             "elapsed_s": self.elapsed(),
             "simulator": dict(self.simulator.values),
             "diagnostics": {
-                "valid_frames": self.valid_frames,
-                "rejected_frames": self.parser.rejected,
+                "valid_frames": self.wheel.valid_frames,
+                "rejected_frames": self.wheel.parser.rejected,
                 "resume_events": self.resume_events,
             },
             "telemetry": None
@@ -885,9 +867,9 @@ class Application:
                     "Connected"
                     if live
                     else "Telemetry lost"
-                    if self.connected and self.last_valid is not None
+                    if self.wheel.connected and self.wheel.last_valid is not None
                     else "Waiting for telemetry"
-                    if self.connected
+                    if self.wheel.connected
                     else "Disconnected"
                     if self.mode != "idle"
                     else "Not connected"
