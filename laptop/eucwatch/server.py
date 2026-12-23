@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import logging
 import secrets
 from contextlib import suppress
 from pathlib import Path
@@ -18,6 +19,7 @@ from eucwatch.recording import Recorder
 from eucwatch.scenarios import FileScenarioStore, ScenarioLibrary
 
 ROOT = Path(__file__).resolve().parents[2]
+log = logging.getLogger(__name__)
 
 
 def create_app(
@@ -65,8 +67,7 @@ def create_app(
             lease.observe(request.query.get("controller"))
         except ControllerExpired as exc:
             raise web.HTTPForbidden(text=str(exc)) from None
-        # background_error stays null until the background work reports its failures.
-        return web.json_response({**lease.snapshot(), "background_error": None})
+        return web.json_response(lease.snapshot())
 
     async def session(request):
         local(request)
@@ -88,6 +89,13 @@ def create_app(
             raise web.HTTPForbidden(text="Launch credential required")
         try:
             payload = await request.json()
+        except (ValueError, LookupError, RecursionError):
+            payload = None
+        if not isinstance(payload, dict):
+            return web.json_response(
+                {"error": "The request body must be a JSON object"}, status=400
+            )
+        try:
             return web.json_response(await lease.act(payload))
         except ControllerExpired as exc:
             raise web.HTTPForbidden(text=str(exc)) from None
@@ -127,36 +135,49 @@ def create_app(
             },
         )
 
-    async def lifetime(app):
-        async def run():
-            while True:
-                lease.tick()
-                behavior.tick()
-                live.tick()
-                control.tick()
-                await asyncio.sleep(0.02)
+    async def repeat(turn, pause):
+        """Background work: a turn that fails is told until the app closes, and the next one still runs."""
+        while True:
+            try:
+                await turn()
+            except Exception as exc:
+                if lease.background_error is None:
+                    lease.background_error = f"{type(exc).__name__}: {exc}"
+                    log.exception("Background work failed")
+            await asyncio.sleep(pause)
 
-        async def write_recording():
-            assert recorder is not None
-            while True:
-                await recorder.drain()
-                await asyncio.sleep(0.05)
-
-        task = asyncio.create_task(run())
-        writer = None if recorder is None else asyncio.create_task(write_recording())
-        yield
+    async def stop(task):
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
-        await control.close()
+
+    async def clean_up(step):
+        """One step of closing; its failure does not keep the later steps from running."""
+        try:
+            await step
+        except Exception:
+            log.exception("Clean-up step failed")
+
+    async def lifetime(app):
+        async def run():
+            lease.tick()
+            behavior.tick()
+            live.tick()
+            control.tick()
+
+        task = asyncio.create_task(repeat(run, 0.02))
+        writer = (
+            None if recorder is None else asyncio.create_task(repeat(recorder.drain, 0.05))
+        )
+        yield
+        await clean_up(stop(task))
+        await clean_up(control.close())
         behavior.live_command_output = None
-        await live.close()
+        await clean_up(live.close())
         if writer is not None:
-            writer.cancel()
-            with suppress(asyncio.CancelledError):
-                await writer
+            await clean_up(stop(writer))
         if recorder is not None:
-            await recorder.close()
+            await clean_up(recorder.close())
 
     app = web.Application(client_max_size=16 * 1024 * 1024 + 4096)
     app.cleanup_ctx.append(lifetime)

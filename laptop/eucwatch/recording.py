@@ -163,6 +163,8 @@ class Replay:
     def from_text(cls, content: str, *, name: str = "imported recording",
                   max_bytes: int = 16 * 1024 * 1024,
                   max_events: int = 100000) -> "Replay":
+        if not isinstance(content, str):
+            raise ValueError("Recording must be text")
         encoded = content.encode("utf-8")
         if len(encoded) > max_bytes:
             raise ValueError("Recording exceeds the file size limit")
