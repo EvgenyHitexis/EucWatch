@@ -163,7 +163,7 @@ async def run():
         assert await page.evaluate("!document.querySelector('[id^=transfer-],[id^=nordic-]')")
         assert await page.evaluate("!/transfer|synchron|reconcil|conflict/i.test(document.querySelector('.panel').innerText + document.querySelector('#watch').getAttribute('aria-label'))")
         before_removed_touch=behavior.view()
-        await page.tap(120,215)
+        await page.tap_target(behavior.view(), 'Presets')
         await page.screen('preset_slots')
         assert behavior.view()['config']==before_removed_touch['config']
         assert behavior.view()['session']==before_removed_touch['session']
