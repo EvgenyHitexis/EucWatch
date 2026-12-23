@@ -1,10 +1,7 @@
 /* The one definition of each watch screen's layout on the 240x240 face. Every rect is [left,top,right,bottom].
-   - targets(state,options): the touch targets, {rect,size,label,action,payload[,disabled]}; size is the label's font.
-     options.laptop is the one declared difference of the laptop: its Settings has no Connect wheel row.
-   - hit(state,x,y,options): the enabled target at (x,y), or null.
-   - slots(state): the current screen's text slots and drawn marks by name. A text slot is {rect,size,align[,chars]}:
-     the text's top is the rect's top; align -1, 0 or 1 anchors it at the left, centre or right; chars is how many
-     characters one line takes. A mark is {rect}. An array holds successive lines, or one entry for each row. */
+   targets() are the touch targets, hit() finds one, slots() places the texts and drawn marks. */
+/* targets(state,options): {rect,size,label,action,payload[,disabled]}; size is the label's font. options.laptop is the
+   one declared difference of the laptop: its Settings has no Connect wheel row. hit() takes the same options. */
 exports.targets=function(state,options){
   if(!state.awake||state.recovery)return [];
   function target(rect,label,action,payload){var size=action==='preset_input_begin'?22:rect[2]-rect[0]<=48?12:16;return {rect:rect,size:size,label:label,action:action,payload:payload||{}};}
@@ -52,6 +49,9 @@ exports.targets=function(state,options){
   return [];
 };
 exports.hit=function(state,x,y,options){var targets=exports.targets(state,options),i,r;for(i=0;i<targets.length;i++){r=targets[i].rect;if(!targets[i].disabled&&x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return targets[i];}return null;};
+/* slots(state): the current screen's text slots and drawn marks by name. A text slot is {rect,size,align[,chars]}: the
+   text's top is the rect's top; align -1, 0 or 1 anchors it at the left, centre or right; chars is how many characters
+   one line takes. A mark is {rect}. An array holds successive lines, or one entry for each row. */
 exports.slots=function(state){
   if(!state.awake)return {};
   function slot(left,top,right,size,align,chars){return {rect:[left,top,right,top+size],size:size,align:align||0,chars:chars};}
