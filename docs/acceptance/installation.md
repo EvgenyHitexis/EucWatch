@@ -108,6 +108,12 @@ versioned code; do not delete it during updates. Restore a known-good custom
 bundle using the same stage/verify/pointer procedure, preserving recovery and
 configuration. Never resume old pending wheel commands or confirmation.
 
+Since #104 the application, not the recovery startup, feeds the 30-second
+watchdog and erases `sw-starting`, after 10 seconds of running well. A bundle
+from before #104 therefore does not run under this startup: it is reset and ends
+in recovery. A newer bundle under an earlier startup runs without this
+protection. Install and restore the two as a matching pair.
+
 Exceptional historical restoration is separately authorized disaster recovery,
 not the intended final watch state. Enter verified console recovery with the
 application stopped; validate private hashes, runtime and current inventory
