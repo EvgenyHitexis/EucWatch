@@ -73,7 +73,7 @@ exports.draw = function (g, state) {
       });
     }else if(state.horn_feedback){var banner=slots.banner.rect;g.setColor(0);g.fillRect(banner[0],banner[1],banner[2],banner[3]);put(state.horn_feedback.message,slots.banner_text);}
   } else if (state.screen === 'settings') {
-    var message=state.horn_feedback?state.horn_feedback.message:state.validation_error||state.wheel_link_error|| (state.persistence_error?'Configuration needs review':'');
+    var message=state.horn_feedback?state.horn_feedback.message:state.validation_error||state.wheel_link_error||(state.settings_damaged?'Settings damaged':state.persistence_error?'Configuration needs review':'');
     put(message||'SETTINGS',message?slots.message:slots.title);controls();
   }else if(state.screen==='alerts'){
     var name=['pwm','speed','battery','lost'][state.alert_page],label=require('sw-configuration').alertDefinitions[name].label;
@@ -97,13 +97,14 @@ exports.draw = function (g, state) {
       put(state.devices[i].id,row.address);
     }
   } else {
-    put('SHERMAN L',slots.wheel_name);
+    put(state.settings_damaged?'Settings damaged':'SHERMAN L',slots.wheel_name);
     put('W '+d.watch_battery_percent+'%',slots.watch_battery);
     var tip=slots.battery_tip.rect;box(slots.battery.rect);g.fillRect(tip[0],tip[1],tip[2],tip[3]);
     if (d.charging) put('+',slots.charging);
     put(d.speed,slots.speed); put('km/h',slots.speed_unit);
     if(state.horn_feedback)put(state.horn_feedback.message,slots.message);
     else if(state.preset_attempt){var attempt=state.preset_attempt,current=state.confirmed_preset;put(attempt.name+', '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!current?'Unconfirmed':attempt.status),slots.message);}
+    else if(state.settings_damaged)put((state.settings_fallback==='standard'?'Standard':'Last good')+' settings in use',slots.message);
     put('PWM',slots.pwm_label); put(d.pwm+'%',slots.pwm);
     var divider=slots.divider.rect;g.setColor(1); g.drawLine(divider[0],divider[1],divider[2],divider[3]);
     put(d.wheel_battery_percent+'% est.',slots.wheel_battery);

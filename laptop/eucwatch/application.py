@@ -83,6 +83,9 @@ class Application:
         self.store = store or MemoryStore()
         self.persistence_error: str | None = None
         self.config = default_configuration()
+        # "last_good" or "standard" while saved settings are damaged, until a Save succeeds.
+        self.settings_fallback: str | None = None
+        loaded = None
         try:
             loaded = self.store.load()
             if loaded is not None:
@@ -90,6 +93,9 @@ class Application:
             self.persistence_error = self.store.warning
         except (OSError, ValueError) as exc:
             self.persistence_error = f"Saved configuration requires review: {exc}"
+        if self.store.damaged:
+            self.settings_fallback = "standard" if loaded is None else "last_good"
+            self.persistence_error = self._damaged_notice(self.persistence_error)
         self.confirmed_preset: dict[str, Any] | None = None
         self.configuration_preview: dict[str, Any] | None = None
         self.configuration_export: dict[str, Any] | None = None
@@ -236,15 +242,23 @@ class Application:
                 self.control_status = status
                 self.feedback = f"{attempt['name']} · {'Applying' if attempt['pending'] else attempt['status']}"
 
+    def _damaged_notice(self, reason: str | None) -> str | None:
+        """The persistence error, led by what the rider must know while settings are damaged."""
+        if self.settings_fallback is None:
+            return reason
+        in_use = "Last good" if self.settings_fallback == "last_good" else "Standard"
+        return f"Settings damaged. {in_use} settings in use. {reason}"
+
     def _store(self, proposed: dict[str, Any]) -> bool:
         """Persist a replacement configuration and adopt it; a failed save keeps the current one and says so."""
         try:
             self.store.save(proposed)
         except (OSError, ValueError) as exc:
-            self.persistence_error = f"{SAVE_FAILED}{exc}"
+            self.persistence_error = self._damaged_notice(f"{SAVE_FAILED}{exc}")
             return False
         self.config = proposed
         self.persistence_error = None
+        self.settings_fallback = None
         return True
 
     def _save_editor(self, proposed: dict[str, Any]) -> bool:
@@ -743,7 +757,8 @@ class Application:
             "link_reason": None,
             "alert_signs": [],
             "preset_message": None,
-            "settings_damaged": False,
+            "settings_damaged": self.settings_fallback is not None,
+            "settings_fallback": self.settings_fallback,
             "preset_attempt": self.control.view(),
             "actual_settings": deepcopy(self.control.actual),
             "command_events": deepcopy(self.command_events),

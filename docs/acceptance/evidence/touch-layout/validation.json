@@ -137,10 +137,11 @@
       "commit": "6ddf5e546be94a4064ff0c409401e2651a035305"
     },
     "watch/evidence/touch-layout/editor.json": {
-      "sha256": "662bd094570b5f6a411496938d07d8be390533af8b6a50e264da503f2e06e1da",
-      "commit": "6ddf5e546be94a4064ff0c409401e2651a035305",
+      "sha256": "9f28e1497336b34caacd4c453bd4c3d32f56700c6c6d759c2f4b8f0a590b441b",
+      "commit": "ed879caa0b765aff0aa92e5e66c93d266a10cee7",
       "earlier_commits": [
-        "b5fa8cf27f6fda545ddac9bdbec8a3f8109e8392"
+        "b5fa8cf27f6fda545ddac9bdbec8a3f8109e8392",
+        "6ddf5e546be94a4064ff0c409401e2651a035305"
       ]
     },
     "watch/evidence/touch-layout/navigation.json": {

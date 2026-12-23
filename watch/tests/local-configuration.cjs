@@ -54,6 +54,14 @@ assert.match(recovered.core.view().persistence_error,/Recovered previous good/);
 recovered.stop();env.context.BTN1.state=1;env.boot();
 assert.equal(env.context.consoleEnabled,true,'independent recovery retains BLE console');
 assert.equal(services.at(-1).uart,true,'independent recovery retains UART communication');
+// No room for the copy of damaged settings: the Save is refused and nothing is overwritten.
+const full=environment(),files={'sw-config.json':'{damaged active','sw-config-backup.json':'{damaged backup'};
+Object.assign(full.context.storage,files);full.storageFailure('sw-config-damaged.json');
+const refused=full.start();
+refused.core.action('swipe',{direction:'down',from_top:true});refused.core.action('alerts_begin');refused.core.action('alerts_save');
+assert.match(refused.core.view().persistence_error,/No room/);
+assert.equal(refused.core.view().settings_damaged,true);
+for(const name in files)assert.equal(full.context.storage[name],files[name],name+' is not overwritten');
 const sources=['watch/main.js','watch/app.js','watch/view.js','watch/controls.js','watch/render.js','watch/store.js','watch/boot.js','watch/tests/local-configuration.cjs','watch/tests/harness.cjs'];
 evidence.json('watch/evidence/local-presets/regression-local-configuration.json',{
   issue:40,

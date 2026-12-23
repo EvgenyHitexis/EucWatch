@@ -15,7 +15,9 @@ exports.create = function (options) {
   var transport=options.transport||null;
   var config=configuration.defaults(),persistenceError=null,validationError=null,validationReason={get:function(){return validationError;},set:function(value){validationError=value||null;}};
   var presetEditor=require('sw-preset-editor'),editor=presetEditor.create(validationReason),alertEditorModule=require('sw-alert-editor'),alertEditor=alertEditorModule.create(validationReason);
-  if(options.store){try{var saved=options.store.load();if(saved!==null&&saved!==undefined)config=configuration.validate(saved);persistenceError=options.store.warning||null;}catch(error){persistenceError='Saved configuration requires review: '+String(error);}}
+  var saved=null,settingsFallback=null; // 'last_good' or 'standard' while saved settings are damaged, until a Save succeeds.
+  if(options.store){try{saved=options.store.load();if(saved!==null&&saved!==undefined)config=configuration.validate(saved);persistenceError=options.store.warning||null;}catch(error){persistenceError='Saved configuration requires review: '+String(error);}
+    if(options.store.damaged)settingsFallback=saved?'last_good':'standard';}
   var alerts=require('sw-alerts').create({output:options.vibration_output,settings:config.alerts});
   var commandEvents=[],controlFeedback='',control=require('sw-preset-control').create({send:submit});
   var horn=require('sw-horn').create({send:submit});
@@ -45,7 +47,7 @@ exports.create = function (options) {
   function store(proposed){
     try{if(options.store)options.store.save(proposed);}
     catch(error){persistenceError=configuration.saveFailed+String(error);return false;}
-    config=proposed;persistenceError=null;return true;
+    config=proposed;persistenceError=null;settingsFallback=null;return true;
   }
   function saveEditor(proposed){if(!store(proposed))return false;control.invalidate(clock.now(),'Saved configuration changed');return true;}
   function alertScreen(){return alertEditor.editing()?alertEditor.entryOpen()?'threshold':'alerts':'settings';}
@@ -69,7 +71,7 @@ exports.create = function (options) {
   function current(){
     return {session:session,connected:connected,fresh:fresh(),established:established,awake:awake,screen:screen,recovery:recovery,
       button_down:buttonDown,wake_cycle:wakeCycle,feedback:feedback,telemetry:telemetry,last_valid:lastValid,watch_battery:watchBattery,
-      command_events:commandEvents,config:config,persistence_error:persistenceError,validation_error:validationError,
+      command_events:commandEvents,config:config,persistence_error:persistenceError,settings_fallback:settingsFallback,validation_error:validationError,
       devices:devices,wheel_link_error:wheelLinkError,valid_frames:validFrames,rejected_frames:rejectedFrames,parser:parser,
       received_at:receivedAt};
   }
@@ -170,7 +172,7 @@ exports.create = function (options) {
         if(!options.store)throw new Error('Saved configuration adapter unavailable');
         var loaded=configuration.validate(options.store.load()||configuration.defaults());
         if(!configuration.equal(loaded,config))control.invalidate(clock.now(),'Saved configuration changed');
-        leaveEditor();alertEditor.close();config=loaded;screen='dashboard';alerts.configure(config.alerts,clock.now());persistenceError=options.store.warning||null;
+        leaveEditor();alertEditor.close();config=loaded;screen='dashboard';alerts.configure(config.alerts,clock.now());persistenceError=options.store.warning||null;settingsFallback=options.store.damaged?'last_good':null;
       }
       else if(name==='alert_test')alerts.test(payload.alert,clock.now());
       else if(name==='alerts_begin'){

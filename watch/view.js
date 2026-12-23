@@ -19,7 +19,8 @@ exports.create = function (options, parts) {
       vibration:vibration,
       preset_attempt:controlState.attempt,confirmed_preset:controlState.confirmed&&controlState.confirmed.kind==='preset'?controlState.confirmed.slot:null,actual_settings:controlState.actual,
       // Shared with the laptop view; inert until their behavior is built.
-      link_state:'idle',link_reason:null,alert_signs:[],preset_message:null,settings_damaged:false,
+      link_state:'idle',link_reason:null,alert_signs:[],preset_message:null,
+      settings_damaged:!!held.settings_fallback,settings_fallback:held.settings_fallback,
       horn_feedback:horn.view(),command_events:configuration.copy(held.command_events),
       config:configuration.copy(held.config),alerts_draft:alertView.draft,alert_page:alertView.page,persistence_error:held.persistence_error,validation_error:held.validation_error,
       threshold_entry:alertView.entry,
@@ -47,7 +48,7 @@ exports.create = function (options, parts) {
     var state,signature;
     if (options.present && now - lastPaint >= 0.2 - 0.000000001) {
       state = view();
-      signature = JSON.stringify([state.awake,state.screen,state.recovery,state.dashboard,state.feedback,state.devices,state.transport,state.wheel_link_error,state.alerts_draft,state.alert_page,state.threshold_entry,state.validation_error,state.persistence_error,state.presets,state.preset_attempt,state.confirmed_preset,state.actual_settings,state.horn_feedback,state.preset_editor,state.preset_draft,state.preset_page,state.preset_input,state.vibration.output_error]);
+      signature = JSON.stringify([state.awake,state.screen,state.recovery,state.dashboard,state.feedback,state.devices,state.transport,state.wheel_link_error,state.alerts_draft,state.alert_page,state.threshold_entry,state.validation_error,state.persistence_error,state.settings_damaged,state.settings_fallback,state.presets,state.preset_attempt,state.confirmed_preset,state.actual_settings,state.horn_feedback,state.preset_editor,state.preset_draft,state.preset_page,state.preset_input,state.vibration.output_error]);
       if (signature !== lastView) {
         lastPaint = now; lastView = signature; paintCount++;
         options.present(state);paintDuration=Math.max(0,clock.now()-now);maxPaintDuration=Math.max(maxPaintDuration,paintDuration);
