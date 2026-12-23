@@ -1,6 +1,6 @@
 {
   "fields": ["rejected", "screen", "preset_editor", "preset_draft", "preset_page", "preset_input", "preset_keys", "validation_error", "config.presets", "config.revision"],
-  "normalize": ["espruino_error_prefix", "known_difference_preset_editor_reason", "known_difference_percentage_dash"],
+  "normalize": ["espruino_error_prefix"],
   "steps": [
     {"at": 1, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
     {"at": 1, "action": "preset_slots"},

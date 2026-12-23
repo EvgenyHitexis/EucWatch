@@ -24,7 +24,7 @@ async def run():
         await page.evaluate("document.querySelector('[data-action=advance]').click()")
         await page.wait("document.querySelector('#watch').dataset.fresh === 'false'")
         stale = await page.description()
-        assert 'Speed —' in stale and 'wheel battery dimmed' in stale
+        assert 'Speed -' in stale and 'wheel battery dimmed' in stale
         assert 'Ab 2 · Confirmed' not in stale
         blocked_count=horn_requests(behavior)
         await page.press_button()

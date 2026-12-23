@@ -99,7 +99,11 @@ exports.create=function(options){
   function lost(value){
     if(!owned(value))return;
     app.action('disconnect',{session:token});generation++;token=null;
-    settledDisconnect(gatt);wheelCharacteristic=null;error='Wheel disconnected';link='reconnecting';recovering=true;gatt=null;publish();schedule();
+    var first=link==='connecting'&&!recovering;
+    settledDisconnect(gatt);wheelCharacteristic=null;error='Wheel disconnected';gatt=null;
+    // Lost before the first subscription: that attempt failed, so there is nothing to reconnect.
+    if(first){desired=false;link='failed';publish();return;}
+    link='reconnecting';recovering=true;publish();schedule();
   }
   function connect(){
     if(busy){error='Previous Bluetooth operation is still pending';publish();return;}

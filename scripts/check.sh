@@ -13,3 +13,7 @@ if [[ "${EUCWATCH_BROWSER_CHECKS:-0}" == 1 ]]; then
 fi
 # The ES5 check and the watch suites, after the browser flows: the parity suites replay the traces those flows wrote.
 ./scripts/check-watch.sh
+# The same rides on both copies, then the acceptance tests; neither needs Chrome.
+node watch/tests/parity.cjs
+env PYTHONPATH=laptop:tests uv run --offline --no-sync --project experiments/laptop-feasibility python -m unittest discover -s tests/acceptance
+node tests/acceptance/accept_watch.cjs

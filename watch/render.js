@@ -1,6 +1,6 @@
 /* Original 240x240, 1-bpp presentation; Canvas layout carried to Espruino Graphics.
    Both editors wrap a refusal's reason at spaces. The alert editor keeps its title above it, and the
-   threshold keypad keeps the alert's name above "Invalid threshold", as the laptop Canvas does (frontend/src/main.ts). */
+   threshold keypad keeps the alert's name above "Invalid threshold", as the laptop Canvas does (frontend/src/watch-screen.ts). */
 exports.draw = function (g, state) {
   var d = state.dashboard, i, x, y, layout = require('sw-controls'), slots;
   function text(value, x, y, size, align, ink) {
