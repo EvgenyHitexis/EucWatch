@@ -9,6 +9,7 @@ export const panelMarkup = `<section class="panel" aria-labelledby="scenario-tit
         <h2 id="scenario-title">Wheel simulator</h2>
         <p class="intro">Protocol-shaped notifications pass through the application's real parser. Start a simulator session explicitly, then choose readings and failure scenarios.</p>
         <p class="status" id="backend-status" role="status">Connecting to application…</p>
+        <p class="messages" id="background-error" role="alert" hidden></p>
         <div class="actions"><button id="start" class="primary" data-action="simulator_start" data-control>Start simulator</button><button id="stop" data-action="stop" data-control>End session</button></div>
         <label class="check"><input type="checkbox" id="controlled" checked>Controlled time (advance explicitly)</label>
         <div class="divider"></div>
@@ -131,6 +132,11 @@ function setControls(): void {
 
 function render(view: View | null, available: boolean, liveError: string): void {
   if (view) document.querySelector<HTMLElement>('#diagnostics')!.textContent = `Session ${view.session} · Valid frames: ${view.diagnostics.valid_frames} · CRC/format rejects: ${view.diagnostics.rejected_frames} · Resume events: ${view.diagnostics.resume_events}`;
+  // The shared View type does not list background_error.
+  const failure = (view as (View & { background_error?: string | null }) | null)?.background_error;
+  const failureLine = document.querySelector<HTMLElement>('#background-error')!;
+  failureLine.textContent = failure ? `Background work failed: ${failure}` : '';
+  failureLine.hidden = !failure;
   const outcome=view?.preset_attempt;
   document.querySelector<HTMLElement>('#preset-outcome')!.textContent=outcome ? `${outcome.name} · ${outcome.pending ? 'Applying' : outcome.kind==='preset' && outcome.status==='Confirmed' && !view?.confirmed_preset ? 'Previous result Confirmed; current confirmation lost' : outcome.status}${outcome.reason ? ` · ${outcome.reason}` : ''}${!outcome.pending && (outcome.status!=='Confirmed' || (outcome.kind==='preset' && !view?.confirmed_preset)) ? ' · Some settings may have changed; the previous preset is not assured.' : ''}` : 'No preset requested.';
   document.querySelector<HTMLElement>('#preset-field-results')!.textContent=outcome ? Object.entries(outcome.fields).map(([field,result])=>`${field.replaceAll('_',' ')}: requested ${result.requested}, ${result.submitted_s === null ? 'not submitted' : 'submitted'}, actual ${result.actual ?? 'unknown'} · ${result.state}`).join('\n')+`\nRequested ${outcome.requested_s.toFixed(3)} s · submission ${outcome.submitted_s===null ? 'incomplete' : outcome.submitted_s.toFixed(3)+' s'}` : '';

@@ -524,6 +524,7 @@ class Application:
         if self._store(proposed):
             self.confirmed_preset = None
             self.configuration_preview = None
+            self.alert_editor.close()
             self.face.close_preset_editor()
             self.alerts.configure(proposed["alerts"], self.elapsed())
             self._update_alerts()
