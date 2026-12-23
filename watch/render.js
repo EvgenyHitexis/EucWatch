@@ -73,7 +73,7 @@ exports.draw = function (g, state) {
       });
     }else if(state.horn_feedback){var banner=slots.banner.rect;g.setColor(0);g.fillRect(banner[0],banner[1],banner[2],banner[3]);put(state.horn_feedback.message,slots.banner_text);}
   } else if (state.screen === 'settings') {
-    var message=state.horn_feedback?state.horn_feedback.message:state.validation_error||state.wheel_link_error||(state.settings_damaged?'Settings damaged':state.persistence_error?'Configuration needs review':'');
+    var message=state.horn_feedback?state.horn_feedback.message:state.validation_error||(state.link_state==='stuck'?d.connection:state.wheel_link_error)||(state.settings_damaged?'Settings damaged':state.persistence_error?'Configuration needs review':'');
     put(message||'SETTINGS',message?slots.message:slots.title);controls();
   }else if(state.screen==='alerts'){
     var name=['pwm','speed','battery','lost'][state.alert_page],label=require('sw-configuration').alertDefinitions[name].label;
@@ -89,12 +89,17 @@ exports.draw = function (g, state) {
   } else if(state.screen==='connection'){
     put('SELECT WHEEL',slots.title);
     if(state.horn_feedback||state.wheel_link_error)put(state.horn_feedback?state.horn_feedback.message:state.wheel_link_error,slots.notice);
-    if(!state.devices.length)put(state.transport&&state.transport.error?'Discovery failed':'Discovering...',slots.empty);
-    var targets=layout.targets(state);
-    for(i=0;i<state.devices.length;i++){
-      var row=slots.devices[i];box(targets[i].rect);
-      put((state.devices[i].name||'Unnamed wheel').replace(/[^ -~]+/g,'?').slice(0,row.name.chars),row.name);
-      put(state.devices[i].id,row.address);
+    if(state.link_state!=='idle'&&state.link_state!=='connected'){
+      put(d.connection,slots.words);
+      wrap(state.link_reason,slots.reason[0].chars,slots.reason.length).forEach(function(line,index){put(line,slots.reason[index]);});
+      if(state.link_state==='none_found')controls();
+    }else{
+      var targets=layout.targets(state);
+      for(i=0;i<state.devices.length;i++){
+        var row=slots.devices[i];box(targets[i].rect);
+        put((state.devices[i].name||'Unnamed wheel').replace(/[^ -~]+/g,'?').slice(0,row.name.chars),row.name);
+        put(state.devices[i].id,row.address);
+      }
     }
   } else {
     put(state.settings_damaged?'Settings damaged':'SHERMAN L',slots.wheel_name);
@@ -116,7 +121,8 @@ exports.draw = function (g, state) {
       for (y=dim[1];y<=dim[3];y++) for (x=dim[0]+(y%2);x<=dim[2];x+=2) g.setPixel(x,y,0);
     }
     if (!state.fresh) box(slots.stale_frame.rect);
-    put(d.connection,slots.connection);
+    if(state.link_reason){put(d.connection,slots.failure[0]);put(wrap(state.link_reason,slots.failure[1].chars,1)[0],slots.failure[1]);}
+    else put(d.connection,slots.connection);
   }
   // While the side button is held: the time left before recovery, over the top of any screen, in the preset menu's banner.
   if(state.recovery_in){

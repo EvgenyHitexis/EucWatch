@@ -33,7 +33,7 @@ export interface Slots {
   banner: { rect: Rect }; banner_text: Slot;
   wheel_name: Slot; watch_battery: Slot; battery: { rect: Rect }; battery_tip: { rect: Rect };
   speed: Slot; speed_unit: Slot; pwm_label: Slot; pwm: Slot; divider: { rect: Rect };
-  wheel_battery: Slot; cell_voltage: Slot; stale_frame: { rect: Rect }; connection: Slot;
+  wheel_battery: Slot; cell_voltage: Slot; stale_frame: { rect: Rect }; connection: Slot; failure: Slot[];
 }
 type LayoutState = Record<string, unknown>;
 

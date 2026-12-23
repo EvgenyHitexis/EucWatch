@@ -38,6 +38,16 @@ def battery_percent(voltage: float) -> int:
     return max(0, min(100, int(rounded((voltage - 119.02) / 0.2903))))
 
 
+# The states of the live wheel link that have their own text; connected and idle keep the riding texts.
+LINK_WORDS = {
+    "searching": "Searching",
+    "none_found": "No wheel found",
+    "connecting": "Connecting",
+    "reconnecting": "Reconnecting",
+    "failed": "Connection failed",
+    "stuck": "Restart the app",
+}
+
 # A handler returns this when it ignored the request, which then does not count as an interaction.
 IGNORED = True
 
@@ -102,6 +112,8 @@ class Application:
         self.alerts = AlertScheduler(self.config["alerts"], output=vibration_output)
         self.command_output = command_output
         self.live_command_output: Callable[[dict[str, Any]], None] | None = None
+        # The live transport's link_state and link_reason, set by the host that owns it.
+        self.live_link: Callable[[], tuple[str, str | None]] | None = None
         self.command_events: list[dict[str, Any]] = []
         self.control = PresetControl(self._submit_control, self._control_event)
         self.simulated_receipts: list[dict[str, Any]] = []
@@ -736,6 +748,10 @@ class Application:
         self.tick()
         live = self.fresh()
         values = self.wheel.telemetry
+        link_state, link_reason = "idle", None
+        # A simulated or replayed ride is not the live wheel's, so it keeps its own texts.
+        if self.live_link and self.mode in ("idle", "live"):
+            link_state, link_reason = self.live_link()
         return {
             "mode": self.mode,
             "controlled": self.controlled,
@@ -752,9 +768,9 @@ class Application:
             "configuration_preview": deepcopy(self.configuration_preview),
             "configuration_export": deepcopy(self.configuration_export),
             "confirmed_preset": None if self.confirmed_preset is None else self.confirmed_preset["slot"],
+            "link_state": link_state,
+            "link_reason": link_reason,
             # Shared with the watch view; inert until their behavior is built.
-            "link_state": "idle",
-            "link_reason": None,
             "alert_signs": [],
             "preset_message": None,
             "settings_damaged": self.settings_fallback is not None,
@@ -818,7 +834,8 @@ class Application:
                     self.simulator.values["watch_battery_percent"]
                 ),
                 "watch_battery_simulated": True,
-                "connection": (
+                "connection": LINK_WORDS.get(link_state)
+                or (
                     "Connected"
                     if live
                     else "Telemetry lost"
