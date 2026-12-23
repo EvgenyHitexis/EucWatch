@@ -139,7 +139,7 @@ exports.create = function (options) {
       payload = payload || {};
       core.tick();
       var before=screen;
-      if(name==='interact'||name==='swipe'||name==='button_down')dismissMessage();
+      if(name==='interact'||name==='swipe')dismissMessage();
       // Link events from the transport: they change connection state, never the screen.
       if (name === 'session_start') resetSession();
       else if (name === 'connected') { if (payload.session === session) { connected = true; established = true; awake = true; } }
@@ -157,6 +157,7 @@ exports.create = function (options) {
         }else if(payload.direction==='right'&&screen==='presets')screen='dashboard';
       } } else if (name === 'sleep') { if (awake && screen === 'settings') awake = false; }
       else if (name === 'button_down') { if (!buttonDown) {
+        dismissMessage();
         buttonDown = true; buttonStarted = clock.now(); wakeCycle = !awake; awake = true;
         if(wakeCycle)feedback='Wake only';else requestHorn();
       } } else if (name === 'button_up') { buttonDown = false; wakeCycle = false; buttonStarted = null; }
