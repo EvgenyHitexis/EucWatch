@@ -1,0 +1,1282 @@
+{
+  "issue": 45,
+  "provenance": "production main, native Storage, CST816, Graphics, parser and GATT; simulated pins, flash, clock and BLE; no hardware operations",
+  "results": [
+    {
+      "name": "fresh",
+      "expected": {
+        "version": 2,
+        "revision": 0,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": null
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "observed": {
+        "version": 2,
+        "revision": 1,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": 74
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "rendering": [
+        {
+          "kind": "text",
+          "value": "RIDING PRESETS",
+          "x": 120,
+          "y": 10,
+          "size": 15,
+          "align": 0,
+          "width": 115.5
+        },
+        {
+          "kind": "rect",
+          "x1": 9,
+          "y1": 36,
+          "x2": 114,
+          "y2": 126
+        },
+        {
+          "kind": "text",
+          "value": "Jump",
+          "x": 61.5,
+          "y": 74,
+          "size": 14,
+          "align": 0,
+          "width": 30.800000000000004
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 61.5,
+          "y": 108,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 124,
+          "y1": 36,
+          "x2": 229,
+          "y2": 126
+        },
+        {
+          "kind": "text",
+          "value": "Forest",
+          "x": 176.5,
+          "y": 74,
+          "size": 14,
+          "align": 0,
+          "width": 46.20000000000001
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 176.5,
+          "y": 108,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 9,
+          "y1": 134,
+          "x2": 114,
+          "y2": 224
+        },
+        {
+          "kind": "text",
+          "value": "Road",
+          "x": 61.5,
+          "y": 172,
+          "size": 14,
+          "align": 0,
+          "width": 30.800000000000004
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 61.5,
+          "y": 206,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 124,
+          "y1": 134,
+          "x2": 229,
+          "y2": 224
+        },
+        {
+          "kind": "text",
+          "value": "Drag",
+          "x": 176.5,
+          "y": 172,
+          "size": 14,
+          "align": 0,
+          "width": 30.800000000000004
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 176.5,
+          "y": 206,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        }
+      ],
+      "storage": [
+        {
+          "key": "sw-config-stage.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":74},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config-backup.json",
+          "value": "{\"version\":2,\"revision\":0,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":null},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":74},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        }
+      ]
+    },
+    {
+      "name": "mixed",
+      "expected": {
+        "version": 2,
+        "revision": 17,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Custom zero",
+            "configured": true,
+            "pedal_sensitivity": 31,
+            "dynamic_assist": 26,
+            "pedal_dip_compensation": 0,
+            "dip_included": true
+          },
+          {
+            "id": 2,
+            "name": "Custom dip",
+            "configured": true,
+            "pedal_sensitivity": 42,
+            "dynamic_assist": 18,
+            "pedal_dip_compensation": 11,
+            "dip_included": true
+          },
+          {
+            "id": 3,
+            "name": "My road",
+            "configured": true,
+            "pedal_sensitivity": 33,
+            "dynamic_assist": 27,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": true,
+            "threshold": 72
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "observed": {
+        "version": 2,
+        "revision": 18,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Custom zero",
+            "configured": true,
+            "pedal_sensitivity": 31,
+            "dynamic_assist": 26,
+            "pedal_dip_compensation": 0,
+            "dip_included": true
+          },
+          {
+            "id": 2,
+            "name": "Custom dip",
+            "configured": true,
+            "pedal_sensitivity": 42,
+            "dynamic_assist": 18,
+            "pedal_dip_compensation": 11,
+            "dip_included": true
+          },
+          {
+            "id": 3,
+            "name": "My road",
+            "configured": true,
+            "pedal_sensitivity": 33,
+            "dynamic_assist": 27,
+            "dip_included": false,
+            "pedal_dip_compensation": 10
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": true,
+            "threshold": 74
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "rendering": [
+        {
+          "kind": "text",
+          "value": "RIDING PRESETS",
+          "x": 120,
+          "y": 10,
+          "size": 15,
+          "align": 0,
+          "width": 115.5
+        },
+        {
+          "kind": "rect",
+          "x1": 9,
+          "y1": 36,
+          "x2": 114,
+          "y2": 126
+        },
+        {
+          "kind": "text",
+          "value": "Custom zero",
+          "x": 61.5,
+          "y": 74,
+          "size": 14,
+          "align": 0,
+          "width": 84.70000000000002
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 61.5,
+          "y": 108,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 124,
+          "y1": 36,
+          "x2": 229,
+          "y2": 126
+        },
+        {
+          "kind": "text",
+          "value": "Custom dip",
+          "x": 176.5,
+          "y": 74,
+          "size": 14,
+          "align": 0,
+          "width": 72.80000000000003
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 176.5,
+          "y": 108,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 9,
+          "y1": 134,
+          "x2": 114,
+          "y2": 224
+        },
+        {
+          "kind": "text",
+          "value": "My road",
+          "x": 61.5,
+          "y": 172,
+          "size": 14,
+          "align": 0,
+          "width": 53.90000000000001
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 61.5,
+          "y": 206,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 124,
+          "y1": 134,
+          "x2": 229,
+          "y2": 224
+        },
+        {
+          "kind": "text",
+          "value": "Drag",
+          "x": 176.5,
+          "y": 172,
+          "size": 14,
+          "align": 0,
+          "width": 30.800000000000004
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 176.5,
+          "y": 206,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        }
+      ],
+      "storage": [
+        {
+          "key": "sw-config-stage.json",
+          "value": "{\"version\":2,\"revision\":18,\"presets\":[{\"id\":1,\"name\":\"Custom zero\",\"configured\":true,\"pedal_sensitivity\":31,\"dynamic_assist\":26,\"pedal_dip_compensation\":0,\"dip_included\":true},{\"id\":2,\"name\":\"Custom dip\",\"configured\":true,\"pedal_sensitivity\":42,\"dynamic_assist\":18,\"pedal_dip_compensation\":11,\"dip_included\":true},{\"id\":3,\"name\":\"My road\",\"configured\":true,\"pedal_sensitivity\":33,\"dynamic_assist\":27,\"dip_included\":false,\"pedal_dip_compensation\":10},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":true,\"threshold\":74},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config-backup.json",
+          "value": "{\"version\":2,\"revision\":17,\"presets\":[{\"id\":1,\"name\":\"Custom zero\",\"configured\":true,\"pedal_sensitivity\":31,\"dynamic_assist\":26,\"pedal_dip_compensation\":0,\"dip_included\":true},{\"id\":2,\"name\":\"Custom dip\",\"configured\":true,\"pedal_sensitivity\":42,\"dynamic_assist\":18,\"pedal_dip_compensation\":11,\"dip_included\":true},{\"id\":3,\"name\":\"My road\",\"configured\":true,\"pedal_sensitivity\":33,\"dynamic_assist\":27,\"dip_included\":false,\"pedal_dip_compensation\":10},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":true,\"threshold\":72},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config.json",
+          "value": "{\"version\":2,\"revision\":18,\"presets\":[{\"id\":1,\"name\":\"Custom zero\",\"configured\":true,\"pedal_sensitivity\":31,\"dynamic_assist\":26,\"pedal_dip_compensation\":0,\"dip_included\":true},{\"id\":2,\"name\":\"Custom dip\",\"configured\":true,\"pedal_sensitivity\":42,\"dynamic_assist\":18,\"pedal_dip_compensation\":11,\"dip_included\":true},{\"id\":3,\"name\":\"My road\",\"configured\":true,\"pedal_sensitivity\":33,\"dynamic_assist\":27,\"dip_included\":false,\"pedal_dip_compensation\":10},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":true,\"threshold\":74},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        }
+      ]
+    },
+    {
+      "name": "all-unconfigured",
+      "expected": {
+        "version": 2,
+        "revision": 0,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": null
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "observed": {
+        "version": 2,
+        "revision": 1,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": 74
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "rendering": [
+        {
+          "kind": "text",
+          "value": "RIDING PRESETS",
+          "x": 120,
+          "y": 10,
+          "size": 15,
+          "align": 0,
+          "width": 115.5
+        },
+        {
+          "kind": "rect",
+          "x1": 9,
+          "y1": 36,
+          "x2": 114,
+          "y2": 126
+        },
+        {
+          "kind": "text",
+          "value": "Jump",
+          "x": 61.5,
+          "y": 74,
+          "size": 14,
+          "align": 0,
+          "width": 30.800000000000004
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 61.5,
+          "y": 108,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 124,
+          "y1": 36,
+          "x2": 229,
+          "y2": 126
+        },
+        {
+          "kind": "text",
+          "value": "Forest",
+          "x": 176.5,
+          "y": 74,
+          "size": 14,
+          "align": 0,
+          "width": 46.20000000000001
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 176.5,
+          "y": 108,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 9,
+          "y1": 134,
+          "x2": 114,
+          "y2": 224
+        },
+        {
+          "kind": "text",
+          "value": "Road",
+          "x": 61.5,
+          "y": 172,
+          "size": 14,
+          "align": 0,
+          "width": 30.800000000000004
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 61.5,
+          "y": 206,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        },
+        {
+          "kind": "rect",
+          "x1": 124,
+          "y1": 134,
+          "x2": 229,
+          "y2": 224
+        },
+        {
+          "kind": "text",
+          "value": "Drag",
+          "x": 176.5,
+          "y": 172,
+          "size": 14,
+          "align": 0,
+          "width": 30.800000000000004
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable",
+          "x": 176.5,
+          "y": 206,
+          "size": 10,
+          "align": 0,
+          "width": 57.5
+        }
+      ],
+      "storage": [
+        {
+          "key": "sw-config-stage.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":74},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config-backup.json",
+          "value": "{\"version\":2,\"revision\":0,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":null},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":74},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        }
+      ]
+    },
+    {
+      "mode": "stage",
+      "observed": {
+        "version": 2,
+        "revision": 0,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": null
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "warning": null,
+      "storage": [
+        {
+          "key": "sw-config-stage.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":76},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": true
+        }
+      ]
+    },
+    {
+      "mode": "active",
+      "observed": {
+        "version": 2,
+        "revision": 0,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": null
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "warning": "Recovered previous good configuration: active copy missing",
+      "storage": [
+        {
+          "key": "sw-config-stage.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":76},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config-backup.json",
+          "value": "{\"version\":2,\"revision\":0,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":null},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":76},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": true
+        },
+        {
+          "key": "sw-config.json",
+          "erased": true
+        }
+      ]
+    },
+    {
+      "mode": "legacy-backup",
+      "observed": {
+        "version": 2,
+        "revision": 17,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Custom zero",
+            "configured": true,
+            "pedal_sensitivity": 31,
+            "dynamic_assist": 26,
+            "pedal_dip_compensation": 0,
+            "dip_included": true
+          },
+          {
+            "id": 2,
+            "name": "Custom dip",
+            "configured": true,
+            "pedal_sensitivity": 42,
+            "dynamic_assist": 18,
+            "pedal_dip_compensation": 11,
+            "dip_included": true
+          },
+          {
+            "id": 3,
+            "name": "My road",
+            "configured": true,
+            "pedal_sensitivity": 33,
+            "dynamic_assist": 27,
+            "dip_included": false,
+            "pedal_dip_compensation": 10
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": true,
+            "threshold": 72
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "warning": "Recovered previous good configuration: active copy missing",
+      "storage": [
+        {
+          "key": "sw-config-stage.json",
+          "value": "{\"version\":2,\"revision\":18,\"presets\":[{\"id\":1,\"name\":\"Custom zero\",\"configured\":true,\"pedal_sensitivity\":31,\"dynamic_assist\":26,\"pedal_dip_compensation\":0,\"dip_included\":true},{\"id\":2,\"name\":\"Custom dip\",\"configured\":true,\"pedal_sensitivity\":42,\"dynamic_assist\":18,\"pedal_dip_compensation\":11,\"dip_included\":true},{\"id\":3,\"name\":\"My road\",\"configured\":true,\"pedal_sensitivity\":33,\"dynamic_assist\":27,\"dip_included\":false,\"pedal_dip_compensation\":10},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":true,\"threshold\":76},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        },
+        {
+          "key": "sw-config.json",
+          "value": "{\"version\":2,\"revision\":18,\"presets\":[{\"id\":1,\"name\":\"Custom zero\",\"configured\":true,\"pedal_sensitivity\":31,\"dynamic_assist\":26,\"pedal_dip_compensation\":0,\"dip_included\":true},{\"id\":2,\"name\":\"Custom dip\",\"configured\":true,\"pedal_sensitivity\":42,\"dynamic_assist\":18,\"pedal_dip_compensation\":11,\"dip_included\":true},{\"id\":3,\"name\":\"My road\",\"configured\":true,\"pedal_sensitivity\":33,\"dynamic_assist\":27,\"dip_included\":false,\"pedal_dip_compensation\":10},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":true,\"threshold\":76},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": true
+        },
+        {
+          "key": "sw-config.json",
+          "erased": true
+        }
+      ]
+    },
+    {
+      "mode": "unknown",
+      "observed": {
+        "version": 2,
+        "revision": 0,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": null
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "warning": "Saved configuration requires review: Error: Invalid or unsupported configuration",
+      "storage": []
+    },
+    {
+      "mode": "oversized",
+      "observed": {
+        "version": 2,
+        "revision": 0,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": null
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "warning": "Saved configuration requires review: Error: Saved configuration exceeds supported size",
+      "storage": []
+    },
+    {
+      "mode": "corrupt",
+      "observed": {
+        "version": 2,
+        "revision": 0,
+        "presets": [
+          {
+            "id": 1,
+            "name": "Jump",
+            "configured": true,
+            "pedal_sensitivity": 0,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 2,
+            "name": "Forest",
+            "configured": true,
+            "pedal_sensitivity": 70,
+            "dynamic_assist": 0,
+            "pedal_dip_compensation": 0,
+            "dip_included": false
+          },
+          {
+            "id": 3,
+            "name": "Road",
+            "configured": true,
+            "pedal_sensitivity": 30,
+            "dynamic_assist": 25,
+            "pedal_dip_compensation": 10,
+            "dip_included": false
+          },
+          {
+            "id": 4,
+            "name": "Drag",
+            "configured": true,
+            "pedal_sensitivity": 20,
+            "dynamic_assist": 70,
+            "pedal_dip_compensation": 5,
+            "dip_included": false
+          }
+        ],
+        "alerts": {
+          "pwm": {
+            "enabled": false,
+            "threshold": null
+          },
+          "speed": {
+            "enabled": false,
+            "threshold": null
+          },
+          "battery": {
+            "enabled": false,
+            "threshold": null
+          },
+          "lost": {
+            "enabled": true
+          }
+        }
+      },
+      "warning": "Saved configuration requires review: SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      "storage": []
+    },
+    {
+      "included_dip": 0,
+      "expected_packet": "4c64417021010280808080808080808080808080808080808080808000f0fc0bd4",
+      "observed_chunks": [
+        "4c6441700f01028080801ff753d033",
+        "4c6441701f010280808080808080808080808080",
+        "8080808080801aba3c7b2f",
+        "4c64417021010280808080808080808080808080",
+        "808080808080808000f0fc0bd4"
+      ]
+    },
+    {
+      "included_dip": 11,
+      "expected_packet": "4c6441702101028080808080808080808080808080808080808080800b672ed25c",
+      "observed_chunks": [
+        "4c6441700f01028080802aa1e01410",
+        "4c6441701f010280808080808080808080808080",
+        "80808080808012b4e7f31d",
+        "4c64417021010280808080808080808080808080",
+        "80808080808080800b672ed25c"
+      ]
+    },
+    {
+      "mode": "native-json-precision-refusal",
+      "warning": "Configuration save failed: Error: Native JSON precision changed configuration meaning; review required",
+      "storage": [
+        {
+          "key": "sw-config-stage.json",
+          "value": "{\"version\":2,\"revision\":1,\"presets\":[{\"id\":1,\"name\":\"Jump\",\"configured\":true,\"pedal_sensitivity\":0,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":2,\"name\":\"Forest\",\"configured\":true,\"pedal_sensitivity\":70,\"dynamic_assist\":0,\"pedal_dip_compensation\":0,\"dip_included\":false},{\"id\":3,\"name\":\"Road\",\"configured\":true,\"pedal_sensitivity\":30,\"dynamic_assist\":25,\"pedal_dip_compensation\":10,\"dip_included\":false},{\"id\":4,\"name\":\"Drag\",\"configured\":true,\"pedal_sensitivity\":20,\"dynamic_assist\":70,\"pedal_dip_compensation\":5,\"dip_included\":false}],\"alerts\":{\"pwm\":{\"enabled\":false,\"threshold\":70.1},\"speed\":{\"enabled\":false,\"threshold\":null},\"battery\":{\"enabled\":false,\"threshold\":null},\"lost\":{\"enabled\":true}}}",
+          "failed": false
+        }
+      ]
+    },
+    {
+      "slot": 1,
+      "expected_packets": [
+        "4c6441700f0102808080007a5bddc6",
+        "4c6441701f01028080808080808080808080808080808080808000475e8255"
+      ],
+      "observed_chunks": [
+        "4c6441700f0102808080007a5bddc6",
+        "4c6441701f010280808080808080808080808080",
+        "80808080808000475e8255"
+      ],
+      "dip": 83
+    },
+    {
+      "slot": 2,
+      "expected_packets": [
+        "4c6441700f010280808046e5e43963",
+        "4c6441701f01028080808080808080808080808080808080808000475e8255"
+      ],
+      "observed_chunks": [
+        "4c6441700f010280808046e5e43963",
+        "4c6441701f010280808080808080808080808080",
+        "80808080808000475e8255"
+      ],
+      "dip": 83
+    },
+    {
+      "slot": 3,
+      "expected_packets": [
+        "4c6441700f01028080801e8054e0a5",
+        "4c6441701f0102808080808080808080808080808080808080801923352a95"
+      ],
+      "observed_chunks": [
+        "4c6441700f01028080801e8054e0a5",
+        "4c6441701f010280808080808080808080808080",
+        "8080808080801923352a95"
+      ],
+      "dip": 83
+    },
+    {
+      "slot": 4,
+      "expected_packets": [
+        "4c6441700f010280808014608109bb",
+        "4c6441701f01028080808080808080808080808080808080808046d8e166f0"
+      ],
+      "observed_chunks": [
+        "4c6441700f010280808014608109bb",
+        "4c6441701f010280808080808080808080808080",
+        "80808080808046d8e166f0"
+      ],
+      "dip": 83
+    }
+  ],
+  "source_sha256": {
+    "watch/alert-editor.js": "f94e916eb34f525d87d3e13db1c12d47e7cad053993a84b626bf636cd76a6d9c",
+    "watch/alerts.js": "37e778e87f1cf7c4224a3b87a1dd4982a84095cf5d24f0378aab162f3edd0e99",
+    "watch/app.js": "38157b3bbc47174c7ca0bc5577efeb38b69a3aac76f78842bda9e795093e6c88",
+    "watch/boot.js": "17bcadbe43c2c2a7b2935f1453f5a05ecb191da171f1cbbb07e6b3d7cc3b2cb7",
+    "watch/configuration.js": "e8cb0e57f65da71213b44000ee0e5a2d9e7172687f9d95a5d5b9a4417263acd2",
+    "watch/controls.js": "32b44dbee778e2d5b9df8478eadeea4c017035be5d2453a4a7405d4c5ef1b63b",
+    "watch/display.js": "6471e8383ad163f9bae99a7e711bddd4a4a377deccf2e54191175d006de5f4ae",
+    "watch/hardware.js": "932d9d2a2c5599304b4f764e4344f72269b050c942f476c5928cebc876131f03",
+    "watch/horn.js": "d03479b8306fe88289b4b4932375b3efb4e696f44e8cad8deea9a93b83bd756c",
+    "watch/main.js": "63fa54c5f1bb739285a1d1d94f86b6cf8f0e7efa3e14d8d9ed8c33e1f305ef46",
+    "watch/motor.js": "7814a91690a99773458bbb9282be0b95ae863b1142dbac1892336b56de2a7cae",
+    "watch/preset-control.js": "245c955784a7bbb8e3c830ba334e0e572909ba83feb6647558be093fceeb1f77",
+    "watch/preset-editor.js": "5c02b1cfe051d26b259f70279e947de96dc431ab649cf1b5919df1c670df03fa",
+    "watch/protocol.js": "173c2d4d534747a7e251ae06fb0b28a0578af8e3db229afd676ac2f6a2ab11b8",
+    "watch/render.js": "8585a4404c00d78d1475a8e6f6cd3c8fa8ac18d94405eea465840ab29d1a2293",
+    "watch/store.js": "6bec86fdaa17ccc97f711ef91485929dbfc267c8f255ae250d1c5aae6aa1d32b",
+    "watch/transport.js": "eb9ffa675f1a47871aa413f79ef990cc133f87654e9cd51c8fc3d7db3ff8fde9"
+  }
+}
