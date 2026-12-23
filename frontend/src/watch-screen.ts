@@ -25,6 +25,8 @@ interface PresetMenuSlot { id: number; name: string; configured: boolean; availa
 interface PresetMessage { text: string; reason: string | null }
 // The watch layout's slots for the Preset message and the confirmed mark.
 type PresetSlots = Slots & { preset_line: Slot; preset_lines: Slot[]; confirmed: { rect: Rect; text: Slot }[] };
+// The riding screen's blocks under the numbers of active alerts.
+type RidingSlots = PresetSlots & Record<'speed_sign' | 'pwm_sign' | 'wheel_battery_sign' | 'connection_sign' | 'failure_sign', { rect: Rect }>;
 interface LiveStatus {
   devices: { address: string; name: string; rssi: number; service_uuids: string[] }[];
   selected: string | null;
@@ -74,6 +76,7 @@ export interface View extends WatchPresetView {
   configuration_export: unknown;
   preset_attempt: PresetOperation | null;
   confirmed_preset: number | null;
+  alert_signs: AlertName[];
   preset_message: PresetMessage | null;
   live: LiveStatus | null;
   persistence_error: string | null;
@@ -208,35 +211,41 @@ function renderSettings(view: View): void {
 function figure(value: string | undefined): string { return value === undefined || value === '\u2014' ? '-' : value; }
 
 function renderRiding(view: View | null, available: boolean): void {
-  const d = view?.dashboard, slots = watchSlots(view) as PresetSlots;
+  const d = view?.dashboard, slots = watchSlots(view) as RidingSlots;
   const connected = !!view?.fresh && available;
+  // An active alert's sign: its number swapped, black on a filled block.
+  const signed = (alert: AlertName, value: string, slot: Slot, block: { rect: Rect }, color = white): void => {
+    const active = available && !!view?.alert_signs.includes(alert);
+    if (active) painter.fill(block.rect, color);
+    painter.put(value, slot, active ? '#000000' : color);
+  };
   painter.put(view?.settings_damaged ? 'Settings damaged' : 'SHERMAN L', slots.wheel_name);
   painter.put(`W ${figure(d?.watch_battery_percent)}%`, slots.watch_battery);
   painter.box(slots.battery.rect);
   painter.fill(slots.battery_tip.rect);
   const speed = connected ? d!.speed : '—';
   const pwm = connected ? d!.pwm : '—';
-  painter.put(figure(speed), slots.speed);
+  signed('speed', figure(speed), slots.speed, slots.speed_sign);
   const said = view?.horn_feedback ? null : view?.preset_message;
   if (!said) painter.put('km/h', slots.speed_unit);
   if(view?.horn_feedback)painter.put(view.horn_feedback.message,slots.message);
   else if(said) renderPresetMessage(said, slots);
   else if(view?.settings_damaged) painter.put(`${view.settings_fallback==='standard' ? 'Standard' : 'Last good'} settings in use`,slots.message);
   painter.put('PWM', slots.pwm_label);
-  painter.put(`${figure(pwm)}%`, slots.pwm);
+  signed('pwm', `${figure(pwm)}%`, slots.pwm, slots.pwm_sign);
   const [left, y, right] = slots.divider.rect;
   painter.fill([left, y, right - 1, y], muted);
   const batteryColor = d?.wheel_battery_dimmed || !available ? muted : white;
-  painter.put(`${figure(d?.wheel_battery_percent)}% est.`, slots.wheel_battery, batteryColor);
+  signed('battery', `${figure(d?.wheel_battery_percent)}% est.`, slots.wheel_battery, slots.wheel_battery_sign, batteryColor);
   painter.put(`${figure(d?.average_cell_voltage)} V/cell`, slots.cell_voltage, batteryColor);
   const connection = available ? (d?.connection ?? 'Not connected') : 'Application unavailable';
   if (!connected) painter.box(slots.stale_frame.rect);
   const reason = available ? view?.link_reason : null;
   if (reason) {
     const [words, why] = slots.failure;
-    painter.put(connection, words);
+    signed('lost', connection, words, slots.failure_sign);
     painter.put(wrapLines(reason, why.chars!, 1)[0], why);
-  } else painter.put(connection, slots.connection);
+  } else signed('lost', connection, slots.connection, slots.connection_sign);
   const summary = `Speed ${speed} km/h; PWM ${pwm} percent; estimated wheel battery ${d?.wheel_battery_percent ?? '—'} percent; average cell voltage ${d?.average_cell_voltage ?? '—'} volts; simulated watch battery ${d?.watch_battery_percent ?? '—'} percent; ${connection}${reason ? `: ${reason}` : ''}${d?.wheel_battery_dimmed ? '; wheel battery dimmed' : ''}`;
   canvas.setAttribute('aria-label', summary+(view?.preset_message ? `; ${spoken(view.preset_message)}` : '')+(view?.horn_feedback ? `; ${view.horn_feedback.message}` : '')+(view?.settings_damaged ? '; Settings damaged' : ''));
   canvas.dataset.fresh = String(connected);

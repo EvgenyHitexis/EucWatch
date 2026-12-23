@@ -68,7 +68,12 @@ exports.create=function(options){
     }
     tick(now);
   }
-  return {configure:function(value,now){
+  // The alerts active now, each from the reading that raises it to the one that ends it.
+  function signs(){
+    var raised={lost:lostReported,pwm:active.pwm,speed:active.speed,battery:!batteryArmed};
+    return names.filter(function(name){return raised[name]&&settings[name].enabled;});
+  }
+  return {signs:signs,configure:function(value,now){
       names.forEach(function(name){if(JSON.stringify(value[name])!==JSON.stringify(settings[name])){
         active[name]=false;delete nextRepeat[name];queue=queue.filter(function(item){return item.alert!==name||item.test;});
         if(pattern&&pattern.alert===name&&!pattern.test)cancel(now);

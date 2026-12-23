@@ -93,7 +93,10 @@ exports.slots=function(state){
     // A Preset message takes the place of the speed's unit.
     preset_line:row(111,16),preset_lines:[row(103,14),row(117,14)],
     pwm_label:slot(13,145,60,13,-1),pwm:slot(100,132,228,33,1),divider:mark(12,176,228,176),
-    wheel_battery:slot(12,182,130,18,-1),cell_voltage:slot(130,187,228,13,1),wheel_battery_dim:mark(12,180,228,203),
+    // Alert signs: the filled block under each alert's number, as wide as the number gets.
+    speed_sign:mark(50,33,190,101),pwm_sign:mark(140,132,231,164),wheel_battery_sign:mark(10,181,116,200),
+    connection_sign:mark(12,214,228,228),failure_sign:mark(12,211,228,221),
+    wheel_battery:slot(12,182,130,18,-1),cell_voltage:slot(130,187,228,13,1),wheel_battery_dim:mark(10,180,228,203),
     stale_frame:mark(8,210,232,233),connection:row(215,12),
     // A failed connection takes two lines: its words, then the reason.
     failure:[row(211,11),row(222,10,38)]};
