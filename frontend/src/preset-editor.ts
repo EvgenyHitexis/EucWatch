@@ -44,8 +44,9 @@ export interface WatchPresetView {
 }
 type Field = 'name' | 'pedal_sensitivity' | 'dynamic_assist' | 'pedal_dip_compensation';
 
-// The Application words two reasons differently from the watch: these are drawn as the watch draws them.
-const drawn = (reason: string) => reason.replace('Configuration save failed: ', 'Save failed: ').replace('0\u2013100', '0-100');
+// The Application words some reasons differently from the watch (a long save failure, an en dash in a range):
+// these are drawn as the watch draws them.
+const drawn = (reason: string) => reason.replace('Configuration save failed: ', 'Save failed: ').replace(/\u2013/g, '-');
 
 export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): void {
   if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return;
