@@ -3,8 +3,8 @@
    threshold keypad keeps the alert's name above "Invalid threshold", as the laptop Canvas does (frontend/src/main.ts). */
 exports.draw = function (g, state) {
   var d = state.dashboard, i, x, y, layout = require('sw-controls'), slots;
-  function text(value, x, y, size, align) {
-    g.setColor(1); g.setFont('Vector', size); g.setFontAlign(align || 0, -1);
+  function text(value, x, y, size, align, ink) {
+    g.setColor(ink===0?0:1); g.setFont('Vector', size); g.setFontAlign(align || 0, -1);
     g.drawString(String(value), x, y);
   }
   function fittedSize(value,size,width){
@@ -21,9 +21,14 @@ exports.draw = function (g, state) {
     return lines;
   }
   // Every position comes from sw-controls: put() draws value in a text slot, box() outlines a rect.
-  function put(value,slot,size){
+  function put(value,slot,size,ink){
     var r=slot.rect;
-    text(value,slot.align<0?r[0]:slot.align>0?r[2]:(r[0]+r[2])/2,r[1],size||slot.size,slot.align);
+    text(value,slot.align<0?r[0]:slot.align>0?r[2]:(r[0]+r[2])/2,r[1],size||slot.size,slot.align,ink);
+  }
+  // An active alert's sign: its number swapped, black on a filled block.
+  function signed(alert,value,slot,block){
+    if(state.alert_signs.indexOf(alert)<0){put(value,slot);return;}
+    var r=block.rect;g.setColor(1);g.fillRect(r[0],r[1],r[2],r[3]);put(value,slot,0,0);
   }
   function box(r){g.setColor(1);g.drawRect(r[0],r[1],r[2],r[3]);}
   function button(target){
@@ -119,15 +124,15 @@ exports.draw = function (g, state) {
     put('W '+d.watch_battery_percent+'%',slots.watch_battery);
     var tip=slots.battery_tip.rect;box(slots.battery.rect);g.fillRect(tip[0],tip[1],tip[2],tip[3]);
     if (d.charging) put('+',slots.charging);
-    put(d.speed,slots.speed);
+    signed('speed',d.speed,slots.speed,slots.speed_sign);
     var said=!state.horn_feedback&&state.preset_message;
     if(!said)put('km/h',slots.speed_unit);
     if(state.horn_feedback)put(state.horn_feedback.message,slots.message);
     else if(said)presetMessage(said);
     else if(state.settings_damaged)put((state.settings_fallback==='standard'?'Standard':'Last good')+' settings in use',slots.message);
-    put('PWM',slots.pwm_label); put(d.pwm+'%',slots.pwm);
+    put('PWM',slots.pwm_label); signed('pwm',d.pwm+'%',slots.pwm,slots.pwm_sign);
     var divider=slots.divider.rect;g.setColor(1); g.drawLine(divider[0],divider[1],divider[2],divider[3]);
-    put(d.wheel_battery_percent+'% est.',slots.wheel_battery);
+    signed('battery',d.wheel_battery_percent+'% est.',slots.wheel_battery,slots.wheel_battery_sign);
     put(d.average_cell_voltage+' V/cell',slots.cell_voltage);
     if (d.wheel_battery_dimmed) {
       // Spatial dithering dims this region within a one-bit framebuffer.
@@ -136,8 +141,8 @@ exports.draw = function (g, state) {
       for (y=dim[1];y<=dim[3];y++) for (x=dim[0]+(y%2);x<=dim[2];x+=2) g.setPixel(x,y,0);
     }
     if (!state.fresh) box(slots.stale_frame.rect);
-    if(state.link_reason){put(d.connection,slots.failure[0]);put(wrap(state.link_reason,slots.failure[1].chars,1)[0],slots.failure[1]);}
-    else put(d.connection,slots.connection);
+    if(state.link_reason){signed('lost',d.connection,slots.failure[0],slots.failure_sign);put(wrap(state.link_reason,slots.failure[1].chars,1)[0],slots.failure[1]);}
+    else signed('lost',d.connection,slots.connection,slots.connection_sign);
   }
   // While the side button is held: the time left before recovery, over the top of any screen, in the preset menu's banner.
   if(state.recovery_in){
