@@ -7,9 +7,8 @@ exports.create = function (options) {
   var telemetry = null, lastValid = null, validFrames = 0, rejectedFrames = 0;
   var awake = true, screen = 'dashboard', lastInteraction = clock.now();
   var buttonDown = false, wakeCycle = false, buttonStarted = null, recovery = false;
-  var watchBattery = battery(), lastBattery = clock.now(), lastPaint = -Infinity;
-  var lastView = '', feedback = '', paintCount = 0, receivedAt = null;
-  var paintDuration=0,maxPaintDuration=0,visibleReceipt=null,maxReceiptToPaint=0;
+  var watchBattery = battery(), lastBattery = clock.now();
+  var feedback = '', receivedAt = null;
   var core, devices=[], recoveryCalled=false, wheelLinkError='';
   /* options.transport: {discover(), select(id), disconnect(), status()}. discover and select throw the reason when the
      transport refuses, before reporting anything; a refused request leaves the screen as it was. */
@@ -21,8 +20,8 @@ exports.create = function (options) {
   var commandEvents=[],controlFeedback='',control=require('sw-preset-control').create({send:submit});
   var horn=require('sw-horn').create({send:submit});
   var viewModule=require('sw-view'),percent=viewModule.percent;
-  var view=viewModule.create(options,{current:current,alerts:alerts,control:control,editor:editor,alertEditor:alertEditor,horn:horn,
-    transportStatus:transportStatus,disconnectAvailable:disconnectAvailable}).view;
+  var screenView=viewModule.create(options,{current:current,alerts:alerts,control:control,editor:editor,alertEditor:alertEditor,horn:horn,
+    transportStatus:transportStatus,disconnectAvailable:disconnectAvailable}),view=screenView.view;
   function submit(row){
     commandEvents.push(configuration.copy(row));if(commandEvents.length>64)commandEvents.shift();
     try{if(!options.command_output)throw new Error('Live control transport unavailable');options.command_output(configuration.copy(row));}
@@ -72,8 +71,7 @@ exports.create = function (options) {
       button_down:buttonDown,wake_cycle:wakeCycle,feedback:feedback,telemetry:telemetry,last_valid:lastValid,watch_battery:watchBattery,
       command_events:commandEvents,config:config,persistence_error:persistenceError,validation_error:validationError,
       devices:devices,wheel_link_error:wheelLinkError,valid_frames:validFrames,rejected_frames:rejectedFrames,parser:parser,
-      received_at:receivedAt,paint_count:paintCount,last_paint:lastPaint,paint_duration:paintDuration,
-      max_paint_duration:maxPaintDuration,visible_receipt:visibleReceipt,max_receipt_to_paint:maxReceiptToPaint};
+      received_at:receivedAt};
   }
   function updateAlerts(){alerts.evaluate(clock.now(),{fresh:fresh(),pwm:telemetry?telemetry.pwm_percent:null,speed:telemetry?Math.abs(telemetry.speed_kmh):null,battery:telemetry?percent(telemetry.voltage_V):null});}
   core = {
@@ -194,21 +192,13 @@ exports.create = function (options) {
       return view();
     },
     tick: function () {
-      var now = clock.now(), state, signature;
+      var now = clock.now();
       updateControl();
       updateAlerts();
       if (now - lastBattery >= 30) { watchBattery = battery(); lastBattery = now; }
       if (buttonDown && buttonStarted !== null && now - buttonStarted >= 30) { recovery = true; awake = true; feedback = 'Recovery mode'; if (options.recover&&!recoveryCalled) {recoveryCalled=true;options.recover();} }
       if (!established && !buttonDown && !recovery && !alertEditor.editing() && !editor.view().request && now - lastInteraction >= 30) awake = false;
-      if (options.present && now - lastPaint >= 0.2 - 0.000000001) {
-        state = view();
-        signature = JSON.stringify([state.awake,state.screen,state.recovery,state.dashboard,state.feedback,state.devices,state.transport,state.wheel_link_error,state.alerts_draft,state.alert_page,state.threshold_entry,state.validation_error,state.persistence_error,state.presets,state.preset_attempt,state.confirmed_preset,state.actual_settings,state.horn_feedback,state.preset_editor,state.preset_draft,state.preset_page,state.preset_input,state.vibration.output_error]);
-        if (signature !== lastView) {
-          lastPaint = now; lastView = signature; paintCount++;
-          options.present(state);paintDuration=Math.max(0,clock.now()-now);maxPaintDuration=Math.max(maxPaintDuration,paintDuration);
-          if(state.awake&&state.fresh&&visibleReceipt!==receivedAt){visibleReceipt=receivedAt;maxReceiptToPaint=Math.max(maxReceiptToPaint,clock.now()-receivedAt);}
-        }
-      }
+      screenView.paint(now);
     }
   };
   core.tick();
