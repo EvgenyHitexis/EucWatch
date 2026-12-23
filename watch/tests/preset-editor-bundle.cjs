@@ -33,7 +33,7 @@ function install(env){for(const row of manifest.files)env.context.storage[row.na
     configurations.push({name:test.name,expected:test.expected,saved:config,storage:env.storageEffects,packets:env.bleWrites});updated.stop();
   }
   const held=environment();install(held);held.context.BTN1.state=1;held.boot(manifest.recovery);assert.ok(held.context.global.ShermanRecovery);
-  assert.equal(held.context.imports.filter(name=>name.startsWith('sw-')).length,0,'held-button recovery bypasses all application imports');
+  assert.deepEqual([held.context.imports.filter(name=>name.startsWith('sw-')),held.context.graphics.ops[0].value],[['sw-'+version+'-recovery','sw-'+version+'-display'],'RECOVERY'],'held-button recovery imports its screen and nothing of the application');
   const failed=environment();install(failed);delete failed.context.storage[manifest.main];failed.boot(manifest.recovery);
   assert.ok(failed.context.global.ShermanRecovery);assert.ok(failed.context.storage['sw-starting'],'failed startup retains independent recovery guard');
   evidence.json('watch/evidence/local-presets/bundle.json',{issue:50,manifest,rehearsal,configurations,versioned_runtime:'fresh/migrated/custom local configuration and Save survive compatible startup; no draft, command or confirmation replay',native_imports:imports,recovery:'held button bypasses imports; absent main retains recovery guard',artifact:path.relative(repo,directory),hardware:'all hardware, flash capacity and authorization are simulated; display/input/vibration, memory fit, live controls and deployment pending'});

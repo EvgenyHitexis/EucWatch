@@ -91,7 +91,8 @@ function environment(){
     };
     if(modules[name])return modules[name];
     const module={exports:{}};const sandbox={...context,module,exports:module.exports};
-    const stored=Object.prototype.hasOwnProperty.call(storage,name);
+    // An installed bundle names this module sw-<version>-recovery, so the recovery marker of that name never stands in for it.
+    const stored=name!=='sw-recovery'&&Object.prototype.hasOwnProperty.call(storage,name);
     const filename=stored?name:path.join(watch,name.replace(/^sw-/,'')+'.js');
     const content=stored?storage[name]:fs.readFileSync(filename,'utf8');
     vm.runInNewContext(content,sandbox,{filename});
