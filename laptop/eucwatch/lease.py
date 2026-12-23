@@ -47,6 +47,8 @@ class ControllerLease:
         self.recorder = recorder
         self.timeout = timeout
         self.result_limit = result_limit
+        # The first failure of the background work, set by the host that runs it.
+        self.background_error: str | None = None
         self._results = {}
         self._seen = set()
         self._intent_lock = asyncio.Lock()
@@ -110,6 +112,7 @@ class ControllerLease:
             "recording": None if self.recorder is None else self.recorder.status(),
             "live": self.live.status(),
             "scenario": self.scenarios.view(),
+            "background_error": self.background_error,
         }
 
     async def act(self, payload):
@@ -175,12 +178,13 @@ class ControllerLease:
         elif name == "live_disconnect":
             await live.disconnect()
         else:
-            if name in DISCONNECT_FIRST:
-                await live.disconnect()
+            # A recording is read and checked whole first: a bad one leaves the live wheel connected.
             if name == "replay_start":
                 payload["recording"] = Replay.from_text(
                     payload["recording"], name=payload.pop("name", "Imported recording")
                 )
+            if name in DISCONNECT_FIRST:
+                await live.disconnect()
             try:
                 behavior.action(name, **payload)
             except ValueError as exc:

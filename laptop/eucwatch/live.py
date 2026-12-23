@@ -284,20 +284,23 @@ class LiveSession:
                     if not ready.done() or failures >= self.reconnect_attempts:
                         self.desired = False
                 finally:
-                    state = self.application.view()
-                    if (
-                        self.session is not None
-                        and state["mode"] == "live"
-                        and state["session"] == self.session
-                    ):
-                        self.application.transport_callback(
-                            "live_disconnected",
-                            session=self.session,
-                            reason=self.error or "Live session stopped",
-                        )
-                    self.session = None
-                    if client is not None and await self._cleanup_client(client):
-                        self.client = None
+                    # The client is released even when the application cannot be told.
+                    try:
+                        state = self.application.view()
+                        if (
+                            self.session is not None
+                            and state["mode"] == "live"
+                            and state["session"] == self.session
+                        ):
+                            self.application.transport_callback(
+                                "live_disconnected",
+                                session=self.session,
+                                reason=self.error or "Live session stopped",
+                            )
+                    finally:
+                        self.session = None
+                        if client is not None and await self._cleanup_client(client):
+                            self.client = None
                 if not ready.done():
                     ready.set_result(self.status())
                 if self.reconnect_attempts == 0:
@@ -320,15 +323,21 @@ class LiveSession:
 
     async def disconnect(self) -> None:
         self.desired = False
-        state = self.application.view()
-        if (
-            self.session is not None
-            and state["mode"] == "live"
-            and state["session"] == self.session
-        ):
-            self.application.transport_callback(
-                "live_disconnected", session=self.session, reason="Explicit disconnect"
-            )
+        # The transport is ended even when the application cannot be told.
+        try:
+            state = self.application.view()
+            if (
+                self.session is not None
+                and state["mode"] == "live"
+                and state["session"] == self.session
+            ):
+                self.application.transport_callback(
+                    "live_disconnected", session=self.session, reason="Explicit disconnect"
+                )
+        finally:
+            await self._end_transport()
+
+    async def _end_transport(self) -> None:
         self.session = None
         running = self.worker is not None and not self.worker.done()
         if self.worker is not None:
