@@ -9,14 +9,27 @@ exports.create=function(options){
     if(typeof text!=='string'||text.length>4096)throw new Error('Saved configuration exceeds supported size');
     return configuration.validate(JSON.parse(text));
   }
+  function unreadable(name){
+    var text=storage.read(name);
+    if(text!==undefined)try{read(name);}catch(ignored){return text;}
+  }
+  /* One copy is kept, and a newer one replaces it. When both saved files are damaged the active one is the newer. */
+  function keepDamaged(){
+    var text=unreadable('sw-config.json');
+    if(text===undefined)text=unreadable('sw-config-backup.json');
+    if(text===undefined||storage.read('sw-config-damaged.json')===text)return;
+    if(storage.write('sw-config-damaged.json',text)===false||storage.read('sw-config-damaged.json')!==text)throw new Error('No room to keep damaged copy');
+  }
   function write(name,text){if(storage.write(name,text)===false||storage.read(name)!==text)throw new Error('Configuration write/readback failed');}
-  adapter={warning:null,load:function(){
-      adapter.warning=null;
+  /* damaged: the last load found saved settings it could not read; a successful save ends it. */
+  adapter={warning:null,damaged:false,load:function(){
+      adapter.warning=null;adapter.damaged=false;
       try{var active=read('sw-config.json');if(active)return active;var backup=read('sw-config-backup.json');if(backup)adapter.warning='Recovered previous good configuration: active copy missing';return backup;}
-      catch(error){var backup=read('sw-config-backup.json');if(!backup)throw error;adapter.warning='Recovered previous good configuration: '+String(error);return backup;}
+      catch(error){adapter.damaged=true;var backup=read('sw-config-backup.json');if(!backup)throw error;adapter.warning='Recovered previous good configuration: '+String(error);return backup;}
     },stage:function(value){
       var proposed=configuration.validate(value),text=JSON.stringify(proposed);
       if(text.length>4096)throw new Error('Configuration exceeds supported size');
+      keepDamaged();
       write('sw-config-stage.json',text);
       if(!configuration.equal(read('sw-config-stage.json'),proposed))throw new Error('Native JSON precision changed configuration meaning; review required');
     },activate:function(value){
@@ -38,7 +51,7 @@ exports.create=function(options){
            from the retained previous good copy after any activation failure. */
         storage.erase('sw-config.json');throw error;
       }
-      adapter.warning=null;
+      adapter.warning=null;adapter.damaged=false;
     },save:function(value){adapter.stage(value);adapter.activate(value);},discard:function(){storage.erase('sw-config-stage.json');}
   };
   return adapter;
