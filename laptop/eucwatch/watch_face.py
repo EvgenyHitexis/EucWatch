@@ -1,0 +1,109 @@
+"""The watch face: the screen and the way between screens, whether it is awake, the side button and recovery."""
+
+from typing import Any
+
+from .alert_editor import AlertEditor
+from .presets import PresetEditor
+
+
+class WatchFace:
+    """What the rider sees and presses.
+
+    Times are the caller's elapsed seconds: the face owns no clock. It is given the two editors because
+    an open one keeps the screen awake, and going back closes them a step at a time.
+    """
+
+    def __init__(self, editor: PresetEditor, alert_editor: AlertEditor, now: float) -> None:
+        self.editor = editor
+        self.alert_editor = alert_editor
+        self.screen = "dashboard"
+        self.awake = True
+        self.button_down = False
+        self.wake_cycle = False
+        self.button_started: float | None = None
+        self.recovery = False
+        self.last_interaction = now
+
+    def interacted(self, now: float) -> None:
+        self.last_interaction = now
+
+    def sleep(self) -> None:
+        if not self.awake or self.screen != "settings":
+            raise ValueError("Sleep screen is available inside Settings")
+        self.awake = False
+
+    def sleep_if_idle(self, now: float, keep_awake: bool) -> None:
+        if (
+            self.awake
+            and not keep_awake
+            and not self.button_down
+            and not self.recovery
+            and not self.alert_editor.is_open()
+            and not self.editor.is_open()
+            and now - self.last_interaction >= 30 - 1e-9
+        ):
+            self.awake = False
+
+    def press(self, now: float) -> None:
+        """The side button goes down; on a sleeping screen the press only wakes (wake_cycle)."""
+        self.button_down = True
+        self.button_started = now
+        self.wake_cycle = not self.awake
+        self.awake = True
+
+    def release(self) -> None:
+        """No button is held any more, so no hold goes on being timed."""
+        self.button_down = False
+        self.wake_cycle = False
+        self.button_started = None
+
+    def restart_hold(self, now: float) -> None:
+        """Time a held button from now: a change of time source cannot create a hold interval."""
+        if self.button_down:
+            self.button_started = now
+
+    def recover_if_held(self, now: float) -> bool:
+        """Enter recovery once the button has been held for 30 seconds; true while it stays held."""
+        if (
+            self.button_down
+            and self.button_started is not None
+            and now - self.button_started >= 30 - 1e-9
+        ):
+            self.recovery = True
+            self.awake = True
+            return True
+        return False
+
+    def show_preset_slots(self) -> None:
+        self.editor.close()
+        self.screen = "preset_slots"
+
+    def close_preset_editor(self) -> None:
+        """Discard the preset draft; its screen, if shown, gives way to the preset slots."""
+        self.editor.close()
+        if self.screen == "preset_editor":
+            self.screen = "preset_slots"
+
+    def swipe(self, payload: dict[str, Any], config: dict[str, Any]) -> None:
+        direction = payload.get("direction")
+        if direction not in ("left", "right", "down", "up"):
+            raise ValueError("Invalid swipe direction")
+        if self.awake and not self.recovery:
+            if self.screen == "preset_editor":
+                if self.editor.swipe(payload):
+                    self.show_preset_slots()
+            elif direction == "left" and self.screen == "dashboard":
+                self.screen = "presets"
+            elif direction == "down" and self.screen == "dashboard" and payload.get("from_top", True):
+                self.screen = "settings"
+            elif direction == "up" and self.screen == "preset_slots":
+                self.screen = "settings"
+            elif direction == "up" and self.screen == "settings":
+                if self.alert_editor.entry_open():
+                    self.alert_editor.action("threshold_cancel", {}, config)
+                elif self.alert_editor.is_open():
+                    self.alert_editor.close()
+                else:
+                    self.screen = "dashboard"
+            elif direction == "right" and self.screen == "presets":
+                self.screen = "dashboard"
