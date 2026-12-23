@@ -1,4 +1,4 @@
-// The core repaints only when its hand-written paint signature changes (watch/app.js). Every view field the renderer
+// The core repaints only when its hand-written paint signature changes (watch/view.js). Every view field the renderer
 // and the touch-target module read must be in that list, or be a derived field that changes only with fields in it.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {repoPath}=require('./harness.cjs');
@@ -15,9 +15,9 @@ const derived={
 };
 
 // The signature's entries without their state. prefix: 'awake', 'vibration.output_error', ...
-function signatureEntries(app){
-  const match=/signature\s*=\s*JSON\.stringify\(\[([^\]]*)\]\)/.exec(app);
-  assert.ok(match,'watch/app.js computes signature = JSON.stringify([...])');
+function signatureEntries(view){
+  const match=/signature\s*=\s*JSON\.stringify\(\[([^\]]*)\]\)/.exec(view);
+  assert.ok(match,'watch/view.js computes signature = JSON.stringify([...])');
   return match[1].split(',').map(entry=>entry.trim()).map(entry=>{assert.match(entry,/^state(\.\w+)+$/,'a signature entry reads the view');return entry.slice(6);});
 }
 // Every state.<field>(.<field>)* chain a module reads, as 'field.sub'. Only dotted reads are seen, so check() refuses
@@ -32,10 +32,10 @@ function uncovered(sources,listed,derivedFields){
   }
   return missing;
 }
-function check(sources,app,derivedFields){
+function check(sources,view,derivedFields){
   for(const [module,source] of Object.entries(sources))assert.ok(!/\bstate\s*\[/.test(source),`${module} reads state[...], which this guard cannot follow`);
-  const listed=signatureEntries(app),missing=uncovered(sources,listed,derivedFields);
-  assert.deepEqual(missing,[],'read by the renderer but neither in the paint signature (watch/app.js) nor derived: '+missing.join(', '));
+  const listed=signatureEntries(view),missing=uncovered(sources,listed,derivedFields);
+  assert.deepEqual(missing,[],'read by the renderer but neither in the paint signature (watch/view.js) nor derived: '+missing.join(', '));
   const wholeFields=new Set(listed.filter(entry=>!entry.includes('.'))),readFields=new Set(Object.values(sources).flatMap(source=>reads(source).map(path=>path.split('.')[0])));
   for(const [field,entry] of Object.entries(derivedFields)){
     assert.ok(entry.follows.length&&typeof entry.because==='string'&&entry.because,`derived ${field} names what it follows and why`);
@@ -45,11 +45,11 @@ function check(sources,app,derivedFields){
   }
 }
 
-const app=fs.readFileSync(repoPath('watch/app.js'),'utf8');
+const view=fs.readFileSync(repoPath('watch/view.js'),'utf8');
 const sources=Object.fromEntries(readers.map(file=>[file,fs.readFileSync(repoPath(file),'utf8')]));
 // The guard itself: a new read names its field and module, and a derived entry must follow signature fields.
-assert.throws(()=>check({...sources,'watch/render.js':sources['watch/render.js']+'\ntext(state.new_field.label);'},app,derived),/state\.new_field\.label \(watch\/render\.js\)/);
-assert.throws(()=>check(sources,app,{...derived,fresh:{follows:['telemetry'],because:'test'}}),/follows telemetry/);
-assert.throws(()=>check({...sources,'watch/controls.js':sources['watch/controls.js']+'\nstate[name];'},app,derived),/controls\.js reads state\[/);
-check(sources,app,derived);
+assert.throws(()=>check({...sources,'watch/render.js':sources['watch/render.js']+'\ntext(state.new_field.label);'},view,derived),/state\.new_field\.label \(watch\/render\.js\)/);
+assert.throws(()=>check(sources,view,{...derived,fresh:{follows:['telemetry'],because:'test'}}),/follows telemetry/);
+assert.throws(()=>check({...sources,'watch/controls.js':sources['watch/controls.js']+'\nstate[name];'},view,derived),/controls\.js reads state\[/);
+check(sources,view,derived);
 console.log('watch paint signature covers every view field the renderer reads: passed');
