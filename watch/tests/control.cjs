@@ -1,7 +1,7 @@
 // Actual watch App input/raw-parser/output seam. All radio/time/storage controlled.
 const assert=require('node:assert/strict');
 const child=require('node:child_process');
-const {environment,flush,frame,evidence,drawnText,repo,repoPath,python}=require('./harness.cjs');
+const {environment,flush,frame,evidence,drawnText,repo,repoPath,python,at}=require('./harness.cjs');
 const record={issue:34,provenance:'Original production ES5 watch modules in Node VM; controlled clock/store/NRF, synthetic settings and movement derived from the sanitized WheelLog fixture; no physical operations',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',hardware_acceptance:'Pending owner-authorized actual-device controls, BLE writes, audible horn and recovery coexistence; #9/#31 remain open'};
 // Moving at 25 km/h and reporting the Road preset's settings, unless a step reports others.
 const road={speed:25,settings:{pedal_sensitivity:31,dynamic_assist:26,pedal_dip_compensation:10}};
@@ -17,8 +17,8 @@ function scenario(extra={},env=environment()){
 function testMoving(){const moving=scenario();moving.app.action('swipe',{direction:'left'});
 assert.equal(moving.app.view().presets.length,4);
 const controls=moving.env.require('sw-controls');assert.equal(controls.targets(moving.app.view()).length,4);
-assert.equal(controls.hit(moving.app.view(),175,79).action,'preset_apply','configured default is available');
-const tap=controls.hit(moving.app.view(),61,79);assert.equal(tap.action,'preset_apply');
+assert.equal(controls.hit(moving.app.view(),...at(moving.app.view(),moving.app.view().presets[1].name,{payload:{slot:2}})).action,'preset_apply','configured default is available');
+const tap=controls.hit(moving.app.view(),...at(moving.app.view(),'Road',{payload:{slot:1}}));assert.equal(tap.action,'preset_apply');
 let state=moving.app.action(tap.action,tap.payload);
 assert.equal(state.screen,'dashboard');assert.equal(state.preset_attempt.pending,true);assert.match(state.feedback,/Road.*Applying/);
 const drawn=drawnText(moving.env,state);

@@ -181,6 +181,22 @@ def edit(app, action, **payload):
     return app.action(action, editor_id=request['id'] if request else -1, **payload)
 
 
+# The watch's layout
+
+# The centre of the target called name on the laptop view's screen, as watch/controls.js lays out the laptop's
+# watch; payload, e.g. {'slot': 2}, tells targets of one name apart. The laptop view keeps its presets under config
+# and stays on 'settings' while the alert editor is open, where the watch's screen is 'alerts' or 'threshold'.
+def target_centre(view, name, payload=None):
+    screen = view['screen']
+    if screen == 'settings' and view.get('alerts_draft'):
+        screen = 'threshold' if view.get('threshold_entry') else 'alerts'
+    state = {'devices': [], 'presets': view.get('config', {}).get('presets'), **view, 'screen': screen}
+    script = ("const {state,name,payload}=JSON.parse(require('fs').readFileSync(0));"
+              "console.log(JSON.stringify(require('./watch/tests/harness.cjs').at(state,name,{laptop:true,payload})))")
+    return json.loads(subprocess.check_output(['node', '-e', script], cwd=ROOT, text=True,
+                                              input=json.dumps({'state': state, 'name': name, 'payload': payload})))
+
+
 # Chrome DevTools Protocol driver
 
 def label_shows(label, text):
@@ -276,6 +292,9 @@ class Page:
 
     async def tap(self, x, y):
         await self.pointer((x, y), (x, y))
+
+    async def tap_target(self, view, name, payload=None):
+        await self.tap(*target_centre(view, name, payload))
 
     async def press_button(self):
         """Press and release the watch's physical button."""

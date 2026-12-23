@@ -1,11 +1,14 @@
-/* Shared rendered rectangles and touch targets: [left,top,right,bottom]. */
-exports.targets=function(state){
+/* The one definition of each watch screen's layout on the 240x240 face. Every rect is [left,top,right,bottom].
+   targets() are the touch targets, hit() finds one, slots() places the texts and drawn marks. */
+/* targets(state,options): {rect,size,label,action,payload[,disabled]}; size is the label's font. options.laptop is the
+   one declared difference of the laptop: its Settings has no Connect wheel row. hit() takes the same options. */
+exports.targets=function(state,options){
   if(!state.awake||state.recovery)return [];
-  function target(rect,label,action,payload){return {rect:rect,label:label,action:action,payload:payload||{}};}
-  if(state.screen==='settings')return [
-    target([12,32,228,76],state.disconnect_available?'Disconnect wheel':'Connect wheel','transport_toggle'),
+  function target(rect,label,action,payload){var size=action==='preset_input_begin'?22:rect[2]-rect[0]<=48?12:16;return {rect:rect,size:size,label:label,action:action,payload:payload||{}};}
+  if(state.screen==='settings')return (options&&options.laptop?[]:[
+    target([12,32,228,76],state.disconnect_available?'Disconnect wheel':'Connect wheel','transport_toggle')]).concat([
     target([12,82,228,126],'Sleep screen','sleep'),target([12,132,228,176],'Vibration alerts','alerts_begin'),
-    target([12,182,228,226],'Presets','preset_slots')];
+    target([12,182,228,226],'Presets','preset_slots')]);
   if(state.screen==='preset_slots')return state.presets.map(function(slot,index){var y=32+index*50;return target([12,y,228,y+44],slot.id+' '+slot.name,'preset_begin',{slot:slot.id});});
   if(state.screen==='preset_editor'){
     if(!state.preset_draft)return [];
@@ -42,7 +45,45 @@ exports.targets=function(state){
   }
   if(state.screen==='connection')return state.devices.map(function(device,index){return target([8,40+index*38,232,74+index*38],device.name,'device_select',{id:device.id});});
   if(state.screen==='presets')return state.presets.map(function(preset,index){var detail=state.preset_attempt&&!state.preset_attempt.pending&&!state.horn_feedback,x=9+(index%2)*115,y=(detail?43:36)+Math.floor(index/2)*(detail?81:98);
-    return {rect:[x,y,x+105,y+(detail?71:90)],label:preset.name,action:'preset_apply',payload:{slot:preset.id},disabled:!state.presets_menu[index].available};});
+    return {rect:[x,y,x+105,y+(detail?71:90)],size:14,label:preset.name,action:'preset_apply',payload:{slot:preset.id},disabled:!state.presets_menu[index].available};});
   return [];
 };
-exports.hit=function(state,x,y){var targets=exports.targets(state),i,r;for(i=0;i<targets.length;i++){r=targets[i].rect;if(!targets[i].disabled&&x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return targets[i];}return null;};
+exports.hit=function(state,x,y,options){var targets=exports.targets(state,options),i,r;for(i=0;i<targets.length;i++){r=targets[i].rect;if(!targets[i].disabled&&x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return targets[i];}return null;};
+/* slots(state): the current screen's text slots and drawn marks by name. A text slot is {rect,size,align[,chars]}: the
+   text's top is the rect's top; align -1, 0 or 1 anchors it at the left, centre or right; chars is how many characters
+   one line takes. A mark is {rect}. An array holds successive lines, or one entry for each row. */
+exports.slots=function(state){
+  if(!state.awake)return {};
+  function slot(left,top,right,size,align,chars){return {rect:[left,top,right,top+size],size:size,align:align||0,chars:chars};}
+  function row(top,size,chars){return slot(12,top,228,size,0,chars);}
+  function mark(left,top,right,bottom){return {rect:[left,top,right,bottom]};}
+  if(state.recovery)return {title:row(90,24),notice:row(125,12)};
+  if(state.screen==='preset_slots')return {title:row(7,15),error:row(7,10,38)};
+  if(state.screen==='preset_editor'){
+    if(state.preset_input){
+      var dip=state.preset_input.field==='pedal_dip_compensation',right=dip?136:228,chars=dip?24:38;
+      return {label:slot(12,2,right,12),notice:[slot(12,1,right,10,0,chars),slot(12,13,right,10,0,chars)],
+        value:slot(12,21,right,20),value_with_notice:slot(12,26,right,16)};
+    }
+    return {heading:[slot(60,8,180,12,0,state.preset_page===3?9:undefined),slot(60,23,180,12)],
+      notice:[slot(60,8,180,10,0,23),slot(60,23,180,10,0,23)],position:row(49,12)};
+  }
+  if(state.screen==='presets')return {title:row(10,15),note:slot(0,28,240,8),
+    results:[slot(0,200,240,9),slot(0,212,240,9),slot(0,224,240,9)],
+    unavailable:exports.targets(state).map(function(target){var r=target.rect;return slot(r[0],r[3]-18,r[2],10);}),
+    banner:mark(0,0,239,31),banner_text:row(10,11)};
+  if(state.screen==='settings')return {title:row(10,15),message:row(10,10)};
+  if(state.screen==='alerts')return {title:slot(56,6,184,12),title_over_message:slot(56,2,184,12),
+    message:[slot(56,16,184,10,0,23),slot(56,27,184,10,0,23),slot(56,38,184,10,0,23)],
+    position:slot(56,24,184,12),lost_note:row(111,14)};
+  if(state.screen==='threshold')return {title:row(2,12),title_over_notice:row(1,12),notice:row(14,10),
+    value:row(20,20),value_under_notice:row(27,20)};
+  if(state.screen==='connection')return {title:row(10,15),notice:slot(0,27,240,8),empty:row(90,14),
+    devices:exports.targets(state).map(function(target){var r=target.rect;return {name:slot(r[0],r[1]+4,r[2],13,0,22),address:slot(r[0],r[1]+19,r[2],9)};})};
+  return {wheel_name:slot(12,9,120,11,-1),watch_battery:slot(192,9,228,11,1),
+    battery:mark(179,8,189,20),battery_tip:mark(182,5,186,7),charging:slot(163,7,173,13,1),
+    speed:row(33,69),speed_unit:row(110,12),message:row(121,10),
+    pwm_label:slot(13,145,60,13,-1),pwm:slot(100,132,228,33,1),divider:mark(12,176,228,176),
+    wheel_battery:slot(12,182,130,18,-1),cell_voltage:slot(130,187,228,13,1),wheel_battery_dim:mark(12,180,228,203),
+    stale_frame:mark(8,210,232,233),connection:row(215,12)};
+};

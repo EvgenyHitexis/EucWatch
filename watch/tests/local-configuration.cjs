@@ -1,6 +1,6 @@
 /* Production entry point and input adapters, with fake hardware only. */
 const assert=require('node:assert/strict');
-const {environment,evidence,sourceHashes}=require('./harness.cjs');
+const {environment,evidence,sourceHashes,tap}=require('./harness.cjs');
 const env=environment(),serialHandlers={},services=[];
 env.context.Bluetooth={on:(name,handler)=>serialHandlers[name]=handler,setConsole:value=>{env.context.consoleEnabled=value;}};
 env.context.NRF.setServices=(value,options)=>services.push(options);
@@ -15,7 +15,7 @@ env.advance(200);
 assert.equal(JSON.stringify(running.core.view().config),JSON.stringify(saved),'existing watch schema-2 content needs no re-entry');
 env.touch(0,120,10);env.touch(1,120,90);
 assert.equal(running.core.view().screen,'settings');
-env.touch(5,120,202);
+tap(env,running.core,'Presets');
 assert.equal(running.core.view().screen,'preset_slots','the former transfer area now opens the local Presets editor');
 env.touch(2,120,20);
 assert.equal(running.core.view().screen,'settings','returning from local Presets keeps Settings usable');
@@ -30,7 +30,7 @@ assert.throws(()=>env.context.require('sw-transfer'),/ENOENT/);
 assert.equal(serialHandlers.data,undefined,'old JSONL requests have no application listener');
 assert.equal(services.length,0,'riding app has no configuration UART service');
 assert.ok(!env.context.graphics.ops.some(row=>row.kind==='text'&&/transfer|synchron|reconcil|conflict/i.test(row.value)));
-env.touch(5,120,155);
+tap(env,running.core,'Vibration alerts');
 assert.equal(running.core.view().screen,'alerts');
 running.core.action('alerts_update',{alert:'pwm',threshold:82});
 running.core.action('alerts_save');

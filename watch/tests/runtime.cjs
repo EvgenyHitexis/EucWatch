@@ -1,6 +1,6 @@
 // Execute original main + actual hardware/native-driver modules with fake pins/radio.
 const assert=require('node:assert/strict');
-const {environment,flush,fixture,evidence}=require('./harness.cjs');
+const {environment,flush,fixture,evidence,tap}=require('./harness.cjs');
 (async()=>{
   // Every journey's paints, in order, recorded from the present(state) hook production main gives the core: main
   // creates the core through the environment's cached sw-app module, so wrapping its create sees each call. A repeated
@@ -29,11 +29,11 @@ const {environment,flush,fixture,evidence}=require('./harness.cjs');
   env.button(true);env.advance(30500);assert.equal(running.core.view().feedback,'Wake only');
   env.button(false);assert.equal(running.core.view().button.wake_cycle,false);
   env.touch(0,120,10);env.touch(1,120,90);assert.equal(running.core.view().screen,'settings');
-  env.touch(5,120,100);assert.equal(running.core.view().awake,false);
+  tap(env,running.core,'Sleep screen');assert.equal(running.core.view().awake,false);
   assert.ok(env.context.i2cWrites.some(row=>row[1]===0xE5&&row[2]===3));
   env.button(true);env.button(false);env.advance(30900);
-  env.touch(5,120,40);assert.equal(running.core.view().screen,'connection');
-  env.advance(31300);env.touch(5,120,55);await flush();
+  tap(env,running.core,'Connect wheel');assert.equal(running.core.view().screen,'connection');
+  env.advance(31300);tap(env,running.core,'Sherman L');await flush();
   assert.equal(running.core.view().screen,'dashboard','selecting a wheel returns to the Riding dashboard');
   assert.equal(running.transport.status().link,'subscribed');assert.equal(running.core.view().fresh,false);
   const rows=fixture.rows;
