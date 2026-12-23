@@ -1,5 +1,5 @@
 /** The watch on the page: what the 240 × 240 Canvas draws, its touches and its physical button. */
-import { renderPresets, type Preset, type PresetOperation, type WatchPresetView } from './preset-editor';
+import { drawn, renderPresets, wrapLines, type Preset, type PresetOperation, type WatchPresetView } from './preset-editor';
 import { muted, Painter, watchHit, watchSlots, watchTargets, white, type Rect, type Slot, type Slots } from './watch-layout';
 import type { ScenarioView } from './scenarios';
 
@@ -105,7 +105,7 @@ export interface View extends WatchPresetView {
 export const watchMarkup = `<section class="watch-area" aria-label="Watch interface">
         <div class="watch"><canvas id="watch" width="240" height="240" role="img" aria-label="Connecting to application"></canvas><button class="side-button" id="watch-button" aria-label="Watch physical button" disabled></button></div>
         <p class="watch-caption">Riding dashboard · 240 × 240</p>
-        <p class="watch-note">Swipe left for presets, down from the top for Settings.<br>Swipe up to leave Settings; left/right change preset fields.<br>Swipe right from riding presets to return. Side button wakes the screen.<br>Watch battery is simulated.</p>
+        <p class="watch-note">Swipe left for presets, down from the top for Settings.<br>Swipe up to go back one step; left/right change preset fields.<br>Swipe right from riding presets to return. Side button wakes the screen.<br>Watch battery is simulated.</p>
         <p id="watch-feedback" role="status"></p>
       </section>`;
 
@@ -184,7 +184,7 @@ function renderPresetMenu(view: View, available: boolean): void {
     });
   }
   const names = view.config.presets.map(preset => `slot ${preset.id}: ${preset.name}, ${preset.configured ? 'configured' : 'unconfigured'}`).join('; ');
-  canvas.setAttribute('aria-label', `Preset menu. Four fixed slots: ${names}. ${view.presets_menu?.some(slot=>slot.available) && available ? 'Tap one eligible slot to apply immediately.' : 'Application unavailable.'} Swipe right to return without applying.${view.confirmed_preset ? ` Slot ${view.confirmed_preset} confirmed by the wheel.` : ''}${view.preset_message ? ` ${spoken(view.preset_message)}.` : ''}${view.horn_feedback ? ` ${view.horn_feedback.message}` : ''}`);
+  canvas.setAttribute('aria-label', `Preset menu. Four fixed slots: ${names}. ${view.presets_menu?.some(slot=>slot.available) && available ? 'Tap one eligible slot to apply immediately.' : 'Application unavailable.'} Swipe up or right to return without applying.${view.confirmed_preset ? ` Slot ${view.confirmed_preset} confirmed by the wheel.` : ''}${view.preset_message ? ` ${spoken(view.preset_message)}.` : ''}${view.horn_feedback ? ` ${view.horn_feedback.message}` : ''}`);
 }
 
 // A message as a screen reader hears it: a dot between the preset's name and its result.
@@ -253,17 +253,6 @@ function renderRiding(view: View | null, available: boolean): void {
 }
 
 export interface WatchInput { action: string; payload?: Record<string, unknown> }
-// The alert title stays above a message, wrapped at spaces into lines of at most width characters, as watch/render.js does.
-function wrapLines(value: string, width: number, count: number): string[] {
-  const lines: string[] = [];
-  while (value && lines.length < count) {
-    let cut = value.length <= width ? value.length : value.lastIndexOf(' ', width);
-    if (cut <= 0) cut = width;
-    lines.push(value.slice(0, cut));
-    value = value.slice(cut).replace(/^ +/, '');
-  }
-  return lines;
-}
 function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>): void {
   const slots = watchSlots(view), { label, unit } = view.alert_definitions[entry.alert];
   // A refused Set value keeps the alert's name above the short notice, as watch/render.js does.
@@ -272,7 +261,7 @@ function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>
   if (notice) painter.put(notice, slots.notice);
   painter.put(`${entry.text || '-'} ${unit}`, notice ? slots.value_under_notice : slots.value);
   watchTargets(view).forEach(target => painter.button(target));
-  canvas.setAttribute('aria-label', `Watch threshold keypad. ${label} threshold ${entry.text || 'empty'} ${unit}. Digits 1 through 9, decimal point, 0, backspace. Cancel or Set value updates the unsaved draft.${notice ? ` Error: ${notice}` : ''}`);
+  canvas.setAttribute('aria-label', `Watch threshold keypad. ${label} threshold ${entry.text || 'empty'} ${unit}. Digits 1 through 9, decimal point, 0, Del. Cancel or Set value updates the unsaved draft.${notice ? ` Error: ${notice}` : ''}`);
   canvas.dataset.alert = entry.alert;
 }
 function renderAlerts(view: View, draft: AlertSettings, error: string): void {
@@ -281,8 +270,9 @@ function renderAlerts(view: View, draft: AlertSettings, error: string): void {
   watchTargets(view).forEach(target => painter.button(target));
   if (error) {
     const lines = slots.message as Slot[];
+    // The alert title stays above a message.
     painter.put(label, slots.title_over_message);
-    wrapLines(error.replace(/^Error: /, ''), lines[0].chars!, lines.length).forEach((line, index) => painter.put(line, lines[index]));
+    wrapLines(drawn(error).replace(/^Error: /, ''), lines[0].chars!, lines.length).forEach((line, index) => painter.put(line, lines[index]));
   } else {
     painter.put(label, slots.title);
     painter.put(`${page + 1}/4`, slots.position);

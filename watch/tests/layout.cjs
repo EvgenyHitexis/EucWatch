@@ -12,8 +12,8 @@ for(const [row,index,state,names] of [['Watch Settings rows',0,settings,'Connect
   ['Preset selection rows',0,{...base,screen:'preset_slots'},'1 Jump,2 Forest,3 Road,4 Drag'],['Preset field value',0,editor,'30'],
   ['Preset field value',1,dip,'0'],['Preset field value',2,dip,'Dip included'],['Save, Cancel and OK',0,editor,'Save,Cancel'],
   ['Save, Cancel and OK',0,entry,'OK,Cancel'],['Alert enable and Test vibration',0,alerts,'Disabled,Test vibration'],
-  ['Alert threshold',0,alerts,'Not set'],['Alert threshold',1,alerts,'-'],['Alert threshold',2,alerts,'+'],['Numeric keypad keys',0,{...base,screen:'threshold'},'1,0,.,<'],
-  ['Name keypad keys',0,entry,'A'],['Name keypad keys',1,entry,'a/A,Space,Clear,<,1/3']]){
+  ['Alert threshold',0,alerts,'Not set'],['Alert threshold',1,alerts,'-'],['Alert threshold',2,alerts,'+'],['Numeric keypad keys',0,{...base,screen:'threshold'},'1,0,.,Del'],
+  ['Name keypad keys',0,entry,'A'],['Name keypad keys',1,entry,'a/A,Space,Clear,Del,1/3']]){
   const documented=table.find(line=>line.startsWith('| '+row)).split('|')[2].match(/\d+×\d+/g)[index];
   for(const name of names.split(','))assert.equal(size(target(state,name).rect),documented,row+': '+name);
 }

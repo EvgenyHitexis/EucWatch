@@ -224,7 +224,7 @@ class AlertEditorTests(unittest.TestCase):
                 app.action("alerts_begin")
                 app.action("alerts_page", page=page)
                 app.action("threshold_begin", alert=alert)
-                for key in keys:
+                for key in ("backspace", *keys):  # edit the entry: a first "." would give "0."
                     app.action("threshold_key", key=key)
                 with self.assertRaises(ValueError) as refused:
                     app.action("threshold_done")

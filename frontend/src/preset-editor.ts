@@ -46,7 +46,25 @@ type Field = 'name' | 'pedal_sensitivity' | 'dynamic_assist' | 'pedal_dip_compen
 
 // The Application words some reasons differently from the watch (a long save failure, an en dash in a range):
 // these are drawn as the watch draws them.
-const drawn = (reason: string) => reason.replace('Configuration save failed: ', 'Save failed: ').replace(/\u2013/g, '-');
+export const drawn = (reason: string) => reason.replace('Configuration save failed: ', 'Save failed: ').replace(/\u2013/g, '-');
+
+// Wrapped at spaces into at most count lines of at most width characters, as watch/render.js does.
+export function wrapLines(value: string, width: number, count: number): string[] {
+  const lines: string[] = [];
+  while (value && lines.length < count) {
+    let cut = value.length <= width ? value.length : value.lastIndexOf(' ', width);
+    if (cut <= 0) cut = width;
+    lines.push(value.slice(0, cut));
+    value = value.slice(cut).replace(/^ +/, '');
+  }
+  return lines;
+}
+// Returns how many lines the value took.
+function putWrapped(painter: Painter, value: string, lines: Slot[]): number {
+  const shown = wrapLines(value, lines[0].chars!, lines.length);
+  shown.forEach((line, index) => painter.put(line, lines[index]));
+  return shown.length;
+}
 
 export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): void {
   if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return;
@@ -54,7 +72,7 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
   const slots = watchSlots(view);
   if (view.screen === 'preset_slots') {
     const notice = view.persistence_error || error;
-    if (notice) painter.put(notice.slice(0, slots.error.chars), slots.error);
+    if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
     else painter.put('PRESETS', slots.title);
     canvas.setAttribute('aria-label', `Settings Presets. ${view.config.presets.map(slot => `Slot ${slot.id}: ${slot.name}, configured`).join('; ')}. Swipe up to Settings. ${notice}`);
     return;
@@ -62,17 +80,18 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
   const draft = view.preset_draft!, page = view.preset_page, field = view.preset_fields[page], input = view.preset_input, labels = view.preset_labels;
   const notice = !available ? 'Application unavailable' : view.preset_notice || error;
   if (input) {
-    if (notice) {
-      const reason = drawn(!available ? notice : view.preset_entry_notice || error), [first, second] = slots.notice as Slot[];
-      painter.put(reason.slice(0, first.chars), first);
-      painter.put(reason.slice(first.chars, first.chars! + second.chars!), second);
-    } else painter.put(field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page], slots.label);
-    const value = notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
+    const used = notice ? putWrapped(painter, drawn(!available ? notice : view.preset_entry_notice || error), slots.notice as Slot[]) : 0;
+    if (!notice) painter.put(field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page], slots.label);
+    const { value_below_notice: below } = slots as unknown as { value_below_notice: Slot };
+    const value = used > 3 ? below : notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
     painter.put(typed, value, white, painter.fitted(typed, value.size, value.rect[2] - value.rect[0]));
   } else {
-    const heading = drawn(notice || labels[page]), lines = (notice ? slots.notice : slots.heading) as Slot[], split = lines[0].chars ?? heading.length;
-    painter.put(heading.slice(0, split), lines[0]);
-    painter.put(heading.slice(split, notice ? split + lines[1].chars! : undefined), lines[1]);
+    if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
+    else {
+      const lines = slots.heading, split = lines[0].chars ?? labels[page].length;
+      painter.put(labels[page].slice(0, split), lines[0]);
+      painter.put(labels[page].slice(split), lines[1]);
+    }
     painter.put(`SLOT ${draft.id} - ${page + 1}/4`, slots.position);
   }
   canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${labels[page]}: ${draft[field]}. ${input ? `${field} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.` : 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.'} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);

@@ -50,6 +50,8 @@ class AlertEditor:
 
     - open(alerts) starts a draft of those alerts on page 0; close() discards the draft and the entry.
     - is_open(): whether a draft is open; entry_open(): whether a threshold entry is open.
+    - A threshold entry opens on the present threshold, which the first digit or point ('0.')
+      replaces; backspace edits it instead.
     - action(name, payload, config): one name from ACTIONS. A refused action raises ValueError and
       leaves the reason alone, except that a refused Save or Set value sets it. Every other accepted
       action clears the reason; an accepted Save leaves it to the caller's close(). Returns None,
@@ -63,6 +65,7 @@ class AlertEditor:
         self._draft: dict[str, Any] | None = None
         self._page = 0
         self._entry: dict[str, Any] | None = None
+        self._untouched = False  # no key since the entry opened
         self._reason = ""
 
     def open(self, alerts: dict[str, Any]) -> None:
@@ -152,6 +155,7 @@ class AlertEditor:
             raise ValueError("Select a measurement alert threshold")
         threshold = self._draft[alert]["threshold"]
         self._entry = {"alert": alert, "text": "" if threshold is None else number_text(threshold)}
+        self._untouched = True
 
     def _key(self, key: Any) -> None:
         if self._entry is None:
@@ -161,8 +165,12 @@ class AlertEditor:
         text = self._entry["text"]
         if key == "backspace":
             self._entry["text"] = text[:-1]
-        elif len(text) < ENTRY_LENGTH and not (key == "." and "." in text):
-            self._entry["text"] = text + key
+        else:
+            if self._untouched:
+                text = "0" if key == "." else ""
+            if len(text) < ENTRY_LENGTH and not (key == "." and "." in text):
+                self._entry["text"] = text + key
+        self._untouched = False
 
     def _done(self) -> None:
         if self._entry is None or self._draft is None:

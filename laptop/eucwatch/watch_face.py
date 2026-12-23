@@ -105,5 +105,5 @@ class WatchFace:
                     self.alert_editor.close()
                 else:
                     self.screen = "dashboard"
-            elif direction == "right" and self.screen == "presets":
+            elif direction in ("right", "up") and self.screen == "presets":
                 self.screen = "dashboard"

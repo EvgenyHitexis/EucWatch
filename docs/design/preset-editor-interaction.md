@@ -10,7 +10,10 @@ follow-up is not yet implemented.
 ## Original #43 decisions
 
 - Swipe down opens Settings from the riding dashboard. Swipe up returns one
-  level: preset editor → preset selection → Settings → riding dashboard.
+  level: preset editor → preset selection → Settings → riding dashboard. It goes
+  back one step from every other screen too, the riding preset menu included
+  (#101). A number keypad opens showing the present value, which the first digit
+  replaces; see the [value editor revision](preset-value-editor.md).
 - Within the preset editor, swipe left advances through Name, Pedal sensitivity,
   Dynamic assist and Pedal dip compensation. Swipe right goes backward. Both
   directions wrap at the ends.
