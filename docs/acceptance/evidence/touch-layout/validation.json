@@ -124,10 +124,11 @@
       "commit": "6ddf5e546be94a4064ff0c409401e2651a035305"
     },
     "docs/acceptance/evidence/touch-layout/invalid-name-save.png": {
-      "sha256": "4d2027ff3bcc12b932c6f1d25de0acdca3ada79ec5f60084cb86ea91902410ec",
-      "commit": "a41125bf1e57878c2eb0715869820a8904c85440",
+      "sha256": "c34b9dbd05398a792feb712d4ae0efd6cc3e47f1db63ca6d1db21d6057a952a5",
+      "commit": "a06da5a4a57b0798d14daacc4973f731192fcbb0",
       "earlier_commits": [
-        "6ddf5e546be94a4064ff0c409401e2651a035305"
+        "6ddf5e546be94a4064ff0c409401e2651a035305",
+        "a41125bf1e57878c2eb0715869820a8904c85440"
       ]
     },
     "docs/acceptance/evidence/touch-layout/invalid-save.png": {
@@ -190,8 +191,11 @@
       "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
     },
     "docs/acceptance/evidence/touch-layout/invalid-name.png": {
-      "sha256": "4d2027ff3bcc12b932c6f1d25de0acdca3ada79ec5f60084cb86ea91902410ec",
-      "commit": "a41125bf1e57878c2eb0715869820a8904c85440"
+      "sha256": "c34b9dbd05398a792feb712d4ae0efd6cc3e47f1db63ca6d1db21d6057a952a5",
+      "commit": "a06da5a4a57b0798d14daacc4973f731192fcbb0",
+      "earlier_commits": [
+        "a41125bf1e57878c2eb0715869820a8904c85440"
+      ]
     },
     "docs/acceptance/evidence/touch-layout/invalid-percentage.png": {
       "sha256": "ef3b109b4448b6dc193b1373972416c3949ede462223e6ab0f42f882e9f0e6ef",
