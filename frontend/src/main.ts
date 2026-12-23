@@ -24,7 +24,6 @@ let submitting = false;
 let undeliveredAlertError = '';
 let presetError = '';
 const documentId = crypto.randomUUID();
-let liveError = '';
 let rendered = '';
 const controllerStorageKey = 'sherman-l-controller';
 let readGeneration = 0;
@@ -53,12 +52,26 @@ function setControls(): void {
   panel.setControls();
 }
 
+// The watch's own controls share one place for a refusal, under the watch.
+const WATCH = 'watch';
+
+// What the watch shows now, in the glossary's words.
+function screenName(view: View | null): string {
+  if (!view) return 'Riding dashboard';
+  if (!view.awake) return 'Screen asleep';
+  if (view.recovery) return 'Recovery screen';
+  if (view.preset_input && (view.screen === 'preset_slots' || view.screen === 'preset_editor')) return 'Preset value editor';
+  if (view.screen === 'settings' && view.alerts_draft) return view.threshold_entry ? 'Threshold entry' : 'Alert editor';
+  return { dashboard: 'Riding dashboard', presets: 'Preset menu', settings: 'Settings', preset_slots: 'Presets', preset_editor: 'Preset editor' }[view.screen];
+}
+
 function render(view: View | null): void {
-  const key = JSON.stringify([view, available, undeliveredAlertError, presetError, liveError]);
+  const key = JSON.stringify([view, available, undeliveredAlertError, presetError]);
   if (key === rendered) return;
   rendered = key;
   document.querySelector<HTMLElement>('#mode')!.textContent = view?.mode === 'simulator' ? 'SIMULATOR' : view?.mode === 'replay' ? 'READ-ONLY REPLAY' : view?.mode === 'live' ? 'LIVE WHEEL' : 'IDLE · NO WHEEL';
-  panel.render(view, available, liveError);
+  document.querySelector<HTMLElement>('.watch-caption')!.textContent = `${screenName(view)} · 240 × 240`;
+  panel.render(view, available);
   watch.render(view, available, undeliveredAlertError, presetError);
 }
 
@@ -103,24 +116,24 @@ async function readState(generation: number): Promise<void> {
   setControls();
 }
 
-async function action(actionName: string, payload: Record<string, unknown> = {}): Promise<boolean> {
-  return await submitAction(actionName, payload) !== null;
+async function action(actionName: string, payload: Record<string, unknown>, control: string): Promise<boolean> {
+  return await submitAction(actionName, payload, control) !== null;
 }
 
 function alertEditorAction(actionName: string): boolean { return actionName.startsWith('alerts_') || actionName.startsWith('threshold_'); }
 
 // The view the Application answered this action's own request with, or null when the action was not
 // sent or was refused. A later state read may fail or be superseded; this view is this action's result.
-async function submitAction(actionName: string, payload: Record<string, unknown> = {}): Promise<View | null> {
+async function submitAction(actionName: string, payload: Record<string, unknown>, control: string): Promise<View | null> {
   if (!available || !session?.controller || submitting) return null;
   if (['simulator_start', 'stop', 'connect', 'replay_start', 'live_select', 'live_disconnect'].includes(actionName)) panel.abandonReplayLoad();
   submitting = true;
   setControls();
-  panel.showMessage('');
+  // A refusal stays until its control is used again; a touch or a press starts the next use of the watch.
+  if (control !== WATCH || actionName === 'interact' || actionName === 'button_down') panel.showError(control, '');
   if (alertEditorAction(actionName)) undeliveredAlertError = '';
   let delivered = false;
   if (actionName.startsWith('preset_')) presetError = '';
-  if (actionName.startsWith('live_')) liveError = '';
   try {
     const response = await fetch('/api/action', {
       method: 'POST',
@@ -144,10 +157,9 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
     return answered;
   } catch (error) {
     const refusal = error instanceof Error ? error.message : 'Action could not be sent';
-    panel.showMessage(refusal);
+    panel.showError(control, refusal);
     if (alertEditorAction(actionName) && !delivered) undeliveredAlertError = refusal;
     if (actionName.startsWith('preset_')) presetError = refusal;
-    if (actionName.startsWith('live_')) liveError = refusal;
     return null;
   } finally {
     submitting = false;
@@ -157,12 +169,13 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
 
 let watchChain: Promise<unknown> = Promise.resolve();
 let inputGeneration = 0;
+document.querySelector('.watch-area')!.insertAdjacentHTML('beforeend', `<p class="messages" data-error-for="${WATCH}" role="alert"></p>`);
 const watch = mountWatchScreen({
   view: () => current,
   controls: () => available && !!session?.controller,
   submitting: () => submitting,
   enqueue: enqueueWatch,
-  enqueueInput,
+  enqueueInput: resolve => enqueueInput(resolve, WATCH),
 });
 const panel = mountPanel({
   view: () => current,
@@ -172,21 +185,21 @@ const panel = mountPanel({
   inputGeneration: () => inputGeneration,
   action,
   submitAction,
-  enqueue: enqueueWatch,
+  enqueue: (actionName, payload, control) => enqueueInput(() => ({ action: actionName, payload }), control),
   setControls,
 });
 function enqueueWatch(actionName: string, payload: Record<string, unknown> = {}): Promise<unknown> {
-  return enqueueInput(() => ({ action: actionName, payload }));
+  return enqueueInput(() => ({ action: actionName, payload }), WATCH);
 }
 // Inputs run in order; each is resolved when its turn comes, after earlier inputs' views.
-function enqueueInput(resolve: () => WatchInput | null): Promise<unknown> {
+function enqueueInput(resolve: () => WatchInput | null, control: string): Promise<unknown> {
   const wheelSession = current?.session;
   const controller = session?.controller;
   const generation = inputGeneration;
   watchChain = watchChain.then(() => {
     if (generation !== inputGeneration || current?.session !== wheelSession || session?.controller !== controller) return false;
     const input = resolve();
-    return input ? action(input.action, input.payload) : false;
+    return input ? action(input.action, input.payload ?? {}, control) : false;
   });
   return watchChain;
 }
