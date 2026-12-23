@@ -176,6 +176,7 @@ function renderPresetMenu(view: View, available: boolean): void {
 function renderSettings(view: View): void {
   const slots = watchSlots(view);
   const message = view.horn_feedback?.message || view.validation_error
+    || (view.link_state === 'stuck' ? view.dashboard.connection : '')
     || (view.settings_damaged ? 'Settings damaged' : view.persistence_error ? 'Configuration needs review' : '');
   painter.put(message || 'SETTINGS', message ? slots.message : slots.title);
   watchTargets(view).forEach(target => painter.button(target));
