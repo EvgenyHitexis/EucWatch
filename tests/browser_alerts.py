@@ -94,8 +94,8 @@ async def exercise(page, app, clock):
     await label('Alert editor 1 of 4')
     await tap(120, 135)
     await label('Watch threshold keypad.')
-    await tap(49, 140)  # Unsaved 707 is discarded by keypad Cancel.
-    await label('threshold 707 %')
+    await tap(49, 140)  # The first digit replaces the 70 shown; keypad Cancel discards it.
+    await label('threshold 7 %')
     await tap(64, 217)
     await label('Alert editor 1 of 4')
     assert app.view()['alerts_draft']['pwm']['threshold'] == 70
