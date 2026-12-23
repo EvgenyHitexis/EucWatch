@@ -15,5 +15,5 @@ fi
 ./scripts/check-watch.sh
 # The same rides on both copies, then the acceptance tests; neither needs Chrome.
 node watch/tests/parity.cjs
-env PYTHONPATH=laptop:tests uv run --offline --no-sync --project experiments/laptop-feasibility python -m unittest discover -s tests/acceptance
+env PYTHONPATH=laptop:tests uv run --offline --no-sync --project experiments/laptop-feasibility python -m unittest discover -s tests/acceptance -p 'test_*.py'
 node tests/acceptance/accept_watch.cjs
