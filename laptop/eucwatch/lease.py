@@ -3,6 +3,7 @@
 import asyncio
 import secrets
 
+from .application import Application
 from .clock import Clock
 from .recording import Replay
 
@@ -10,7 +11,9 @@ from .recording import Replay
 ABANDONED_PRESS_S = 2.0
 
 # Application actions that end the live session before they run.
-DISCONNECT_FIRST = ("simulator_start", "connect", "stop", "disconnect", "replay_start")
+DISCONNECT_FIRST = tuple(
+    name for name, declared in Application.ACTIONS.items() if declared.disconnect_first
+)
 
 # Transport callbacks the application accepts only from its own adapters.
 INTERNAL_ACTIONS = (

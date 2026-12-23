@@ -46,6 +46,7 @@ class ActionDeclaration:
 
     handler: Callable[..., bool | None]
     replay: bool = False  # allowed while a replay runs
+    disconnect_first: bool = False  # the live session ends before the action runs
 
 
 class Application:
@@ -634,14 +635,14 @@ class Application:
         "live_start": ActionDeclaration(_live_start, replay=True),
         "live_connected": ActionDeclaration(_live_connected),
         "live_disconnected": ActionDeclaration(_live_disconnected),
-        "connect": ActionDeclaration(_connect),
-        "simulator_start": ActionDeclaration(_connect, replay=True),
-        "disconnect": ActionDeclaration(_disconnect),
-        "stop": ActionDeclaration(_disconnect, replay=True),
+        "connect": ActionDeclaration(_connect, disconnect_first=True),
+        "simulator_start": ActionDeclaration(_connect, replay=True, disconnect_first=True),
+        "disconnect": ActionDeclaration(_disconnect, disconnect_first=True),
+        "stop": ActionDeclaration(_disconnect, replay=True, disconnect_first=True),
         "simulator_configure": ActionDeclaration(_simulator_configure),
         "simulator_emit": ActionDeclaration(_simulator_emit),
         "advance": ActionDeclaration(_advance),
-        "replay_start": ActionDeclaration(_replay_start, replay=True),
+        "replay_start": ActionDeclaration(_replay_start, replay=True, disconnect_first=True),
         "replay_step": ActionDeclaration(_replay_step, replay=True),
         "preset_apply": ActionDeclaration(_preset_apply),
         "command_result": ActionDeclaration(_command_result),
