@@ -152,7 +152,7 @@ async def run():
         invalid_file.write_text(json.dumps(candidate))
         await page.choose_files('#configuration-file', invalid_file)
         await page.click('#configuration-review')
-        await page.wait("document.querySelector('#message').textContent.includes('Unsupported')")
+        await page.wait("document.querySelector('[data-error-for=configuration-review]').textContent.includes('Unsupported')")
         assert behavior.view()['config']['presets'][0]['name']=='Backup slot'
         backup_result={'issue':27,'provenance':'actual file download/import/review/Cancel/Restore / HTML / aiohttp',
             'expected':'saved-only export, preview noactivation, Cancelpreserves, explicitrestore, unknownversionrefused, no commands',
@@ -256,7 +256,7 @@ async def refused_export():
         await page.evaluate(REFUSE_EXPORT)
         await page.click('#configuration-export')
         await page.wait("document.querySelector('#configuration-status').textContent.includes('Export did not complete')")
-        assert await page.evaluate("document.querySelector('#message').textContent==='Export refused for this check'")
+        assert await page.evaluate("document.querySelector('[data-error-for=configuration-export]').textContent==='Export refused for this check'")
         await asyncio.sleep(.5)
         assert not list(download_dir.iterdir()), list(download_dir.iterdir())
     print('backup refused export: passed')

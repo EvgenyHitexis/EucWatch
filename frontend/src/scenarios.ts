@@ -10,19 +10,22 @@ export interface ScenarioView {
 }
 
 export function mountScenarios(
-  action: (name: string, payload?: Record<string, unknown>) => Promise<boolean>,
+  action: (name: string, payload: Record<string, unknown>, control: string) => Promise<boolean>,
   getView: () => ScenarioView | null | undefined,
   epoch: () => string,
+  showError: (control: string, text: string) => void,
 ): (enabled: boolean) => void {
   const section = document.createElement('section');
-  section.innerHTML = `<div class="divider"></div><h2>Reproducible scenarios</h2>
+  section.innerHTML = `<div class="divider"></div><h3>Reproducible scenarios</h3>
     <p class="intro">Save the complete simulator inputs. Seed 0 means fixed inputs; there is no random generator. Imported files need review and an explicit Start. Steps drive controlled time and protocol traffic, with no wheel commands.</p>
     <label>Scenario name<input id="scenario-name" maxlength="80" value="Dashboard and freshness"></label>
     <div class="actions"><button id="scenario-save">Save current inputs</button><button id="scenario-export">Export scenario</button></div>
+    <p class="messages" data-error-for="scenario-save" role="alert"></p><p class="messages" data-error-for="scenario-export" role="alert"></p>
     <label>Scenario file<input id="scenario-file" type="file" accept=".json,application/json"></label>
     <div class="actions"><button id="scenario-review">Review file</button><button id="scenario-start">Start reviewed or saved scenario</button><button id="scenario-step">Next scenario step</button></div>
+    <p class="messages" data-error-for="scenario-review" role="alert"></p><p class="messages" data-error-for="scenario-start" role="alert"></p><p class="messages" data-error-for="scenario-step" role="alert"></p>
     <p id="scenario-status" role="status"></p><pre id="scenario-preview" class="metadata"></pre>`;
-  document.querySelector('.panel')!.append(section);
+  document.querySelector('#scenarios')!.append(section);
   let reading = false, generation = 0, enabled = false, message = '';
   const status = section.querySelector<HTMLElement>('#scenario-status')!;
   const fileInput = section.querySelector<HTMLInputElement>('#scenario-file')!;
@@ -46,35 +49,37 @@ export function mountScenarios(
   button('save').addEventListener('click', async () => {
     generation++;
     const name = section.querySelector<HTMLInputElement>('#scenario-name')!.value;
-    if (await action('scenario_save', {name})) message = getView()?.persistence_error ?? 'Complete simulator inputs saved locally.';
+    if (await action('scenario_save', {name}, 'scenario-save')) message = getView()?.persistence_error ?? 'Complete simulator inputs saved locally.';
     update(enabled);
   });
   button('review').addEventListener('click', async () => {
     if (reading) return;
     const file = fileInput.files?.[0];
-    if (!file) { message = 'Choose a scenario JSON file.'; update(enabled); return; }
-    if (file.size > 32768) { message = 'Scenario exceeds 32 KiB; saved content preserved.'; update(enabled); return; }
+    const refuse = (text: string): void => { message = ''; showError('scenario-review', text); update(enabled); };
+    showError('scenario-review', '');
+    if (!file) return refuse('Choose a scenario JSON file.');
+    if (file.size > 32768) return refuse('Scenario exceeds 32 KiB; saved content preserved.');
     const started = epoch(), ticket = ++generation;
     reading = true; update(enabled);
     try {
       const content = await file.text();
-      if (started !== epoch() || ticket !== generation) { message = 'Session changed while reading; review again.'; return; }
-      message = await action('scenario_review', {content}) ? 'Review complete inputs and steps, then Start explicitly.' : 'Scenario validation failed; saved content preserved.';
+      if (started !== epoch() || ticket !== generation) return refuse('Session changed while reading; review again.');
+      message = await action('scenario_review', {content}, 'scenario-review') ? 'Review complete inputs and steps, then Start explicitly.' : 'Scenario validation failed; saved content preserved.';
     } catch (error) {
-      message = error instanceof Error ? error.message : 'Scenario file could not be read.';
+      refuse(error instanceof Error ? error.message : 'Scenario file could not be read.');
     } finally { reading = false; update(enabled); }
   });
   button('start').addEventListener('click', async () => {
     generation++;
-    message = await action('scenario_start') ? 'Scenario started in a fresh controlled simulator session.' : 'Scenario start refused.';
+    message = await action('scenario_start', {}, 'scenario-start') ? 'Scenario started in a fresh controlled simulator session.' : 'Scenario start refused.';
     update(enabled);
   });
   button('step').addEventListener('click', async () => {
-    message = await action('scenario_step') ? 'Scenario step completed through the behavior backend.' : 'Scenario step refused; start explicitly again.';
+    message = await action('scenario_step', {}, 'scenario-step') ? 'Scenario step completed through the behavior backend.' : 'Scenario step refused; start explicitly again.';
     update(enabled);
   });
   button('export').addEventListener('click', async () => {
-    if (!await action('scenario_export')) return;
+    if (!await action('scenario_export', {}, 'scenario-export')) return;
     const content = getView()?.preview ?? getView()?.definition;
     if (!content) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(content) + '\n'], {type: 'application/json'}));
