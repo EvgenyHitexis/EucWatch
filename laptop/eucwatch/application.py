@@ -47,6 +47,7 @@ class ActionDeclaration:
     handler: Callable[..., bool | None]
     replay: bool = False  # allowed while a replay runs
     disconnect_first: bool = False  # the live session ends before the action runs
+    internal: bool = False  # a transport callback, refused from outside
 
 
 class Application:
@@ -632,9 +633,9 @@ class Application:
         pass
 
     ACTIONS: ClassVar[dict[str, ActionDeclaration]] = {
-        "live_start": ActionDeclaration(_live_start, replay=True),
-        "live_connected": ActionDeclaration(_live_connected),
-        "live_disconnected": ActionDeclaration(_live_disconnected),
+        "live_start": ActionDeclaration(_live_start, replay=True, internal=True),
+        "live_connected": ActionDeclaration(_live_connected, internal=True),
+        "live_disconnected": ActionDeclaration(_live_disconnected, internal=True),
         "connect": ActionDeclaration(_connect, disconnect_first=True),
         "simulator_start": ActionDeclaration(_connect, replay=True, disconnect_first=True),
         "disconnect": ActionDeclaration(_disconnect, disconnect_first=True),
@@ -645,8 +646,8 @@ class Application:
         "replay_start": ActionDeclaration(_replay_start, replay=True, disconnect_first=True),
         "replay_step": ActionDeclaration(_replay_step, replay=True),
         "preset_apply": ActionDeclaration(_preset_apply),
-        "command_result": ActionDeclaration(_command_result),
-        "horn_result": ActionDeclaration(_horn_result),
+        "command_result": ActionDeclaration(_command_result, internal=True),
+        "horn_result": ActionDeclaration(_horn_result, internal=True),
         "swipe": ActionDeclaration(_swipe, replay=True),
         "alerts_begin": ActionDeclaration(_alerts_begin, replay=True),
         "configuration_export": ActionDeclaration(_configuration_export, replay=True),

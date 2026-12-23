@@ -15,15 +15,6 @@ DISCONNECT_FIRST = tuple(
     name for name, declared in Application.ACTIONS.items() if declared.disconnect_first
 )
 
-# Transport callbacks the application accepts only from its own adapters.
-INTERNAL_ACTIONS = (
-    "live_start",
-    "live_connected",
-    "live_disconnected",
-    "command_result",
-    "horn_result",
-)
-
 
 class ControllerExpired(Exception):
     """The browser's controller id no longer holds the lease."""
@@ -128,7 +119,8 @@ class ControllerLease:
         name = payload.pop("action")
         if not isinstance(name, str) or len(name) > 64:
             raise ValueError("Application action name required")
-        if name in INTERNAL_ACTIONS:
+        declared = Application.ACTIONS.get(name)
+        if declared is not None and declared.internal:
             raise ValueError("Transport callbacks are internal application inputs")
         if (
             controller not in self._controllers
