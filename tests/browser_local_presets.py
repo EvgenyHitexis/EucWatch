@@ -46,7 +46,7 @@ async def defaults(page, app, output):
         actual=[row['packet_hex'] for row in state['command_events'][before:] if row['event']=='submission']
         assert actual==packets,(slot,actual,packets)
         assert state['actual_settings']['pedal_dip_compensation']==83
-        assert state['confirmed_preset']['slot']==slot
+        assert state['confirmed_preset']==slot
         observed.append({'slot':slot,'expected_packets':packets,'observed_packets':actual,'wheel_dip':83})
     return {'issue':44,'expected':FIXTURE['fresh'],'observed':app.view()['config'],'rendered':[riding,selection],'pointer_trace':trace,'applications':observed}
 

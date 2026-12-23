@@ -36,6 +36,10 @@ The watch view presenting speed, PWM, wheel battery, watch battery, and connecti
 **Vibration alert**:
 A tactile notification delivered by the watch when a configured riding condition is met.
 
+**Alert sign**:
+The black-and-white swap on the riding dashboard that marks what an active vibration alert is about.
+_Avoid_: Treating an alert sign as a vibration alert itself.
+
 **Alert editor**:
 The view for editing an unsaved draft of the four vibration alerts' settings, one alert per page, which replaces the saved alert settings only on Save.
 _Avoid_: Treating a draft change, or a Test vibration from the editor, as a saved alert setting.
@@ -43,6 +47,9 @@ _Avoid_: Treating a draft change, or a Test vibration from the editor, as a save
 **Threshold entry**:
 The unaccepted threshold being typed on the alert editor's keypad for one measurement alert, separate from the alert draft until Set value.
 _Avoid_: Treating a set threshold as saved before the alert editor's Save.
+
+**Recovery screen**:
+The watch view shown when the watch is in recovery instead of running the riding application.
 
 **EUC Watch**:
 The existing community project discussed in the imported chat archive. It is a reference project distinct from the owner's custom watch application.
@@ -55,6 +62,9 @@ The watch view containing four preset slots, where pressing a configured preset 
 
 **Preset slot**:
 One of four fixed positions in the preset menu, containing a named riding preset or remaining unconfigured.
+
+**Preset message**:
+The short notice telling the rider the result of choosing a riding preset.
 
 **Preset draft**:
 The unsaved definition of a selected riding preset, including its name, riding values and optional-field inclusion.
@@ -105,6 +115,12 @@ _Avoid_: Treating a sent command or cached setting as confirmation, or confusing
 **Watch configuration**:
 The saved riding presets and alert settings available to the watch independently of a laptop or phone.
 _Avoid_: Including live wheel readings, pending wheel commands or wheel confirmation in this term.
+
+**Damaged settings**:
+Saved watch configuration that cannot be read.
+
+**Left-out entry**:
+An entry that a wheel recording could not store and does not contain.
 
 **Controller lease**:
 The laptop application's grant letting one browser at a time act on it. It lapses after a period without that browser's activity, which cancels the preset draft and releases the side button; other browsers view only.

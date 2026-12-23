@@ -30,7 +30,7 @@ class ControlTests(unittest.TestCase):
         state = app.view()
         self.assertFalse(state["preset_attempt"]["pending"])
         self.assertEqual(state["preset_attempt"]["status"], "Confirmed")
-        self.assertEqual(state["confirmed_preset"]["slot"], 1)
+        self.assertEqual(state["confirmed_preset"], 1)
 
     def test_verified_packets_are_serial_and_omitted_dip_sends_no_write(self):
         output = []

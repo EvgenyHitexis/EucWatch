@@ -38,7 +38,7 @@ interface LiveStatus {
   maximum_frame_gap_s: number;
   provenance: string;
 }
-// The alert editor view is Python's; the Canvas only draws it and forwards touches.
+// What the Canvas draws and hits for the open alert editor, derived from the view's draft, page and entry.
 interface AlertEditorView {
   page: number;
   previous_page: number;
@@ -58,6 +58,8 @@ interface AlertEditorView {
 // Each alert's display name, threshold unit and highest saved threshold (null without a threshold), from Python.
 type AlertDefinitions = Record<AlertName, { label: string; unit: string; limit: number | null }>;
 const alertNames: AlertName[] = ['pwm', 'speed', 'battery', 'lost'];
+const thresholdKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'backspace']
+  .map(key => ({ key, label: key === 'backspace' ? '<' : key }));
 interface View extends WatchPresetView {
   mode: string;
   controlled: boolean;
@@ -76,14 +78,16 @@ interface View extends WatchPresetView {
   replay: { name: string; sha256: string; source: string; total: number; position: number; finished: boolean } | null;
   config: { version: number; revision: number; alerts: AlertSettings; presets: Preset[] };
   alerts_draft: AlertSettings | null;
-  alert_editor: AlertEditorView | null;
+  alert_page: number;
+  threshold_entry: null | { alert: AlertName; text: string };
+  validation_error: string | null;
   alert_definitions: AlertDefinitions;
   preset_draft: WatchPresetView['preset_draft'];
   presets_menu: PresetMenuSlot[];
   configuration_preview: null | { content: unknown; base_revision:number; migration:{from:number;to:number;changes:string[]} };
   configuration_export: unknown;
   preset_attempt: PresetOperation | null;
-  confirmed_preset: null | { name: string };
+  confirmed_preset: number | null;
   live: LiveStatus | null;
   persistence_error: string | null;
   vibration: {
@@ -364,8 +368,9 @@ function render(view: View | null): void {
   }
   if (view && watchPresets.render(view, presetError, available)) return;
   if (screen !== 'dashboard') {
-    if (screen === 'settings' && view?.alert_editor) {
-      renderWatchAlerts(view.alert_editor);
+    const editor = view && alertEditorView(view);
+    if (screen === 'settings' && editor) {
+      renderWatchAlerts(editor);
       return;
     }
     text(screen === 'presets' ? 'RIDING PRESETS' : 'SETTINGS', 120, 26, 15, '#ffffff', 'center');
@@ -565,6 +570,24 @@ function wrapLines(value: string, width: number, count: number): string[] {
   }
   return lines;
 }
+function alertEditorView(view: View): AlertEditorView | null {
+  const draft = view.alerts_draft;
+  if (!draft) return null;
+  const page = view.alert_page, alert = alertNames[page], setting = draft[alert];
+  const { label, unit, limit } = view.alert_definitions[alert];
+  const threshold = 'threshold' in setting && setting.threshold !== null ? String(setting.threshold) : null;
+  const reason = view.validation_error ?? '';
+  const entry = view.threshold_entry;
+  return {
+    page, previous_page: (page + 3) % 4, next_page: (page + 1) % 4, alert, label, unit,
+    enabled: setting.enabled, toggle_label: setting.enabled ? 'Enabled' : 'Disabled',
+    threshold, threshold_label: limit === null ? null : threshold === null ? 'Not set' : `${threshold} ${unit}`,
+    note: limit === null ? '1 short pulse' : null, reason, keys: thresholdKeys,
+    // The keypad header is narrow: under the alert's name it shows a short form of any reason, as watch/render.js does.
+    entry: entry && { ...entry, label: view.alert_definitions[entry.alert].label, unit: view.alert_definitions[entry.alert].unit,
+      display: `${entry.text || '—'} ${view.alert_definitions[entry.alert].unit}`, notice: reason ? 'Invalid threshold' : '' },
+  };
+}
 function renderWatchAlerts(editor: AlertEditorView): void {
   const error = undeliveredAlertError || editor.reason || current?.persistence_error || '';
   const entry = editor.entry;
@@ -721,7 +744,10 @@ canvas.addEventListener('pointerup', event => {
   } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && current && ['preset_slots', 'preset_editor'].includes(current.screen)) {
     watchPresets.tap(current, end.x, end.y);
   } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && current?.screen === 'settings') {
-    if (current.alert_editor) enqueueInput(() => current?.alert_editor ? alertTarget(current.alert_editor, end.x, end.y) : null);
+    if (current.alerts_draft) enqueueInput(() => {
+      const editor = current && alertEditorView(current);
+      return editor ? alertTarget(editor, end.x, end.y) : null;
+    });
     else if (end.x >= 12 && end.x <= 228) {
       const button = settingsButtons.find(item => end.y >= item.top && end.y <= item.top + settingsButtonHeight);
       if (button) enqueueWatch(button.action);

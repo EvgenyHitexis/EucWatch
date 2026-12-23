@@ -107,7 +107,8 @@ class Recorder:
     def status(self) -> dict[str, Any]:
         return {"path": str(self.path), "queued": len(self.queue),
                 "written": self.written, "rejected": self.rejected,
-                "error": self.error, "closed": self.closed}
+                "error": self.error, "closed": self.closed,
+                "left_out": 0}
 
 
 class Replay:

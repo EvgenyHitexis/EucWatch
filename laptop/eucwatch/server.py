@@ -65,7 +65,8 @@ def create_app(
             lease.observe(request.query.get("controller"))
         except ControllerExpired as exc:
             raise web.HTTPForbidden(text=str(exc)) from None
-        return web.json_response(lease.snapshot())
+        # background_error stays null until the background work reports its failures.
+        return web.json_response({**lease.snapshot(), "background_error": None})
 
     async def session(request):
         local(request)
