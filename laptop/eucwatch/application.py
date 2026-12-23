@@ -3,8 +3,9 @@
 import math
 from collections.abc import Callable
 from copy import deepcopy
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any
+from typing import Any, ClassVar
 
 from . import alert_editor, backup, presets
 from .alerts import AlertScheduler
@@ -33,6 +34,17 @@ def battery_percent(voltage: float) -> int:
     if voltage >= 148.05:
         return 100
     return max(0, min(100, int(rounded((voltage - 119.02) / 0.2903))))
+
+
+# A handler returns this when it ignored the request, which then does not count as an interaction.
+IGNORED = True
+
+
+@dataclass(frozen=True)
+class ActionDeclaration:
+    """One action of the Application: the handler that runs it."""
+
+    handler: Callable[..., bool | None]
 
 
 class Application:
@@ -279,6 +291,378 @@ class Application:
     def elapsed(self) -> float:
         return self.clock.read()[0] + self.time_offset
 
+    def _live_start(self, name: str, payload: dict[str, Any]) -> None:
+        self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.replay = None
+        self.simulating = False
+        self.controlled = False
+        self.clock = self.host_clock
+        self.time_offset = 0
+        self.previous_clock = self.clock.read()
+        self.mode = "live"
+        self.session += 1
+        self.connected = False
+        self.last_valid = None
+        self.parser = Assembler()
+        self.button_down = False
+        self.button_started = None
+        self.wake_cycle = False
+        self._event("transport", transition="connecting")
+
+    def _live_connected(self, name: str, payload: dict[str, Any]) -> None:
+        if self.mode == "live" and payload.get("session") == self.session:
+            self.connected = True
+            self.established_connection = True
+            self.awake = True
+            self._event("transport", transition="connected")
+
+    def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
+        if self.mode == "live" and payload.get("session") == self.session:
+            self.connected = False
+            self.session += 1
+            self.last_valid = None
+            self.parser = Assembler()
+            self._event(
+                "transport", transition="disconnected", reason=payload.get("reason")
+            )
+
+    def _connect(self, name: str, payload: dict[str, Any]) -> None:
+        self.replay = None
+        mode = payload.get("mode", "simulator")
+        if mode != "simulator":
+            raise ValueError("Only simulator connections are available")
+        controlled = payload.get(
+            "controlled", self.controlled if name == "connect" else False
+        )
+        if type(controlled) is not bool:
+            raise ValueError("Controlled simulator time must be true or false")
+        self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.controlled = controlled
+        self.clock = ManualClock() if controlled else self.host_clock
+        self.time_offset = 0
+        self.previous_clock = self.clock.read()
+        self.mode = mode
+        self.session += 1
+        self.connected = True
+        self.established_connection = True
+        self.awake = True
+        self.last_interaction = self.elapsed()
+        # Time-source changes cannot create a button-hold interval.
+        if self.button_down:
+            self.button_started = self.elapsed()
+        self.last_valid = None
+        self.parser = Assembler()
+        self.simulating = name == "simulator_start"
+        self._event("transport", transition="connected")
+        if self.simulating:
+            self._emit()
+
+    def _disconnect(self, name: str, payload: dict[str, Any]) -> None:
+        self.connected = False
+        self.session += 1
+        self.last_valid = None
+        self.parser = Assembler()
+        self.simulating = False
+        if name == "stop":
+            self.mode = "idle"
+            self.replay = None
+        self._event(
+            "transport", transition="stopped" if name == "stop" else "disconnected"
+        )
+
+    def _simulator_configure(self, name: str, payload: dict[str, Any]) -> None:
+        self.simulator.configure(payload)
+
+    def _simulator_emit(self, name: str, payload: dict[str, Any]) -> None:
+        if self.mode != "simulator" or not self.connected:
+            raise ValueError("Simulator is not connected")
+        self._emit()
+
+    def _advance(self, name: str, payload: dict[str, Any]) -> None:
+        seconds = payload.get("seconds")
+        if (
+            self.mode != "simulator"
+            or isinstance(seconds, bool)
+            or not isinstance(seconds, (int, float))
+            or not math.isfinite(seconds)
+            or not 0 <= seconds <= 3600
+        ):
+            raise ValueError(
+                "Controlled advance requires simulator mode and 0–3600 seconds"
+            )
+        self.time_offset += seconds
+        self.tick()
+
+    def _replay_start(self, name: str, payload: dict[str, Any]) -> None:
+        recording = payload.get("recording")
+        if not isinstance(recording, Replay):
+            raise ValueError("A validated wheel recording is required")
+        self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.session += 1
+        self.mode = "replay"
+        self.simulating = False
+        self.connected = False
+        self.last_valid = None
+        self.parser = Assembler()
+        first = recording.rows[0]
+        initial_time = first.get("behavior_elapsed_s", first["receipt_elapsed_s"])
+        self.clock = ManualClock(initial_time)
+        self.time_offset = 0
+        self.previous_clock = self.clock.read()
+        self.replay = recording
+        self.replay_source_session = None
+        self.screen = "dashboard"
+        self.awake = True
+        self.last_interaction = initial_time
+        self.button_down = False
+        self.button_started = None
+        self.wake_cycle = False
+
+    def _replay_step(self, name: str, payload: dict[str, Any]) -> None:
+        if self.mode != "replay" or self.replay is None:
+            raise ValueError("No replay is loaded")
+        row = self.replay.next_event()
+        if row is not None:
+            stamp = row.get("behavior_elapsed_s", row["receipt_elapsed_s"])
+            if not isinstance(self.clock, ManualClock):
+                raise ValueError("Replay requires a virtual clock")
+            self.clock.elapsed = stamp
+            self.clock.monotonic = stamp
+            self.previous_clock = self.clock.read()
+            if row["event"] == "transport" and row["transition"] == "resume":
+                had_fresh = self.alerts.had_fresh
+                self.alerts.reset(self.elapsed())
+                self.alerts.had_fresh = had_fresh
+                self.last_valid = None
+            self.tick()
+            event = row["event"]
+            if event == "transport":
+                self.session += 1
+                self.parser = Assembler()
+                self.last_valid = None
+                self.replay_source_session = row["session"]
+                if row["transition"] != "resume":
+                    self.connected = row["transition"] == "connected"
+                self.button_down = False
+                self.wake_cycle = False
+                self.button_started = None
+                self.established_connection |= self.connected
+                if row["transition"] == "connected":
+                    self.alerts.reset(self.elapsed())
+                if self.connected:
+                    self.awake = True
+                    self.last_interaction = self.elapsed()
+            elif event == "notification":
+                if self.replay_source_session is None:
+                    self.replay_source_session = row["session"]
+                    self.connected = True
+                    self.established_connection = True
+                if row["session"] == self.replay_source_session:
+                    self.receive(self.session, bytes.fromhex(row["raw_hex"]))
+            # Recorded intents/submissions/results are evidence, never actions.
+
+    def _preset_apply(self, name: str, payload: dict[str, Any]) -> bool | None:
+        slot = presets.validate_slot(payload.get("slot"))
+        if self.control.pending:
+            return IGNORED
+        preset = self.config["presets"][slot - 1]
+        if not preset["configured"]:
+            raise ValueError("This preset slot is unconfigured")
+        if not self.awake:
+            raise ValueError("Wake the screen before selecting a riding preset")
+        if (
+            not self.fresh()
+            or self.recovery
+            or self.mode not in ("simulator", "live")
+        ):
+            raise ValueError("A healthy fresh wheel connection is required")
+        if self.mode == "live" and self._command_adapter() is None:
+            raise ValueError("Live control transport is unavailable")
+        self.screen = "dashboard"
+        self.parser = Assembler()
+        self.control.start(
+            preset, self.config["revision"], self.session, self.elapsed()
+        )
+
+    def _command_result(self, name: str, payload: dict[str, Any]) -> None:
+        if (
+            type(payload.get("success")) is not bool
+            or any(
+                type(payload.get(key)) is not int
+                for key in ("attempt", "session", "index")
+            )
+            or payload["attempt"] < 1
+            or payload["session"] < 0
+            or not 0 <= payload["index"] <= 2
+            or not isinstance(payload.get("error", ""), str)
+        ):
+            raise ValueError("An explicit command result is required")
+        self._control_result(payload)
+
+    def _horn_result(self, name: str, payload: dict[str, Any]) -> None:
+        if (
+            type(payload.get("success")) is not bool
+            or type(payload.get("request")) is not int
+            or payload["request"] < 1
+            or type(payload.get("session")) is not int
+            or payload["session"] < 0
+            or not isinstance(payload.get("error", ""), str)
+        ):
+            raise ValueError("An explicit horn transport result is required")
+        self.horn.result(
+            payload["request"],
+            payload["session"],
+            payload["success"],
+            self.elapsed(),
+            payload.get("error", ""),
+        )
+        if self.horn.feedback:
+            self.feedback = self.horn.feedback["message"]
+
+    def _swipe(self, name: str, payload: dict[str, Any]) -> None:
+        direction = payload.get("direction")
+        if direction not in ("left", "right", "down", "up"):
+            raise ValueError("Invalid swipe direction")
+        if self.awake and not self.recovery:
+            if self.screen == "preset_editor":
+                if self.editor.swipe(payload):
+                    self._leave_editor()
+                    self.screen = "preset_slots"
+            elif direction == "left" and self.screen == "dashboard":
+                self.screen = "presets"
+            elif direction == "down" and self.screen == "dashboard" and payload.get("from_top", True):
+                self.screen = "settings"
+            elif direction == "up" and self.screen == "preset_slots":
+                self.screen = "settings"
+            elif direction == "up" and self.screen == "settings":
+                if self.alert_editor.entry_open():
+                    self.alert_editor.action("threshold_cancel", {}, self.config)
+                elif self.alert_editor.is_open():
+                    self.alert_editor.close()
+                else:
+                    self.screen = "dashboard"
+            elif direction == "right" and self.screen == "presets":
+                self.screen = "dashboard"
+
+    def _alerts_begin(self, name: str, payload: dict[str, Any]) -> None:
+        self.alert_editor.open(self.config["alerts"])
+
+    def _configuration_export(self, name: str, payload: dict[str, Any]) -> None:
+        self.configuration_export = backup.export(self.config)
+
+    def _configuration_import_prepare(self, name: str, payload: dict[str, Any]) -> None:
+        self.configuration_preview = backup.prepare(
+            payload.get("content"), self.config["revision"]
+        )
+
+    def _configuration_import_cancel(self, name: str, payload: dict[str, Any]) -> None:
+        self.configuration_preview = None
+
+    def _configuration_import_commit(self, name: str, payload: dict[str, Any]) -> None:
+        if self.configuration_preview is None:
+            raise ValueError("Review a configuration import before committing")
+        proposed = backup.replacement(
+            self.configuration_preview, self.config["revision"]
+        )
+        if self._store(proposed):
+            self.confirmed_preset = None
+            self.configuration_preview = None
+            self._leave_editor()
+            if self.screen == "preset_editor":
+                self.screen = "preset_slots"
+            self.alerts.configure(proposed["alerts"], self.elapsed())
+            self._update_alerts()
+
+    def _preset_begin(self, name: str, payload: dict[str, Any]) -> None:
+        if not self.awake or self.recovery:
+            raise ValueError("Preset editing unavailable")
+        self.editor.open(self.config, payload.get("slot"))
+        self.screen = "preset_editor"
+
+    def _preset_edit(self, name: str, payload: dict[str, Any]) -> None:
+        edited = self.editor.action(
+            name, payload, self.awake and not self.recovery, self.config
+        )
+        if edited and (edited.get("leave") or self._save_editor(edited["save"])):
+            self._leave_editor()
+            self.screen = "preset_slots"
+
+    def _preset_slots(self, name: str, payload: dict[str, Any]) -> None:
+        self._leave_editor()
+        self.alert_editor.close()
+        self.screen = "preset_slots"
+
+    def _alert_edit(self, name: str, payload: dict[str, Any]) -> None:
+        edited = self.alert_editor.action(name, payload, self.config)
+        if edited and "save" in edited and self._store(edited["save"]):
+            self.alert_editor.close()
+            self.alerts.configure(self.config["alerts"], self.elapsed())
+            self._update_alerts()
+
+    def _alert_test(self, name: str, payload: dict[str, Any]) -> None:
+        alert = payload.get("alert")
+        if not isinstance(alert, str):
+            raise ValueError("An alert pattern is required")
+        self.alerts.test(alert, self.elapsed())
+
+    def _sleep(self, name: str, payload: dict[str, Any]) -> None:
+        if not self.awake or self.screen != "settings":
+            raise ValueError("Sleep screen is available inside Settings")
+        self.awake = False
+
+    def _button_down(self, name: str, payload: dict[str, Any]) -> None:
+        if not self.button_down:
+            self.button_down = True
+            self.button_started = self.elapsed()
+            self.wake_cycle = not self.awake
+            self.awake = True
+            if self.wake_cycle:
+                self.feedback = "Wake only"
+            else:
+                self._request_horn()
+
+    def _button_up(self, name: str, payload: dict[str, Any]) -> None:
+        self.button_down = False
+        self.wake_cycle = False
+        self.button_started = None
+
+    def _interact(self, name: str, payload: dict[str, Any]) -> None:
+        pass
+
+    ACTIONS: ClassVar[dict[str, ActionDeclaration]] = {
+        "live_start": ActionDeclaration(_live_start),
+        "live_connected": ActionDeclaration(_live_connected),
+        "live_disconnected": ActionDeclaration(_live_disconnected),
+        "connect": ActionDeclaration(_connect),
+        "simulator_start": ActionDeclaration(_connect),
+        "disconnect": ActionDeclaration(_disconnect),
+        "stop": ActionDeclaration(_disconnect),
+        "simulator_configure": ActionDeclaration(_simulator_configure),
+        "simulator_emit": ActionDeclaration(_simulator_emit),
+        "advance": ActionDeclaration(_advance),
+        "replay_start": ActionDeclaration(_replay_start),
+        "replay_step": ActionDeclaration(_replay_step),
+        "preset_apply": ActionDeclaration(_preset_apply),
+        "command_result": ActionDeclaration(_command_result),
+        "horn_result": ActionDeclaration(_horn_result),
+        "swipe": ActionDeclaration(_swipe),
+        "alerts_begin": ActionDeclaration(_alerts_begin),
+        "configuration_export": ActionDeclaration(_configuration_export),
+        "configuration_import_prepare": ActionDeclaration(_configuration_import_prepare),
+        "configuration_import_cancel": ActionDeclaration(_configuration_import_cancel),
+        "configuration_import_commit": ActionDeclaration(_configuration_import_commit),
+        "preset_begin": ActionDeclaration(_preset_begin),
+        **dict.fromkeys(presets.ACTIONS, ActionDeclaration(_preset_edit)),
+        "preset_slots": ActionDeclaration(_preset_slots),
+        **dict.fromkeys(alert_editor.ACTIONS, ActionDeclaration(_alert_edit)),
+        "alert_test": ActionDeclaration(_alert_test),
+        "sleep": ActionDeclaration(_sleep),
+        "button_down": ActionDeclaration(_button_down),
+        "button_up": ActionDeclaration(_button_up),
+        "button_hold": ActionDeclaration(_interact),
+        "interact": ActionDeclaration(_interact),
+    }
+
     def action(self, action_name: str, **payload: Any) -> dict[str, Any]:
         name = action_name
         self.tick()
@@ -322,318 +706,11 @@ class Application:
             raise ValueError(
                 "Replay is read-only; no wheel commands or simulator input"
             )
-        if name == "live_start":
-            self.alerts.reset(self.elapsed(), clear_trace=True)
-            self.replay = None
-            self.simulating = False
-            self.controlled = False
-            self.clock = self.host_clock
-            self.time_offset = 0
-            self.previous_clock = self.clock.read()
-            self.mode = "live"
-            self.session += 1
-            self.connected = False
-            self.last_valid = None
-            self.parser = Assembler()
-            self.button_down = False
-            self.button_started = None
-            self.wake_cycle = False
-            self._event("transport", transition="connecting")
-        elif name == "live_connected":
-            if self.mode == "live" and payload.get("session") == self.session:
-                self.connected = True
-                self.established_connection = True
-                self.awake = True
-                self._event("transport", transition="connected")
-        elif name == "live_disconnected":
-            if self.mode == "live" and payload.get("session") == self.session:
-                self.connected = False
-                self.session += 1
-                self.last_valid = None
-                self.parser = Assembler()
-                self._event(
-                    "transport", transition="disconnected", reason=payload.get("reason")
-                )
-        elif name in ("connect", "simulator_start"):
-            self.replay = None
-            mode = payload.get("mode", "simulator")
-            if mode != "simulator":
-                raise ValueError("Only simulator connections are available")
-            controlled = payload.get(
-                "controlled", self.controlled if name == "connect" else False
-            )
-            if type(controlled) is not bool:
-                raise ValueError("Controlled simulator time must be true or false")
-            self.alerts.reset(self.elapsed(), clear_trace=True)
-            self.controlled = controlled
-            self.clock = ManualClock() if controlled else self.host_clock
-            self.time_offset = 0
-            self.previous_clock = self.clock.read()
-            self.mode = mode
-            self.session += 1
-            self.connected = True
-            self.established_connection = True
-            self.awake = True
-            self.last_interaction = self.elapsed()
-            # Time-source changes cannot create a button-hold interval.
-            if self.button_down:
-                self.button_started = self.elapsed()
-            self.last_valid = None
-            self.parser = Assembler()
-            self.simulating = name == "simulator_start"
-            self._event("transport", transition="connected")
-            if self.simulating:
-                self._emit()
-        elif name in ("disconnect", "stop"):
-            self.connected = False
-            self.session += 1
-            self.last_valid = None
-            self.parser = Assembler()
-            self.simulating = False
-            if name == "stop":
-                self.mode = "idle"
-                self.replay = None
-            self._event(
-                "transport", transition="stopped" if name == "stop" else "disconnected"
-            )
-        elif name == "simulator_configure":
-            self.simulator.configure(payload)
-        elif name == "simulator_emit":
-            if self.mode != "simulator" or not self.connected:
-                raise ValueError("Simulator is not connected")
-            self._emit()
-        elif name == "advance":
-            seconds = payload.get("seconds")
-            if (
-                self.mode != "simulator"
-                or isinstance(seconds, bool)
-                or not isinstance(seconds, (int, float))
-                or not math.isfinite(seconds)
-                or not 0 <= seconds <= 3600
-            ):
-                raise ValueError(
-                    "Controlled advance requires simulator mode and 0–3600 seconds"
-                )
-            self.time_offset += seconds
-            self.tick()
-        elif name == "replay_start":
-            recording = payload.get("recording")
-            if not isinstance(recording, Replay):
-                raise ValueError("A validated wheel recording is required")
-            self.alerts.reset(self.elapsed(), clear_trace=True)
-            self.session += 1
-            self.mode = "replay"
-            self.simulating = False
-            self.connected = False
-            self.last_valid = None
-            self.parser = Assembler()
-            first = recording.rows[0]
-            initial_time = first.get("behavior_elapsed_s", first["receipt_elapsed_s"])
-            self.clock = ManualClock(initial_time)
-            self.time_offset = 0
-            self.previous_clock = self.clock.read()
-            self.replay = recording
-            self.replay_source_session = None
-            self.screen = "dashboard"
-            self.awake = True
-            self.last_interaction = initial_time
-            self.button_down = False
-            self.button_started = None
-            self.wake_cycle = False
-        elif name == "replay_step":
-            if self.mode != "replay" or self.replay is None:
-                raise ValueError("No replay is loaded")
-            row = self.replay.next_event()
-            if row is not None:
-                stamp = row.get("behavior_elapsed_s", row["receipt_elapsed_s"])
-                if not isinstance(self.clock, ManualClock):
-                    raise ValueError("Replay requires a virtual clock")
-                self.clock.elapsed = stamp
-                self.clock.monotonic = stamp
-                self.previous_clock = self.clock.read()
-                if row["event"] == "transport" and row["transition"] == "resume":
-                    had_fresh = self.alerts.had_fresh
-                    self.alerts.reset(self.elapsed())
-                    self.alerts.had_fresh = had_fresh
-                    self.last_valid = None
-                self.tick()
-                event = row["event"]
-                if event == "transport":
-                    self.session += 1
-                    self.parser = Assembler()
-                    self.last_valid = None
-                    self.replay_source_session = row["session"]
-                    if row["transition"] != "resume":
-                        self.connected = row["transition"] == "connected"
-                    self.button_down = False
-                    self.wake_cycle = False
-                    self.button_started = None
-                    self.established_connection |= self.connected
-                    if row["transition"] == "connected":
-                        self.alerts.reset(self.elapsed())
-                    if self.connected:
-                        self.awake = True
-                        self.last_interaction = self.elapsed()
-                elif event == "notification":
-                    if self.replay_source_session is None:
-                        self.replay_source_session = row["session"]
-                        self.connected = True
-                        self.established_connection = True
-                    if row["session"] == self.replay_source_session:
-                        self.receive(self.session, bytes.fromhex(row["raw_hex"]))
-                # Recorded intents/submissions/results are evidence, never actions.
-        elif name == "preset_apply":
-            slot = presets.validate_slot(payload.get("slot"))
-            if self.control.pending:
-                return self.view()
-            preset = self.config["presets"][slot - 1]
-            if not preset["configured"]:
-                raise ValueError("This preset slot is unconfigured")
-            if not self.awake:
-                raise ValueError("Wake the screen before selecting a riding preset")
-            if (
-                not self.fresh()
-                or self.recovery
-                or self.mode not in ("simulator", "live")
-            ):
-                raise ValueError("A healthy fresh wheel connection is required")
-            if self.mode == "live" and self._command_adapter() is None:
-                raise ValueError("Live control transport is unavailable")
-            self.screen = "dashboard"
-            self.parser = Assembler()
-            self.control.start(
-                preset, self.config["revision"], self.session, self.elapsed()
-            )
-        elif name == "command_result":
-            if (
-                type(payload.get("success")) is not bool
-                or any(
-                    type(payload.get(key)) is not int
-                    for key in ("attempt", "session", "index")
-                )
-                or payload["attempt"] < 1
-                or payload["session"] < 0
-                or not 0 <= payload["index"] <= 2
-                or not isinstance(payload.get("error", ""), str)
-            ):
-                raise ValueError("An explicit command result is required")
-            self._control_result(payload)
-        elif name == "horn_result":
-            if (
-                type(payload.get("success")) is not bool
-                or type(payload.get("request")) is not int
-                or payload["request"] < 1
-                or type(payload.get("session")) is not int
-                or payload["session"] < 0
-                or not isinstance(payload.get("error", ""), str)
-            ):
-                raise ValueError("An explicit horn transport result is required")
-            self.horn.result(
-                payload["request"],
-                payload["session"],
-                payload["success"],
-                self.elapsed(),
-                payload.get("error", ""),
-            )
-            if self.horn.feedback:
-                self.feedback = self.horn.feedback["message"]
-        elif name == "swipe":
-            direction = payload.get("direction")
-            if direction not in ("left", "right", "down", "up"):
-                raise ValueError("Invalid swipe direction")
-            if self.awake and not self.recovery:
-                if self.screen == "preset_editor":
-                    if self.editor.swipe(payload):
-                        self._leave_editor()
-                        self.screen = "preset_slots"
-                elif direction == "left" and self.screen == "dashboard":
-                    self.screen = "presets"
-                elif direction == "down" and self.screen == "dashboard" and payload.get("from_top", True):
-                    self.screen = "settings"
-                elif direction == "up" and self.screen == "preset_slots":
-                    self.screen = "settings"
-                elif direction == "up" and self.screen == "settings":
-                    if self.alert_editor.entry_open():
-                        self.alert_editor.action("threshold_cancel", {}, self.config)
-                    elif self.alert_editor.is_open():
-                        self.alert_editor.close()
-                    else:
-                        self.screen = "dashboard"
-                elif direction == "right" and self.screen == "presets":
-                    self.screen = "dashboard"
-        elif name == "alerts_begin":
-            self.alert_editor.open(self.config["alerts"])
-        elif name == "configuration_export":
-            self.configuration_export = backup.export(self.config)
-        elif name == "configuration_import_prepare":
-            self.configuration_preview = backup.prepare(
-                payload.get("content"), self.config["revision"]
-            )
-        elif name == "configuration_import_cancel":
-            self.configuration_preview = None
-        elif name == "configuration_import_commit":
-            if self.configuration_preview is None:
-                raise ValueError("Review a configuration import before committing")
-            proposed = backup.replacement(
-                self.configuration_preview, self.config["revision"]
-            )
-            if self._store(proposed):
-                self.confirmed_preset = None
-                self.configuration_preview = None
-                self._leave_editor()
-                if self.screen == "preset_editor":
-                    self.screen = "preset_slots"
-                self.alerts.configure(proposed["alerts"], self.elapsed())
-                self._update_alerts()
-        elif name == "preset_begin":
-            if not self.awake or self.recovery:
-                raise ValueError("Preset editing unavailable")
-            self.editor.open(self.config, payload.get("slot"))
-            self.screen = "preset_editor"
-        elif name in presets.ACTIONS:
-            edited = self.editor.action(
-                name, payload, self.awake and not self.recovery, self.config
-            )
-            if edited and (edited.get("leave") or self._save_editor(edited["save"])):
-                self._leave_editor()
-                self.screen = "preset_slots"
-        elif name == "preset_slots":
-            self._leave_editor()
-            self.alert_editor.close()
-            self.screen = "preset_slots"
-        elif name in alert_editor.ACTIONS:
-            edited = self.alert_editor.action(name, payload, self.config)
-            if edited and "save" in edited and self._store(edited["save"]):
-                self.alert_editor.close()
-                self.alerts.configure(self.config["alerts"], self.elapsed())
-                self._update_alerts()
-        elif name == "alert_test":
-            alert = payload.get("alert")
-            if not isinstance(alert, str):
-                raise ValueError("An alert pattern is required")
-            self.alerts.test(alert, self.elapsed())
-        elif name == "sleep":
-            if not self.awake or self.screen != "settings":
-                raise ValueError("Sleep screen is available inside Settings")
-            self.awake = False
-        elif name == "button_down":
-            if not self.button_down:
-                self.button_down = True
-                self.button_started = self.elapsed()
-                self.wake_cycle = not self.awake
-                self.awake = True
-                if self.wake_cycle:
-                    self.feedback = "Wake only"
-                else:
-                    self._request_horn()
-        elif name == "button_up":
-            self.button_down = False
-            self.wake_cycle = False
-            self.button_started = None
-        elif name in ("button_hold", "interact"):
-            pass
-        else:
+        declared = self.ACTIONS.get(name)
+        if declared is None:
             raise ValueError(f"Unknown action: {name}")
+        if declared.handler(self, name, payload) is IGNORED:
+            return self.view()
         if name not in ("advance", "simulator_emit") and self.awake:
             self.last_interaction = self.elapsed()
         return self.view()
