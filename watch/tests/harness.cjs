@@ -8,6 +8,7 @@
 //   env.advance(ms)                          // run due timers in order, then set the clock to ms
 //   env.setTime(ms)                          // set the clock only; the next advance runs what is due
 //   env.touch(gesture,x,y) env.button(down) env.notification(bytes) env.loss()
+//   env.scanEmpty(true)                      // the next searches finish and find no wheel
 //   await harness.flush()                    // settle pending promise chains
 //   harness.frame({voltage,speed,pwm,firmware,length,settings})  // CRC-valid frame from the fixture
 //   harness.fixture.rows                     // parsed fixture-recording.jsonl
@@ -27,7 +28,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 
 // One fake device. Each environment has its own module cache, Storage, pins, radio, timers and clock.
 function environment(){
-  let now=0,next=1,voltage=3.85,adc=0,disconnectFails=false,disconnectDelay=0,subscribeFails=false,scanHangs=false,connectFailures=0,connectCalls=0,failedStorageKey=null,partialStorage=false;
+  let now=0,next=1,voltage=3.85,adc=0,disconnectFails=false,disconnectDelay=0,subscribeFails=false,scanHangs=false,scanEmpty=false,connectFailures=0,connectCalls=0,failedStorageKey=null,partialStorage=false;
   const pending=new Map(),watches=new Map(),pins={},writes=[],registers=[],commands=[],bleWrites=[],storageEffects=[];
   let writeFailure=-1,writeHangs=false,settleWrite=null,server=null,characteristic=null;
   const context={module:{exports:{}},Uint8Array,Uint16Array,ArrayBuffer,Promise,Math,JSON,isFinite,
@@ -96,7 +97,7 @@ function environment(){
   };
   const timers={setTimeout:context.setTimeout,clearTimeout:context.clearTimeout};
   const callbacks={};let notification;
-  context.NRF={setServices:()=>{},setAdvertising:()=>{},findDevices:(callback)=>{if(!scanHangs)callback([{id:'11:22:33:44:55:66 public',name:'Sherman L'}]);},
+  context.NRF={setServices:()=>{},setAdvertising:()=>{},findDevices:(callback)=>{if(!scanHangs)callback(scanEmpty?[]:[{id:'11:22:33:44:55:66 public',name:'Sherman L'}]);},
     connect:()=>{connectCalls++;if(connectFailures>0){connectFailures--;return Promise.reject(Error('wheel unavailable'));}server={device:{connected:true,on:(name,callback)=>callbacks[name]=callback},
       disconnect(){if(disconnectFails)throw Error('radio cleanup failure');const device=this.device;return new Promise(resolve=>{context.setTimeout(()=>{device.connected=false;resolve();},disconnectDelay);});},getPrimaryService:uuid=>{assert.equal(uuid,'ffe0');return Promise.resolve({getCharacteristic:uuid=>{
         assert.equal(uuid,'ffe1');characteristic={properties:{notify:true,writeWithoutResponse:true},writeValue:bytes=>{bleWrites.push(Buffer.from(bytes).toString('hex'));if(bleWrites.length===writeFailure)return Promise.reject(Error('Controlled partial write failure'));return writeHangs?new Promise(resolve=>{settleWrite=resolve;}):Promise.resolve();},on:(name,callback)=>{assert.equal(name,'characteristicvaluechanged');notification=callback;},startNotifications:()=>subscribeFails?Promise.reject(Error('notification subscription failed')):Promise.resolve()};return Promise.resolve(characteristic);
@@ -108,7 +109,7 @@ function environment(){
     start:(options={})=>context.require('sw-main').start({clock:{now:context.getTime},radio:context.NRF,timers,...options}),
     voltage:value=>{voltage=value;},adc:()=>adc,
     disconnectFailure:value=>{disconnectFails=value;},
-    disconnectDelay:value=>{disconnectDelay=value;},subscriptionFailure:value=>{subscribeFails=value;},scanHang:value=>{scanHangs=value;},
+    disconnectDelay:value=>{disconnectDelay=value;},subscriptionFailure:value=>{subscribeFails=value;},scanHang:value=>{scanHangs=value;},scanEmpty:value=>{scanEmpty=value;},
     connectFailureCount:value=>{connectFailures=value;},connectCalls:()=>connectCalls,
     storageFailure:(key,partial=false)=>{failedStorageKey=key;partialStorage=partial;},
     // Move the clock without running timers, so a step's inputs arrive before timers due at that instant.
