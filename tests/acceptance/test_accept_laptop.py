@@ -44,7 +44,7 @@ class Case(unittest.IsolatedAsyncioTestCase):
 class Settings(Case):
     async def test_settings_that_cannot_be_read_are_kept_through_the_next_save(self):
         path = self.folder / 'configuration.json'; backup = persistence.FileStore(path).backup
-        damaged = [b'{"version":2,"cut":%d' % n for n in (1, 2, 3)]
+        damaged = [b'{"version":9}', b'{"version":2,"cut":2', b'{"version":2,"cut":3']
         path.write_bytes(damaged[0]), backup.write_bytes(damaged[1])
         kept = lambda: {file.read_bytes() for file in self.folder.rglob('*') if file.is_file() and file not in (path, backup)}
         async with stored(path) as web:
@@ -108,9 +108,9 @@ class FailingClock(ManualClock):
 class Background(Case):
     async def test_a_background_failure_is_told_and_closing_still_cleans_up(self):
         recorder, clients, clock = recording.Recorder(self.folder / 'ride.jsonl'), Clients(), FailingClock()
-        app = Application(clock=ManualClock(), event_sink=recorder.record)
+        app = Application(clock=clock, event_sink=recorder.record)
         wheel = live.LiveSession(app, scanner=Scanner(), client_factory=clients)
-        async with served(app, live=wheel, recorder=recorder, clock=clock) as web:
+        async with served(app, live=wheel, recorder=recorder) as web:
             await web.act('live_discover'), await web.act('live_select', address=ADDRESS)
             self.assertIsNone((await web.state())['background_error']); clock.fail = True; await asyncio.sleep(.1)
             self.assertIn('Controlled background fault', (await web.state())['background_error'] or '')

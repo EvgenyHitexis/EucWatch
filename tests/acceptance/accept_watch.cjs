@@ -67,8 +67,8 @@ const tests={
     const started=held.context.resets?boot(held.context.storage):held;assert.ok(app(started),'held for 5 s, the app starts');assert.equal(view(started).recovery,false);
   },
   AC3(){
-    const good=config(value=>{value.presets[2].name='Commute';}),damaged='{"version":2,"revi';
-    for(const [backup,name] of [[undefined,'Road'],[good,'Commute']]){
+    const good=config(value=>{value.presets[2].name='Commute';});
+    for(const [backup,name,damaged] of [[undefined,'Road','{"version":2,"revi'],[good,'Commute','{"version":9}']]){
       const env=boot({...installed,'sw-config.json':damaged,...(backup&&{'sw-config-backup.json':backup})});wait(env,300);
       assert.deepEqual([view(env).settings_damaged,view(env).config.presets[2].name],[true,name]);
       let said=screen(env);swipe.settings(env);said+=screen(env);assert.match(said,/damaged/i,'the watch says so');tap(env,'Vibration alerts');tap(env,'Save');
@@ -106,6 +106,7 @@ const tests={
     wait(env,3000);assert.deepEqual(view(env).alert_signs,['lost']);assert.equal(swapped().length,1);assert.match(swapped()[0],/lost/i);ride(30);check([],[]);
     env.notification(frame({speed:30,pwm:80,voltage:122}));wait(env,300);
     assert.deepEqual(view(env).alert_signs.sort(),['battery','pwm']);assert.deepEqual(swapped().map(parseFloat).sort(),[10,80]);
+    for(let n=0;n<6;n++)ride(30);check([],[]);
     const views=laptop([at(0,'alerts_begin'),at(0,'alerts_update',{alert:'speed',enabled:true,threshold:40}),at(0,'alerts_update',{alert:'pwm',enabled:true,threshold:70}),at(0,'alerts_update',{alert:'battery',enabled:true,threshold:20}),at(0,'alerts_save'),at(0,'connect'),
       raw(0,{speed:39.9}),raw(.2,{speed:40}),raw(.4,{speed:39}),raw(.6,{speed:37.9}),tick(3),raw(3.2,{speed:30}),raw(3.4,{speed:30,pwm:80,voltage:122})]);
     assert.deepEqual(views.slice(6).map(seen=>seen.alert_signs.sort()),[[],['speed'],['speed'],[],['lost'],[],['battery','pwm']]);
@@ -115,13 +116,14 @@ const tests={
     const road=settings(30,25),before=settings(50,66),partial=settings(30,66),other=settings(31,25);const env=await connected();
     const feed=async(fields,ms=600)=>{for(let n=0;n<ms;n+=200){env.notification(frame(fields));await flush(50);wait(env,200);}};
     const menu=()=>{if(view(env).screen!=='presets')swipe.left(env);};
-    // What is drawn on and just around a button, its own name aside: a mark makes Road differ from Drag.
+    // What is drawn on and just around a button, its own name aside.
     const shape=label=>{const [left,top,right,bottom]=rect(env,label);
       return JSON.stringify(ops(env).filter(op=>{const x=op.x??op.x1,y=op.y??op.y1;return x>=left-2&&x<=right+2&&y>=top-2&&y<=bottom+2;}).map(op=>[op.kind,op.value===label?'':op.value,op.size]));};
-    const marked=()=>{menu();return shape('Road')!==shape('Drag');};await feed(before);assert.equal(marked(),false);
-    const apply=async()=>{menu();tap(env,'Road');await flush(50);assert.equal(view(env).confirmed_preset,null,'sent is not confirmed');assert.equal(marked(),false,'a sent preset is not marked');};
-    const unmarked=async(fields)=>{await feed(fields,5400);assert.equal(marked(),false,'no mark');assert.equal(view(env).confirmed_preset,null);};
-    const confirm=async()=>{await apply();await feed(road,5400);assert.ok(marked(),'the menu marks Road');assert.equal(view(env).confirmed_preset,3);};
+    const shapes=()=>{menu();return ['Jump','Forest','Road','Drag'].map(shape);};await feed(before);
+    const unmarkedShapes=shapes(),marks=()=>shapes().flatMap((seen,index)=>seen===unmarkedShapes[index]?[]:[index+1]);assert.equal(new Set(unmarkedShapes).size,1);
+    const apply=async()=>{menu();tap(env,'Road');await flush(50);assert.equal(view(env).confirmed_preset,null,'sent is not confirmed');assert.equal(new Set(shapes()).size,1,'a sent preset is not marked');};
+    const unmarked=async(fields)=>{await feed(fields,5400);assert.deepEqual(marks(),[],'no mark');assert.equal(view(env).confirmed_preset,null);};
+    const confirm=async()=>{await apply();await feed(road,5400);assert.deepEqual(marks(),[3],'the menu marks Road alone');assert.equal(view(env).confirmed_preset,3);};
     await apply();await feed(partial,11000);await unmarked(before);await confirm();wait(env,2000);await unmarked(road);await confirm();await feed(other);await unmarked(road);
     await confirm();env.loss();await flush(50);wait(env,1500);await flush(50);assert.equal(view(env).connected,true);await unmarked(road);
     const applied=(t,write)=>[at(t,'preset_apply',{slot:3}),at(t+.1,'command_result',{write,success:true}),at(t+.2,'command_result',{write:write+1,success:true})];
@@ -130,8 +132,8 @@ const tests={
       ...confirmed(12,2),tick(15),raw(15,road),
       ...confirmed(16,4),raw(17,other),raw(17.2,road),
       ...confirmed(18,6),at(19,'disconnect'),at(19,'connect'),raw(19,road),raw(19.2,road)]);
-    const marks=views.map(seen=>seen.confirmed_preset).filter((mark,index,all)=>index===0||mark!==all[index-1]);
-    assert.deepEqual(marks,[null,3,null,3,null,3,null],'marked after each full confirmation only, until it is lost');assert.equal(views.at(-1).confirmed_preset,null);
+    const changes=views.map(seen=>seen.confirmed_preset).filter((mark,index,all)=>index===0||mark!==all[index-1]);
+    assert.deepEqual(changes,[null,3,null,3,null,3,null],'marked after each full confirmation only, until it is lost');assert.equal(views.at(-1).confirmed_preset,null);
   },
   async AC11(){
     const env=boot({...installed,'sw-config.json':config(value=>{value.alerts.speed.threshold=70;})});wait(env,300);const draft=()=>view(env).alerts_draft.speed.threshold;
