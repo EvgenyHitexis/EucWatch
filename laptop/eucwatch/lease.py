@@ -3,6 +3,7 @@
 import asyncio
 import secrets
 
+from .application import Application
 from .clock import Clock
 from .recording import Replay
 
@@ -10,15 +11,8 @@ from .recording import Replay
 ABANDONED_PRESS_S = 2.0
 
 # Application actions that end the live session before they run.
-DISCONNECT_FIRST = ("simulator_start", "connect", "stop", "disconnect", "replay_start")
-
-# Transport callbacks the application accepts only from its own adapters.
-INTERNAL_ACTIONS = (
-    "live_start",
-    "live_connected",
-    "live_disconnected",
-    "command_result",
-    "horn_result",
+DISCONNECT_FIRST = tuple(
+    name for name, declared in Application.ACTIONS.items() if declared.disconnect_first
 )
 
 
@@ -125,7 +119,8 @@ class ControllerLease:
         name = payload.pop("action")
         if not isinstance(name, str) or len(name) > 64:
             raise ValueError("Application action name required")
-        if name in INTERNAL_ACTIONS:
+        declared = Application.ACTIONS.get(name)
+        if declared is not None and declared.internal:
             raise ValueError("Transport callbacks are internal application inputs")
         if (
             controller not in self._controllers
