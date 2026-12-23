@@ -55,6 +55,8 @@ export interface View extends WatchPresetView {
   recovery: boolean;
   horn_feedback: null | {message:string};
   established_connection: boolean;
+  link_state: string;
+  link_reason: string | null;
   recording: { path: string; queued: number; written: number; rejected: number; left_out: number; error: string | null; closed: boolean } | null;
   replay: { name: string; sha256: string; source: string; total: number; position: number; finished: boolean } | null;
   config: { version: number; revision: number; alerts: AlertSettings; presets: Preset[] };
@@ -174,6 +176,7 @@ function renderPresetMenu(view: View, available: boolean): void {
 function renderSettings(view: View): void {
   const slots = watchSlots(view);
   const message = view.horn_feedback?.message || view.validation_error
+    || (view.link_state === 'stuck' ? view.dashboard.connection : '')
     || (view.settings_damaged ? 'Settings damaged' : view.persistence_error ? 'Configuration needs review' : '');
   painter.put(message || 'SETTINGS', message ? slots.message : slots.title);
   watchTargets(view).forEach(target => painter.button(target));
@@ -209,8 +212,13 @@ function renderRiding(view: View | null, available: boolean): void {
   painter.put(`${figure(d?.average_cell_voltage)} V/cell`, slots.cell_voltage, batteryColor);
   const connection = available ? (d?.connection ?? 'Not connected') : 'Application unavailable';
   if (!connected) painter.box(slots.stale_frame.rect);
-  painter.put(connection, slots.connection);
-  const summary = `Speed ${speed} km/h; PWM ${pwm} percent; estimated wheel battery ${d?.wheel_battery_percent ?? '—'} percent; average cell voltage ${d?.average_cell_voltage ?? '—'} volts; simulated watch battery ${d?.watch_battery_percent ?? '—'} percent; ${connection}${d?.wheel_battery_dimmed ? '; wheel battery dimmed' : ''}`;
+  const reason = available ? view?.link_reason : null;
+  if (reason) {
+    const [words, why] = slots.failure;
+    painter.put(connection, words);
+    painter.put(wrapLines(reason, why.chars!, 1)[0], why);
+  } else painter.put(connection, slots.connection);
+  const summary = `Speed ${speed} km/h; PWM ${pwm} percent; estimated wheel battery ${d?.wheel_battery_percent ?? '—'} percent; average cell voltage ${d?.average_cell_voltage ?? '—'} volts; simulated watch battery ${d?.watch_battery_percent ?? '—'} percent; ${connection}${reason ? `: ${reason}` : ''}${d?.wheel_battery_dimmed ? '; wheel battery dimmed' : ''}`;
   canvas.setAttribute('aria-label', summary+(presetFeedback ? `; ${presetFeedback}` : '')+(view?.horn_feedback ? `; ${view.horn_feedback.message}` : '')+(view?.settings_damaged ? '; Settings damaged' : ''));
   canvas.dataset.fresh = String(connected);
   canvas.dataset.batteryDimmed = String(!!d?.wheel_battery_dimmed || !available);

@@ -4,6 +4,24 @@ exports.create=function(options){
   var generation=0,desired=false,busy=false,gatt=null,selected=null,devices=[],recovering=false;
   var error='',link='idle',retry=null,attempts=0,token=null,cleanupPending=false,cleanupGeneration=0,scanTimer=null;
   var wheelCharacteristic=null,write=null;
+  // A connection attempt that timed out and has not ended, a new one refused for it, and a search never answered.
+  var timedOut=false,refused=false,unanswered=false,failing=false;
+  function refuse(message){if(timedOut&&busy)refused=true;throw new Error(message);}
+  function plainReason(text){
+    if(/timed out|timeout/i.test(text))return 'No answer';
+    if(/disconnected/i.test(text))return 'Lost during connecting';
+    if(/powered|turned off|not ?ready|not enabled|bluetooth is off/i.test(text))return 'Bluetooth is off';
+    return text.replace(/Error: /g,'').replace(/[^ -~]+/g,'?');
+  }
+  // What the rider is told the watch is doing with the wheel: the view's link_state.
+  function told(){
+    if(refused&&busy)return 'stuck';
+    if(link==='discovering')return 'searching';
+    if(link==='discovered'?!devices.length:link==='failed'&&unanswered)return 'none_found';
+    if(recovering&&desired)return 'reconnecting';
+    if(link==='connecting')return 'connecting';
+    return link==='subscribed'?'connected':link==='failed'||(link==='disconnecting'&&failing)?'failed':'idle';
+  }
   function writeResult(row,success,reason){app.action(row.kind==='horn'?'horn_result':'command_result',{attempt:row.attempt,request:row.request,session:row.session,index:row.index,success:success,error:reason||''});}
   function writeOwned(operation){return !operation.cancelled&&operation.generation===generation&&operation.client===gatt&&gatt&&gatt.connected!==false&&(!gatt.device||gatt.device.connected!==false)&&operation.characteristic.properties&&operation.characteristic.properties.writeWithoutResponse===true&&owned(operation.generation)&&link==='subscribed'&&app.commandEligible(operation.row);}
   function cancelWrite(reason){
@@ -46,7 +64,7 @@ exports.create=function(options){
     if(!candidate)return true;
     if(cleanupPending&&gatt===candidate)return false;
     var result,timeout,terminal=link==='failed',reconnecting=desired&&link==='reconnecting',cleanupToken=++cleanupGeneration;
-    gatt=candidate;cleanupPending=true;link='disconnecting';
+    gatt=candidate;cleanupPending=true;link='disconnecting';failing=terminal;
     function failed(exception){
       if(cleanupToken!==cleanupGeneration)return;
       cleanupPending=false;desired=false;link='failed';error='Bluetooth cleanup failed: '+String(exception);publish();
@@ -85,14 +103,14 @@ exports.create=function(options){
   }
   function connect(){
     if(busy){error='Previous Bluetooth operation is still pending';publish();return;}
-    busy=true;
+    busy=true;timedOut=false;refused=false;
     var value=++generation,candidate=null,timeout;
     token=app.action('session_start').session;
     link='connecting';error='';publish();
     timeout=timers.setTimeout(function(){
       if(!owned(value))return;
       generation++;app.action('disconnect',{session:token});token=null;
-      desired=false;link='failed';error='Bluetooth operation timed out';close(candidate);publish();
+      timedOut=true;desired=false;link='failed';error='Bluetooth operation timed out';close(candidate);publish();
       // An unresolved native connect retains ownership until its late result is cleaned.
     },10000);
     function ensure(){if(!owned(value))throw new Error('Ended Bluetooth session');}
@@ -109,11 +127,11 @@ exports.create=function(options){
       characteristic.on('characteristicvaluechanged',function(event){if(owned(value))app.receive(currentToken,rawBytes(event.target?event.target.value:event.value));});
       return characteristic.startNotifications();
     }).then(function(){
-      timers.clearTimeout(timeout);busy=false;
+      timers.clearTimeout(timeout);busy=false;timedOut=false;refused=false;
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       link='subscribed';attempts=0;recovering=false;publish();
     },function(exception){
-      timers.clearTimeout(timeout);busy=false;
+      timers.clearTimeout(timeout);busy=false;timedOut=false;refused=false;
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       app.action('disconnect',{session:token});token=null;
       if(recovering){
@@ -124,7 +142,7 @@ exports.create=function(options){
       close(candidate);publish();
     });
   }
-  var adapter={status:function(){return {link:link,error:error,selected:selected,active:desired,busy:busy||cleanupPending,connected:!!gatt,control_busy:!!write};},
+  var adapter={status:function(){var state=told();return {state:state,reason:state==='failed'?plainReason(error):null,link:link,error:error,selected:selected,active:desired,busy:busy||cleanupPending,connected:!!gatt,control_busy:!!write};},
     submit:function(row){
       if(!row||typeof row!=='object')throw new Error('Invalid command intent');
       row=JSON.parse(JSON.stringify(row));
@@ -137,14 +155,14 @@ exports.create=function(options){
     },
     tick:function(){var state=app.ownership();if(write&&!writeOwned(write))cancelWrite('Command no longer eligible; no retry');if(desired&&(state.recovery||(token!==null&&token!==state.session)))adapter.disconnect();},
     discover:function(){
-      if(gatt)throw new Error('Disconnect the wheel before discovery');
-      if(busy)throw new Error('Previous Bluetooth operation is still pending');
+      if(gatt)refuse('Disconnect the wheel before discovery');
+      if(busy)refuse('Previous Bluetooth operation is still pending');
       if(scanTimer!==null)timers.clearTimeout(scanTimer);
       var value=++generation;
-      desired=false;devices=[];link='discovering';error='';app.action('devices',{devices:[]});
+      desired=false;devices=[];link='discovering';error='';unanswered=false;app.action('devices',{devices:[]});
       scanTimer=timers.setTimeout(function(){
         scanTimer=null;if(value!==generation)return;
-        generation++;link='failed';error='Discovery timed out';publish();
+        generation++;unanswered=true;link='failed';error='Discovery timed out';publish();
       },6000);
       try{radio.findDevices(function(found){
         if(value!==generation)return;
@@ -155,7 +173,7 @@ exports.create=function(options){
       catch(exception){timers.clearTimeout(scanTimer);scanTimer=null;link='failed';error=String(exception);publish();}
     },
     select:function(id){
-      if(busy||gatt)throw new Error('Disconnect the selected wheel first');
+      if(busy||gatt)refuse('Disconnect the selected wheel first');
       var allowed=devices.some(function(device){return device.id===id;});
       if(!allowed)throw new Error('Select a device from explicit discovery');
       selected=id;desired=true;recovering=false;attempts=0;connect();
@@ -166,7 +184,7 @@ exports.create=function(options){
       if(scanTimer!==null){timers.clearTimeout(scanTimer);scanTimer=null;}
       if(retry!==null){timers.clearTimeout(retry);retry=null;}
       if(token!==null)app.action('disconnect',{session:token});token=null;
-      if(gatt&&!cleanupPending)link='disconnecting';
+      if(gatt&&!cleanupPending){link='disconnecting';failing=false;}
       if(close(gatt))link='disconnected';publish();
     }
   };

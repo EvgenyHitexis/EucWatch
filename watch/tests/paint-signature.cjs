@@ -5,7 +5,7 @@ const {repoPath}=require('./harness.cjs');
 const readers=['watch/render.js','watch/controls.js'];
 // Derived view fields: left out of the signature because they change only when a field in it does.
 const derived={
-  fresh:{follows:['dashboard'],because:'dashboard.connection is Connected exactly when the telemetry is fresh'},
+  fresh:{follows:['dashboard'],because:'dashboard.speed is a number exactly when the telemetry is fresh'},
   disconnect_available:{follows:['transport'],because:'it is the transport status active or connected, and transport is that status'},
   preset_keys:{follows:['preset_input'],because:'the keys come from the entry field, its letter page and its case'},
   preset_previous_page:{follows:['preset_page'],because:'it is the page before the current one, wrapping at 4'},

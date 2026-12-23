@@ -39,6 +39,7 @@ def create_app(
     live = live or LiveSession(behavior)
     control = LiveControl(live, behavior)
     behavior.live_command_output = control.submit
+    behavior.live_link = live.link_state
     credential = secrets.token_urlsafe(32)
     lease = ControllerLease(
         behavior,
