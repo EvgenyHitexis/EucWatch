@@ -133,17 +133,17 @@ class RecordingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(recorder.status()['written'],2)
             finally:
                 release.set()
-    async def test_overflow_stops_capture_and_retains_queued_evidence(self):
+    async def test_overflow_leaves_entries_out_notes_how_many_and_goes_on(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "session.jsonl"
-            recorder = Recorder(path, max_queue=1)
+            recorder = Recorder(Path(directory) / "session.jsonl", max_queue=1)
             self.assertTrue(recorder.record("notification", raw_hex="dc5a"))
             self.assertFalse(recorder.record("notification", raw_hex="5c53"))
-            self.assertIn("overflow", recorder.status()["error"])
             await recorder.drain()
-            self.assertFalse(recorder.record("notification", raw_hex="39"))
-            self.assertEqual(recorder.status()["rejected"], 2)
-            self.assertEqual(len(path.read_text().splitlines()), 1)
+            self.assertTrue(recorder.record("notification", raw_hex="39"))
+            await recorder.close()
+            rows = [json.loads(line) for line in recorder.path.read_text().splitlines()]
+            self.assertEqual([row.get("raw_hex", row.get("count")) for row in rows], ["dc5a", 1, "39"])
+            self.assertEqual((recorder.status()["left_out"], recorder.status()["error"]), (1, None))
 
     async def test_storage_error_is_visible_and_future_capture_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
