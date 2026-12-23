@@ -5,7 +5,7 @@
 //   {at, action, payload} {at, raw} {at, tick:true} {at, restart:true}; tick:true beside another ticks first
 //   {from, to, raw}   a tick every 50 ms, and the frame every 200 ms when raw is given
 const path=require('node:path'),cp=require('node:child_process'),fs=require('node:fs'),{isDeepStrictEqual}=require('node:util');
-const {environment,frame,evidence,sourceHashes,repoPath,readJson,plain,python}=require('./harness.cjs');
+const {environment,frame,repoPath,readJson,plain,python}=require('./harness.cjs');
 
 // Each ride action, by its name on the laptop and by what tells the watch the same. An action not listed here fails.
 const same=name=>({laptop:name,watch:(app,payload)=>app.action(name,payload)});
@@ -89,26 +89,11 @@ function firstDifference(name,ride,steps,watch,laptop){
   }
 }
 
-const played={};
 for(const file of fs.readdirSync(repoPath('tests/parity')).filter(file=>file.endsWith('.json')).sort()){
   const name=file.slice(0,-'.json'.length),ride=readJson('tests/parity/'+file),steps=operations(name,ride);
   const views={watch:playWatch(ride,steps),laptop:playLaptop(ride,steps)};
   const watch=compared(name,ride,views.watch),laptop=compared(name,ride,views.laptop);
   const difference=firstDifference(name,ride,steps,watch,laptop);
   if(difference){console.error(difference);process.exit(1);}
-  played[name]={steps,views,watch,laptop};
   console.log(`ride ${name}: ${steps.length} steps matched`);
 }
-
-// Tracked evidence: the alert ride's end state and pulses, and every step of the preset rides.
-const alerts=played.alerts;
-const last=view=>rounded({rejected:view.rejected,alerts:view.config.alerts,revision:view.config.revision,draft:view.alerts_draft,fresh:view.fresh,
-  vibration:{events:view.vibration.events,event_count:eventCount(view.vibration),current:view.vibration.current,queued:view.vibration.queued}});
-const pulses=rows=>rows.flatMap(row=>row['vibration.events']);
-evidence.json('watch/evidence/local-presets/regression-alerts.json',{issue:33,provenance:'Same explicit actions, synthetic CRC-valid source-derived notifications and 50ms controlled clock enter laptop and actual watch public applications; compares newly emitted pulse events (laptop mode resets diagnostic history; watch retains bounded history); no physical outputs',
-  fingerprints:sourceHashes(['laptop/eucwatch/application.py','laptop/eucwatch/alerts.py','watch/app.js','watch/alerts.js','experiments/laptop-feasibility/evidence/fixture-recording.jsonl']),
-  operations:alerts.steps,expected:last(alerts.views.laptop.at(-1)),observed:last(alerts.views.watch.at(-1)),expected_pulse_events:pulses(alerts.laptop),observed_pulse_events:pulses(alerts.watch),
-  matched_operations:alerts.watch.length,matched_pulse_events:pulses(alerts.watch).length,watch_trace_limit:32,physical_acceptance:'pending: actual motor onset/durations, memory/timing and owner pattern recognition'});
-const presets=Object.keys(played).filter(name=>name.startsWith('preset-'));
-evidence.json('watch/evidence/local-presets/regression-parity.json',{issue:34,provenance:'The preset rides of tests/parity enter laptop and actual watch public applications; controlled clock, store and command output; no physical operations',
-  parity:{rides:presets,traces:presets.map(name=>played[name].steps),expected_laptop:presets.map(name=>played[name].laptop),observed_watch:presets.map(name=>played[name].watch)}});
