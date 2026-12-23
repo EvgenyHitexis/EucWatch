@@ -42,9 +42,10 @@ IGNORED = True
 
 @dataclass(frozen=True)
 class ActionDeclaration:
-    """One action of the Application: the handler that runs it."""
+    """One action of the Application: the handler that runs it and the rules that apply to it."""
 
     handler: Callable[..., bool | None]
+    replay: bool = False  # allowed while a replay runs
 
 
 class Application:
@@ -630,37 +631,37 @@ class Application:
         pass
 
     ACTIONS: ClassVar[dict[str, ActionDeclaration]] = {
-        "live_start": ActionDeclaration(_live_start),
+        "live_start": ActionDeclaration(_live_start, replay=True),
         "live_connected": ActionDeclaration(_live_connected),
         "live_disconnected": ActionDeclaration(_live_disconnected),
         "connect": ActionDeclaration(_connect),
-        "simulator_start": ActionDeclaration(_connect),
+        "simulator_start": ActionDeclaration(_connect, replay=True),
         "disconnect": ActionDeclaration(_disconnect),
-        "stop": ActionDeclaration(_disconnect),
+        "stop": ActionDeclaration(_disconnect, replay=True),
         "simulator_configure": ActionDeclaration(_simulator_configure),
         "simulator_emit": ActionDeclaration(_simulator_emit),
         "advance": ActionDeclaration(_advance),
-        "replay_start": ActionDeclaration(_replay_start),
-        "replay_step": ActionDeclaration(_replay_step),
+        "replay_start": ActionDeclaration(_replay_start, replay=True),
+        "replay_step": ActionDeclaration(_replay_step, replay=True),
         "preset_apply": ActionDeclaration(_preset_apply),
         "command_result": ActionDeclaration(_command_result),
         "horn_result": ActionDeclaration(_horn_result),
-        "swipe": ActionDeclaration(_swipe),
-        "alerts_begin": ActionDeclaration(_alerts_begin),
-        "configuration_export": ActionDeclaration(_configuration_export),
-        "configuration_import_prepare": ActionDeclaration(_configuration_import_prepare),
-        "configuration_import_cancel": ActionDeclaration(_configuration_import_cancel),
-        "configuration_import_commit": ActionDeclaration(_configuration_import_commit),
-        "preset_begin": ActionDeclaration(_preset_begin),
-        **dict.fromkeys(presets.ACTIONS, ActionDeclaration(_preset_edit)),
-        "preset_slots": ActionDeclaration(_preset_slots),
-        **dict.fromkeys(alert_editor.ACTIONS, ActionDeclaration(_alert_edit)),
-        "alert_test": ActionDeclaration(_alert_test),
-        "sleep": ActionDeclaration(_sleep),
-        "button_down": ActionDeclaration(_button_down),
-        "button_up": ActionDeclaration(_button_up),
-        "button_hold": ActionDeclaration(_interact),
-        "interact": ActionDeclaration(_interact),
+        "swipe": ActionDeclaration(_swipe, replay=True),
+        "alerts_begin": ActionDeclaration(_alerts_begin, replay=True),
+        "configuration_export": ActionDeclaration(_configuration_export, replay=True),
+        "configuration_import_prepare": ActionDeclaration(_configuration_import_prepare, replay=True),
+        "configuration_import_cancel": ActionDeclaration(_configuration_import_cancel, replay=True),
+        "configuration_import_commit": ActionDeclaration(_configuration_import_commit, replay=True),
+        "preset_begin": ActionDeclaration(_preset_begin, replay=True),
+        **dict.fromkeys(presets.ACTIONS, ActionDeclaration(_preset_edit, replay=True)),
+        "preset_slots": ActionDeclaration(_preset_slots, replay=True),
+        **dict.fromkeys(alert_editor.ACTIONS, ActionDeclaration(_alert_edit, replay=True)),
+        "alert_test": ActionDeclaration(_alert_test, replay=True),
+        "sleep": ActionDeclaration(_sleep, replay=True),
+        "button_down": ActionDeclaration(_button_down, replay=True),
+        "button_up": ActionDeclaration(_button_up, replay=True),
+        "button_hold": ActionDeclaration(_interact, replay=True),
+        "interact": ActionDeclaration(_interact, replay=True),
     }
 
     def action(self, action_name: str, **payload: Any) -> dict[str, Any]:
@@ -671,42 +672,11 @@ class Application:
             action=name,
             payload={k: v for k, v in payload.items() if k != "recording"},
         )
-        if self.mode == "replay" and name not in (
-            "replay_start",
-            "replay_step",
-            "stop",
-            "simulator_start",
-            "live_start",
-            "swipe",
-            "sleep",
-            "button_down",
-            "button_up",
-            "button_hold",
-            "interact",
-            "alerts_begin",
-            *alert_editor.ACTIONS,
-            "alert_test",
-            "preset_begin",
-            "preset_update",
-            "preset_save",
-            "preset_cancel",
-            "preset_page",
-            "preset_input_begin",
-            "preset_input_key",
-            "preset_input_page",
-            "preset_input_accept",
-            "preset_input_cancel",
-            "preset_include_dip",
-            "preset_slots",
-            "configuration_export",
-            "configuration_import_prepare",
-            "configuration_import_cancel",
-            "configuration_import_commit",
-        ):
+        declared = self.ACTIONS.get(name)
+        if self.mode == "replay" and (declared is None or not declared.replay):
             raise ValueError(
                 "Replay is read-only; no wheel commands or simulator input"
             )
-        declared = self.ACTIONS.get(name)
         if declared is None:
             raise ValueError(f"Unknown action: {name}")
         if declared.handler(self, name, payload) is IGNORED:
