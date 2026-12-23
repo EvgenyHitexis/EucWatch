@@ -66,8 +66,8 @@ function putWrapped(painter: Painter, value: string, lines: Slot[]): number {
   return shown.length;
 }
 
-export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): void {
-  if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return;
+export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): string[] {
+  if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return [];
   watchTargets(view).forEach(target => painter.button(target));
   const slots = watchSlots(view);
   if (view.screen === 'preset_slots') {
@@ -75,7 +75,7 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
     if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
     else painter.put('PRESETS', slots.title);
     canvas.setAttribute('aria-label', `Settings Presets. ${view.config.presets.map(slot => `Slot ${slot.id}: ${slot.name}, configured`).join('; ')}. Swipe up to Settings. ${notice}`);
-    return;
+    return [notice];
   }
   const draft = view.preset_draft!, page = view.preset_page, field = view.preset_fields[page], input = view.preset_input, labels = view.preset_labels;
   const notice = !available ? 'Application unavailable' : view.preset_notice || error;
@@ -95,4 +95,5 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
     painter.put(`SLOT ${draft.id} - ${page + 1}/4`, slots.position);
   }
   canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${labels[page]}: ${draft[field]}. ${input ? `${field} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.` : 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.'} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);
+  return [labels[page], notice];
 }

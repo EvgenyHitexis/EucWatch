@@ -10,7 +10,7 @@ body { margin: 0; min-width: 320px; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .38; }
-button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid #d8ee91; outline-offset: 4px; }
+button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible, .watch:focus-visible { outline: 2px solid #d8ee91; outline-offset: 4px; }
 .shell { max-width: 1040px; margin: 0 auto; padding: 36px 28px; }
 .masthead { display: flex; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 1px solid #343b36; padding-bottom: 20px; }
 .eyebrow { color: #b1baae; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; margin: 0 0 8px; }
@@ -22,6 +22,10 @@ h1 { font-size: 24px; font-weight: 550; margin: 0; letter-spacing: -.03em; }
 canvas { display: block; width: 240px; height: 240px; border-radius: 19px; image-rendering: pixelated; background: #000; }
 .watch canvas { touch-action: none; user-select: none; }
 .side-button { position: absolute; right: -26px; top: 86px; width: 12px; height: 48px; border-radius: 0 6px 6px 0; padding: 0; background: #536050; border: 1px solid #6c7867; touch-action: none; }
+/* Over the Canvas, unseen but for the focus frame; touches go through to the Canvas. */
+.watch-targets { position: absolute; left: 5px; top: 5px; pointer-events: none; }
+.watch-targets button { position: absolute; padding: 0; border: 0; background: none; opacity: 1; }
+.watch-targets button:focus-visible { outline-offset: 0; }
 .side-button.pressed { background: #d8ee91; }
 .watch-caption { color: #a0aba1; font-size: 12px; margin: 23px 0 8px; }
 .watch-note { color: #a0aba1; font-size: 12px; line-height: 1.6; margin: 0; }

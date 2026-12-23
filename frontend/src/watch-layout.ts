@@ -27,13 +27,18 @@ export interface Target {
 export interface Slot { rect: Rect; size: number; align: -1 | 0 | 1; chars?: number }
 /** The slots of one screen; each screen has only some of these names. */
 export interface Slots {
-  title: Slot; title_over_message: Slot; title_over_notice: Slot; error: Slot; label: Slot; position: Slot;
+  title: Slot; title_over_message: Slot; title_over_notice: Slot; label: Slot; position: Slot;
   note: Slot; lost_note: Slot; value: Slot; value_with_notice: Slot; value_under_notice: Slot;
   heading: Slot[]; results: Slot[]; unavailable: Slot[]; notice: Slot | Slot[]; message: Slot | Slot[];
   banner: { rect: Rect }; banner_text: Slot;
   wheel_name: Slot; watch_battery: Slot; battery: { rect: Rect }; battery_tip: { rect: Rect };
   speed: Slot; speed_unit: Slot; pwm_label: Slot; pwm: Slot; divider: { rect: Rect };
   wheel_battery: Slot; cell_voltage: Slot; stale_frame: { rect: Rect }; connection: Slot; failure: Slot[];
+  // The Preset message and the confirmed mark.
+  preset_line: Slot; preset_lines: Slot[]; confirmed: { rect: Rect; text: Slot }[];
+  // The riding screen's blocks under the numbers of active alerts.
+  speed_sign: { rect: Rect }; pwm_sign: { rect: Rect }; wheel_battery_sign: { rect: Rect };
+  connection_sign: { rect: Rect }; failure_sign: { rect: Rect };
 }
 type LayoutState = Record<string, unknown>;
 

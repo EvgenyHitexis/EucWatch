@@ -1,5 +1,6 @@
 /** The watch on the page: what the 240 × 240 Canvas draws, its touches and its physical button. */
 import { drawn, renderPresets, wrapLines, type Preset, type PresetOperation, type WatchPresetView } from './preset-editor';
+import { mountAnnouncer, mountTargets } from './watch-access';
 import { muted, Painter, watchHit, watchSlots, watchTargets, white, type Rect, type Slot, type Slots } from './watch-layout';
 import type { ScenarioView } from './scenarios';
 
@@ -23,10 +24,6 @@ export interface AlertSettings {
 }
 interface PresetMenuSlot { id: number; name: string; configured: boolean; available: boolean; reason: string | null; revision: number }
 interface PresetMessage { text: string; reason: string | null }
-// The watch layout's slots for the Preset message and the confirmed mark.
-type PresetSlots = Slots & { preset_line: Slot; preset_lines: Slot[]; confirmed: { rect: Rect; text: Slot }[] };
-// The riding screen's blocks under the numbers of active alerts.
-type RidingSlots = PresetSlots & Record<'speed_sign' | 'pwm_sign' | 'wheel_battery_sign' | 'connection_sign' | 'failure_sign', { rect: Rect }>;
 interface LiveStatus {
   devices: { address: string; name: string; rssi: number; service_uuids: string[] }[];
   selected: string | null;
@@ -103,11 +100,23 @@ export interface View extends WatchPresetView {
 }
 
 export const watchMarkup = `<section class="watch-area" aria-label="Watch interface">
-        <div class="watch"><canvas id="watch" width="240" height="240" role="img" aria-label="Connecting to application"></canvas><button class="side-button" id="watch-button" aria-label="Watch physical button" disabled></button></div>
-        <p class="watch-caption">Riding dashboard · 240 × 240</p>
+        <div class="watch" role="application" aria-label="Watch" aria-describedby="watch" tabindex="0"><canvas id="watch" width="240" height="240" role="img" aria-label="Connecting to application"></canvas><div class="watch-targets"></div><button class="side-button" id="watch-button" aria-label="Watch physical button" disabled></button></div>
+        <p class="watch-caption">${caption(null)}</p>
+        <p class="screen-reader" id="watch-said" aria-live="polite"></p>
         <p class="watch-note">Swipe left for presets, down from the top for Settings.<br>Swipe up to go back one step; left/right change preset fields.<br>Swipe right from riding presets to return. Side button wakes the screen.<br>Watch battery is simulated.</p>
         <p id="watch-feedback" role="status"></p>
       </section>`;
+
+// What the watch shows now, in the glossary's words.
+function screenName(view: View | null): string {
+  if (!view) return 'Riding dashboard';
+  if (!view.awake) return 'Screen asleep';
+  if (view.recovery) return 'Recovery screen';
+  if (view.preset_input && (view.screen === 'preset_slots' || view.screen === 'preset_editor')) return 'Preset value editor';
+  if (view.screen === 'settings' && view.alerts_draft) return view.threshold_entry ? 'Threshold entry' : 'Alert editor';
+  return { dashboard: 'Riding dashboard', presets: 'Preset menu', settings: 'Settings', preset_slots: 'Presets', preset_editor: 'Preset editor' }[view.screen];
+}
+function caption(view: View | null): string { return `${screenName(view)} · 240 × 240`; }
 
 export interface WatchHost {
   view(): View | null;
@@ -116,6 +125,8 @@ export interface WatchHost {
   submitting(): boolean;
   enqueue(action: string, payload?: Record<string, unknown>): Promise<unknown>;
   enqueueInput(resolve: () => WatchInput | null): Promise<unknown>;
+  /** Releases the held button, whatever has changed since it was pressed. */
+  release(): Promise<unknown>;
 }
 
 // Set by mountWatchScreen, once the page holds watchMarkup.
@@ -124,12 +135,25 @@ let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
 let painter: Painter;
 let sideButton: HTMLButtonElement;
+let showTargets: ReturnType<typeof mountTargets>;
+let announce: ReturnType<typeof mountAnnouncer>;
 
 function render(view: View | null, available: boolean, alertError: string, presetError: string): void {
+  const name = screenName(view), horn = view?.horn_feedback?.message;
+  document.querySelector<HTMLElement>('.watch-caption')!.textContent = caption(view);
+  const told = draw(view, available, alertError, presetError);
+  showTargets(name, view ? watchTargets(view) : [], host.controls());
+  // Nothing is said before the first view. A horn message has its own status line, which already says it.
+  if (view) announce([name, ...told.filter(part => part !== horn)]);
+}
+
+// Draws the screen and returns its title and messages, never its running numbers.
+function draw(view: View | null, available: boolean, alertError: string, presetError: string): string[] {
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, 240, 240);
   const screen = view?.screen ?? 'dashboard';
-  document.querySelector<HTMLElement>('#watch-feedback')!.textContent=view?.horn_feedback?.message ?? '';
+  const feedback = document.querySelector<HTMLElement>('#watch-feedback')!, said = view?.horn_feedback?.message ?? '';
+  if (feedback.textContent !== said) feedback.textContent = said;
   const awake = view?.awake ?? true;
   canvas.dataset.screen = screen;
   canvas.dataset.awake = String(awake);
@@ -137,26 +161,27 @@ function render(view: View | null, available: boolean, alertError: string, prese
   canvas.dataset.elapsed = String(view?.elapsed_s ?? 0);
   if (!awake) {
     canvas.setAttribute('aria-label', 'Screen asleep. Press the watch physical button to wake only.');
-    return;
+    return [];
   }
   if (view?.recovery) {
     const slots = watchSlots(view);
     painter.put('RECOVERY', slots.title);
     painter.put('Wheel controls unavailable', slots.notice);
     canvas.setAttribute('aria-label', 'Recovery mode. Wheel controls unavailable.');
-    return;
+    return ['Wheel controls unavailable'];
   }
-  if (view && (screen === 'preset_slots' || screen === 'preset_editor')) renderPresets(painter, canvas, view, presetError, available);
-  else if (view && screen === 'presets') renderPresetMenu(view, available);
-  else if (view && screen === 'settings' && view.alerts_draft) {
-    if (view.threshold_entry) renderThreshold(view, view.threshold_entry);
-    else renderAlerts(view, view.alerts_draft, alertError || view.validation_error || view.persistence_error || view.horn_feedback?.message || '');
-  } else if (view && screen === 'settings') renderSettings(view);
-  else renderRiding(view, available);
+  if (view && (screen === 'preset_slots' || screen === 'preset_editor')) return renderPresets(painter, canvas, view, presetError, available);
+  if (view && screen === 'presets') return renderPresetMenu(view, available);
+  if (view && screen === 'settings' && view.alerts_draft) {
+    if (view.threshold_entry) return renderThreshold(view, view.threshold_entry);
+    return renderAlerts(view, view.alerts_draft, alertError || view.validation_error || view.persistence_error || view.horn_feedback?.message || '');
+  }
+  if (view && screen === 'settings') return renderSettings(view);
+  return renderRiding(view, available);
 }
 
-function renderPresetMenu(view: View, available: boolean): void {
-  const slots = watchSlots(view) as PresetSlots, result = view.preset_attempt;
+function renderPresetMenu(view: View, available: boolean): string[] {
+  const slots = watchSlots(view), result = view.preset_attempt;
   if (view.horn_feedback) painter.put(view.horn_feedback.message, slots.banner_text);
   else if (view.preset_message) renderPresetMessage(view.preset_message, slots);
   else painter.put('RIDING PRESETS', slots.title);
@@ -185,19 +210,20 @@ function renderPresetMenu(view: View, available: boolean): void {
   }
   const names = view.config.presets.map(preset => `slot ${preset.id}: ${preset.name}, ${preset.configured ? 'configured' : 'unconfigured'}`).join('; ');
   canvas.setAttribute('aria-label', `Preset menu. Four fixed slots: ${names}. ${view.presets_menu?.some(slot=>slot.available) && available ? 'Tap one eligible slot to apply immediately.' : 'Application unavailable.'} Swipe up or right to return without applying.${view.confirmed_preset ? ` Slot ${view.confirmed_preset} confirmed by the wheel.` : ''}${view.preset_message ? ` ${spoken(view.preset_message)}.` : ''}${view.horn_feedback ? ` ${view.horn_feedback.message}` : ''}`);
+  return view.preset_message ? [spoken(view.preset_message)] : [];
 }
 
 // A message as a screen reader hears it: a dot between the preset's name and its result.
 const spoken = ({ text, reason }: PresetMessage): string => text.replace(/, (?=[^,]*$)/, ' \u00b7 ') + (reason ? `: ${reason}` : '');
 
-function renderPresetMessage({ text, reason }: PresetMessage, slots: PresetSlots): void {
+function renderPresetMessage({ text, reason }: PresetMessage, slots: Slots): void {
   const line = (value: string, slot: Slot) => painter.put(value, slot, white, painter.fitted(value, slot.size, slot.rect[2] - slot.rect[0]));
   if (!reason) return line(text, slots.preset_line);
   line(text, slots.preset_lines[0]);
   line(reason, slots.preset_lines[1]);
 }
 
-function renderSettings(view: View): void {
+function renderSettings(view: View): string[] {
   const slots = watchSlots(view);
   const message = view.horn_feedback?.message || view.validation_error
     || (view.link_state === 'stuck' ? view.dashboard.connection : '')
@@ -205,13 +231,14 @@ function renderSettings(view: View): void {
   painter.put(message || 'SETTINGS', message ? slots.message : slots.title);
   watchTargets(view).forEach(target => painter.button(target));
   canvas.setAttribute('aria-label', 'Settings. Sleep screen. Vibration alerts. Presets. Swipe up to return without saving.'+(message ? ` ${message}` : ''));
+  return [message];
 }
 
 // A missing number is a plain -, as on the watch.
 function figure(value: string | undefined): string { return value === undefined || value === '\u2014' ? '-' : value; }
 
-function renderRiding(view: View | null, available: boolean): void {
-  const d = view?.dashboard, slots = watchSlots(view) as RidingSlots;
+function renderRiding(view: View | null, available: boolean): string[] {
+  const d = view?.dashboard, slots = watchSlots(view);
   const connected = !!view?.fresh && available;
   // An active alert's sign: its number swapped, black on a filled block.
   const signed = (alert: AlertName, value: string, slot: Slot, block: { rect: Rect }, color = white): void => {
@@ -246,14 +273,18 @@ function renderRiding(view: View | null, available: boolean): void {
     signed('lost', connection, words, slots.failure_sign);
     painter.put(wrapLines(reason, why.chars!, 1)[0], why);
   } else signed('lost', connection, slots.connection, slots.connection_sign);
+  // A number shown swapped is named by its alert.
+  const signs = available ? (view?.alert_signs ?? []).map(alert => `${view!.alert_definitions[alert].label} alert`) : [];
   const summary = `Speed ${speed} km/h; PWM ${pwm} percent; estimated wheel battery ${d?.wheel_battery_percent ?? '—'} percent; average cell voltage ${d?.average_cell_voltage ?? '—'} volts; simulated watch battery ${d?.watch_battery_percent ?? '—'} percent; ${connection}${reason ? `: ${reason}` : ''}${d?.wheel_battery_dimmed ? '; wheel battery dimmed' : ''}`;
-  canvas.setAttribute('aria-label', summary+(view?.preset_message ? `; ${spoken(view.preset_message)}` : '')+(view?.horn_feedback ? `; ${view.horn_feedback.message}` : '')+(view?.settings_damaged ? '; Settings damaged' : ''));
+  canvas.setAttribute('aria-label', summary+signs.map(sign => `; ${sign}`).join('')+(view?.preset_message ? `; ${spoken(view.preset_message)}` : '')+(view?.horn_feedback ? `; ${view.horn_feedback.message}` : '')+(view?.settings_damaged ? '; Settings damaged' : ''));
   canvas.dataset.fresh = String(connected);
   canvas.dataset.batteryDimmed = String(!!d?.wheel_battery_dimmed || !available);
+  return [reason ? `${connection}: ${reason}` : connection, ...signs,
+    view?.preset_message ? spoken(view.preset_message) : '', view?.settings_damaged ? 'Settings damaged' : ''];
 }
 
 export interface WatchInput { action: string; payload?: Record<string, unknown> }
-function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>): void {
+function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>): string[] {
   const slots = watchSlots(view), { label, unit } = view.alert_definitions[entry.alert];
   // A refused Set value keeps the alert's name above the short notice, as watch/render.js does.
   const notice = view.validation_error ? 'Invalid threshold' : '';
@@ -263,8 +294,9 @@ function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>
   watchTargets(view).forEach(target => painter.button(target));
   canvas.setAttribute('aria-label', `Watch threshold keypad. ${label} threshold ${entry.text || 'empty'} ${unit}. Digits 1 through 9, decimal point, 0, Del. Cancel or Set value updates the unsaved draft.${notice ? ` Error: ${notice}` : ''}`);
   canvas.dataset.alert = entry.alert;
+  return [label, notice];
 }
-function renderAlerts(view: View, draft: AlertSettings, error: string): void {
+function renderAlerts(view: View, draft: AlertSettings, error: string): string[] {
   const slots = watchSlots(view), page = view.alert_page, alert = alertNames[page], setting = draft[alert];
   const { label, unit, limit } = view.alert_definitions[alert];
   watchTargets(view).forEach(target => painter.button(target));
@@ -282,6 +314,7 @@ function renderAlerts(view: View, draft: AlertSettings, error: string): void {
   const thresholdText = limit === null ? '' : `; threshold ${threshold} ${unit}`;
   canvas.setAttribute('aria-label', `Alert editor ${page + 1} of 4. ${label}; ${setting.enabled ? 'enabled' : 'disabled'}${thresholdText}. Previous and next alert; toggle enabled; decrease or increase threshold or tap value for keypad; Test vibration pattern; Cancel; Save. Unsaved draft.${error ? ` Error: ${error}` : ''}`);
   canvas.dataset.alert = alert;
+  return [label, error];
 }
 
 // The touched control's action, from the watch's layout.
@@ -294,7 +327,8 @@ function touched(view: View, x: number, y: number): WatchInput | null {
 }
 
 let gesture: { x: number; y: number; pointer: number; editor_id?: number; entry_id?: number } | null = null;
-let buttonPointer: number | null = null;
+// Who holds the side button: a pointer's id, or the keyboard.
+let holder: number | 'key' | null = null;
 let holdTimer: number | null = null;
 let buttonCycleOpen = false;
 
@@ -303,10 +337,68 @@ function watchPoint(event: PointerEvent): { x: number; y: number } {
   return { x: (event.clientX - bounds.left) * 240 / bounds.width, y: (event.clientY - bounds.top) * 240 / bounds.height };
 }
 
-function listen(): void {
+// Whether the drawn screen takes a touch.
+function touchable(): View | null {
+  const current = host.view();
+  return host.controls() && current?.awake && !current.recovery ? current : null;
+}
+
+function tap(current: View, x: number, y: number): void {
+  // Alert editor touches follow one another quickly, so each is read from the view the earlier ones produced.
+  if (current.screen === 'settings' && current.alerts_draft) host.enqueueInput(() => {
+    const latest = host.view();
+    return latest?.screen === 'settings' && latest.alerts_draft ? touched(latest, x, y) : null;
+  });
+  else {
+    const input = touched(current, x, y);
+    if (input) host.enqueue(input.action, input.payload);
+  }
+}
+
+// A button over the watch, pressed: a touch in its middle, unless the watch has left that screen since.
+function pressTarget([left, top, right, bottom]: Rect, screen: string): void {
+  const current = touchable();
+  if (!current || screenName(current) !== screen) return;
+  host.enqueue('interact');
+  tap(current, (left + right) / 2, (top + bottom) / 2);
+}
+
+const arrows: Partial<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+function press(by: number | 'key'): boolean {
+  if (buttonCycleOpen || !host.controls() || host.submitting()) return false;
+  holder = by;
+  buttonCycleOpen = true;
+  sideButton.classList.add('pressed');
+  host.enqueue('button_down');
+  holdTimer = window.setTimeout(() => host.enqueue('button_hold'), 500);
+  return true;
+}
+
+function releaseButton(by: number | 'key'): void {
+  if (holder !== by) return;
+  if (holdTimer !== null) window.clearTimeout(holdTimer);
+  holdTimer = null;
+  holder = null;
+  sideButton.classList.remove('pressed');
+  void host.release().finally(() => { buttonCycleOpen = false; });
+}
+
+function listen(watch: HTMLElement): void {
+  // While the watch has the focus, the arrow keys swipe it.
+  watch.addEventListener('keydown', event => {
+    const direction = arrows[event.key];
+    if (!direction || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const current = touchable();
+    if (event.repeat || !current) return;
+    host.enqueue('interact');
+    host.enqueue('swipe', { direction, from_top: true, editor_id: current.preset_editor?.id, entry_id: current.preset_input?.id });
+  });
+
   canvas.addEventListener('pointerdown', event => {
-    const current = host.view();
-    if (!host.controls() || !current?.awake || current.recovery) return;
+    const current = touchable();
+    if (!current) return;
     gesture = { ...watchPoint(event), pointer: event.pointerId, editor_id: current.preset_editor?.id, entry_id: current.preset_input?.id };
     canvas.setPointerCapture(event.pointerId);
     host.enqueue('interact');
@@ -324,40 +416,32 @@ function listen(): void {
       host.enqueue('swipe', { direction: dx < 0 ? 'left' : 'right', from_top: start.y <= 45, editor_id: start.editor_id, entry_id: start.entry_id });
     } else if (Math.abs(dy) >= 40 && Math.abs(dy) > Math.abs(dx)) {
       host.enqueue('swipe', { direction: dy < 0 ? 'up' : 'down', from_top: start.y <= 45, editor_id: start.editor_id, entry_id: start.entry_id });
-    } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && current) {
-      // Alert editor touches follow one another quickly, so each is read from the view the earlier ones produced.
-      if (current.screen === 'settings' && current.alerts_draft) host.enqueueInput(() => {
-        const latest = host.view();
-        return latest?.screen === 'settings' && latest.alerts_draft ? touched(latest, end.x, end.y) : null;
-      });
-      else {
-        const input = touched(current, end.x, end.y);
-        if (input) host.enqueue(input.action, input.payload);
-      }
-    }
+    } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && current) tap(current, end.x, end.y);
   });
   canvas.addEventListener('pointercancel', () => { gesture = null; });
 
   sideButton.addEventListener('pointerdown', event => {
-    if (buttonCycleOpen || !host.controls() || host.submitting()) return;
     event.preventDefault();
-    buttonPointer = event.pointerId;
-    buttonCycleOpen = true;
-    sideButton.setPointerCapture(event.pointerId);
-    sideButton.classList.add('pressed');
-    host.enqueue('button_down');
-    holdTimer = window.setTimeout(() => host.enqueue('button_hold'), 500);
+    if (press(event.pointerId)) sideButton.setPointerCapture(event.pointerId);
   });
-  function releaseButton(event: PointerEvent): void {
-    if (buttonPointer !== event.pointerId) return;
-    if (holdTimer !== null) window.clearTimeout(holdTimer);
-    holdTimer = null;
-    buttonPointer = null;
-    sideButton.classList.remove('pressed');
-    void host.enqueue('button_up').finally(() => { buttonCycleOpen = false; });
-  }
-  sideButton.addEventListener('pointerup', releaseButton);
-  sideButton.addEventListener('pointercancel', releaseButton);
+  sideButton.addEventListener('pointerup', event => releaseButton(event.pointerId));
+  sideButton.addEventListener('pointercancel', event => releaseButton(event.pointerId));
+  // Space or Enter holds the button for as long as the key is down.
+  sideButton.addEventListener('keydown', event => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) press('key');
+  });
+  sideButton.addEventListener('keyup', event => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    releaseButton('key');
+  });
+  sideButton.addEventListener('blur', () => releaseButton('key'));
+  // A screen reader may press with a click alone: a short press.
+  sideButton.addEventListener('click', event => {
+    if (event.detail === 0 && press('key')) releaseButton('key');
+  });
 }
 
 // Drops the gesture and the held button without sending anything; true when a press was still open.
@@ -366,7 +450,7 @@ function release(): boolean {
   if (holdTimer !== null) window.clearTimeout(holdTimer);
   holdTimer = null;
   const pressed = buttonCycleOpen || !!host.view()?.button.down;
-  buttonPointer = null;
+  holder = null;
   buttonCycleOpen = false;
   sideButton.classList.remove('pressed');
   return pressed;
@@ -378,6 +462,9 @@ export function mountWatchScreen(watchHost: WatchHost) {
   ctx = canvas.getContext('2d')!;
   painter = new Painter(ctx);
   sideButton = document.querySelector<HTMLButtonElement>('#watch-button')!;
-  listen();
+  const watch = document.querySelector<HTMLElement>('.watch')!;
+  showTargets = mountTargets(document.querySelector<HTMLElement>('.watch-targets')!, watch, pressTarget);
+  announce = mountAnnouncer(document.querySelector<HTMLElement>('#watch-said')!);
+  listen(watch);
   return { render, release, enable(enabled: boolean): void { sideButton.disabled = !enabled; } };
 }

@@ -55,22 +55,11 @@ function setControls(): void {
 // The watch's own controls share one place for a refusal, under the watch.
 const WATCH = 'watch';
 
-// What the watch shows now, in the glossary's words.
-function screenName(view: View | null): string {
-  if (!view) return 'Riding dashboard';
-  if (!view.awake) return 'Screen asleep';
-  if (view.recovery) return 'Recovery screen';
-  if (view.preset_input && (view.screen === 'preset_slots' || view.screen === 'preset_editor')) return 'Preset value editor';
-  if (view.screen === 'settings' && view.alerts_draft) return view.threshold_entry ? 'Threshold entry' : 'Alert editor';
-  return { dashboard: 'Riding dashboard', presets: 'Preset menu', settings: 'Settings', preset_slots: 'Presets', preset_editor: 'Preset editor' }[view.screen];
-}
-
 function render(view: View | null): void {
-  const key = JSON.stringify([view, available, undeliveredAlertError, presetError]);
+  const key = JSON.stringify([view, available, !!session?.controller, undeliveredAlertError, presetError]);
   if (key === rendered) return;
   rendered = key;
   document.querySelector<HTMLElement>('#mode')!.textContent = view?.mode === 'simulator' ? 'SIMULATOR' : view?.mode === 'replay' ? 'READ-ONLY REPLAY' : view?.mode === 'live' ? 'LIVE WHEEL' : 'IDLE · NO WHEEL';
-  document.querySelector<HTMLElement>('.watch-caption')!.textContent = `${screenName(view)} · 240 × 240`;
   panel.render(view, available);
   watch.render(view, available, undeliveredAlertError, presetError);
 }
@@ -176,6 +165,7 @@ const watch = mountWatchScreen({
   submitting: () => submitting,
   enqueue: enqueueWatch,
   enqueueInput: resolve => enqueueInput(resolve, WATCH),
+  release: releaseHeldButton,
 });
 const panel = mountPanel({
   view: () => current,
@@ -204,18 +194,30 @@ function enqueueInput(resolve: () => WatchInput | null, control: string): Promis
   return watchChain;
 }
 
+// The release of a held button is safe even if its matching down was interrupted, and the Application accepts it
+// in any session, so nothing that changed meanwhile drops it.
+async function sendRelease(): Promise<void> {
+  try {
+    const owner = session ?? await acquireSession();
+    if (!owner.controller) return;
+    await fetch('/api/action', {
+      method: 'POST', keepalive: true, signal: AbortSignal.timeout(1500),
+      headers: { 'Content-Type': 'application/json', 'X-EucWatch-Key': owner.credential },
+      body: JSON.stringify({ id: crypto.randomUUID(), controller: owner.controller, action: 'button_up' }),
+    });
+    await refresh();
+  } catch { /* The backend input lease also releases abandoned presses. */ }
+}
+// Waits its turn behind the press.
+function releaseHeldButton(): Promise<unknown> {
+  watchChain = watchChain.then(sendRelease);
+  return watchChain;
+}
 function releaseForLifecycle(): void {
   panel.abandonReplayLoad();
   inputGeneration++;
-  const pressed = watch.release();
-  if (!pressed || !session?.controller) return;
-  // A release is safe even if its matching down was interrupted. Do not retry
-  // or submit any new press when the document loses its input lifecycle.
-  void fetch('/api/action', {
-    method: 'POST', keepalive: true,
-    headers: { 'Content-Type': 'application/json', 'X-EucWatch-Key': session.credential },
-    body: JSON.stringify({ id: crypto.randomUUID(), controller: session.controller, action: 'button_up', epoch:current?.session }),
-  }).catch(() => { /* The backend input lease also releases abandoned presses. */ });
+  // Do not retry or submit any new press when the document loses its input lifecycle.
+  if (watch.release()) void sendRelease();
 }
 window.addEventListener('pagehide', releaseForLifecycle);
 window.addEventListener('blur', releaseForLifecycle);
