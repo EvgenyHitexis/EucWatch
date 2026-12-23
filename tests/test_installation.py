@@ -190,7 +190,7 @@ const source=fs.readFileSync(process.argv[1],'utf8');
 function scenario(stall){
  const files={'sw-active.json':JSON.stringify({main:'sw-test-main'})};let imports=0,uart=false;
  const storage={read:k=>files[k],readJSON:k=>files[k]?JSON.parse(files[k]):undefined,write:(k,v)=>files[k]=v,erase:k=>delete files[k]};
- function context(){return{require:name=>{if(name==='Storage')return storage;imports++;return{start:()=>{if(stall)while(true){};throw Error('Controlled application failure');}};},
+ function context(){return{require:name=>{if(name==='Storage')return storage;if(name!=='sw-test-main')throw Error('No recovery screen');imports++;return{start:()=>{if(stall)while(true){};throw Error('Controlled application failure');}};},
  D15:{write:()=>{}},BTN1:{read:()=>false},E:{enableWatchdog:(seconds,automatic)=>assert.deepEqual([seconds,automatic],[30,false]),kickWatchdog:()=>{}},
  setInterval:()=>1,NRF:{setServices:(services,options)=>{uart=options.uart;},setAdvertising:()=>{}},global:{},print:()=>{},reset:()=>{},process:{env:{VERSION:'2v14'}}};}
  const first=context();if(stall)assert.throws(()=>vm.runInNewContext(source,first,{timeout:30}),/timed out/);else vm.runInNewContext(source,first);

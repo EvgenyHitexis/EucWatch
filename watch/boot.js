@@ -3,6 +3,16 @@
   var storage=require('Storage');
   D15.write(1);
   E.enableWatchdog(30,false);E.kickWatchdog();
+  // The screen is extra: when it cannot be loaded or drawn, recovery works on without it.
+  function show(reason){
+    try{
+      var screen=require('sw-recovery').create({reason:reason,now:getTime,button:function(){return BTN1.read();},
+        // The button is still held when the watch starts again, so 'sw-restart' says that this is not a request.
+        restart:function(){storage.write('sw-restart','1');storage.erase('sw-recovery');storage.erase('sw-starting');reset();}});
+      screen.tick();
+      var timer=setInterval(function(){try{screen.tick();}catch(error){clearInterval(timer);}},100);
+    }catch(error){print('Sherman recovery without a screen: '+String(error));}
+  }
   function recovery(reason){
     // Recovery has no riding loop to feed the watchdog.
     setInterval(function(){if(!BTN1.read())E.kickWatchdog();},3000);
@@ -12,11 +22,15 @@
     NRF.setServices({},{uart:true});NRF.setAdvertising({},{name:'Sherman-recovery'});
     global.ShermanRecovery={reason:reason,exit:function(){storage.erase('sw-recovery');storage.erase('sw-starting');reset();}};
     print('Sherman recovery: '+reason+'; use BLE console. Intact recovery startup required.');
+    show(reason);
   }
-  var marker=storage.read('sw-starting');
-  if(BTN1.read()||storage.read('sw-recovery')){recovery('Requested or incomplete startup');return;}
+  var stored=storage.read('sw-recovery'),marker=storage.read('sw-starting'),restarted=storage.read('sw-restart');
+  if(restarted)storage.erase('sw-restart');
+  // A reason already stored outlasts every reset until the watch leaves recovery.
+  if(stored){recovery(stored);return;}
   // 'failed': the app kept failing before it had run for 10 s; an older stored error belongs to an earlier start.
-  if(marker){recovery(marker==='failed'&&storage.read('sw-last-error')||'Requested or incomplete startup');return;}
+  if(marker){recovery(marker==='failed'?storage.read('sw-last-error')||'App kept failing':'Requested or incomplete startup');return;}
+  if(BTN1.read()&&!restarted){recovery('hold');return;}
   if(process.env.VERSION!=='2v14'){recovery('Expected installed Espruino 2v14');return;}
   var active=storage.readJSON('sw-active.json',true);
   if(!active||typeof active.main!=='string'){recovery('No verified active application');return;}

@@ -114,6 +114,29 @@ from before #104 therefore does not run under this startup: it is reset and ends
 in recovery. A newer bundle under an earlier startup runs without this
 protection. Install and restore the two as a matching pair.
 
+## The way out of recovery
+
+The recovery screen says `RECOVERY`, why the watch stopped and `Hold the button
+5 seconds to restart`. The reason is one of `Button was held`, `App could not
+start` (also an unexpected Espruino version or no active application), `App kept
+failing` or `A start never finished`, and it stays the same across resets until
+the watch leaves recovery. A button still held from entering recovery counts
+only after it is let go. While it is then held the screen counts the seconds;
+released before 5, recovery stays. At 5 seconds `sw-recovery` and `sw-starting`
+are erased and the watch restarts. The button is still held at that moment, so
+`sw-restart` tells the startup, once, not to take it as a request for recovery.
+The console and `ShermanRecovery.exit()` work as before.
+
+In the riding app a held button shows `Recovery in 25` from the fifth second and
+counts down; letting go ends it. Recovery still opens after 30 seconds.
+
+The screen is `sw-<version>-recovery` with `sw-<version>-display`, both of the
+startup's own version; the builder and `verify` refuse a bundle without them.
+When they cannot be loaded or drawn, recovery works without a screen. An update
+preserves `.bootrst`, so the screen and its way out arrive only with a reviewed
+startup replacement from #105 or later, and the files of that startup's version
+must stay on Storage.
+
 Exceptional historical restoration is separately authorized disaster recovery,
 not the intended final watch state. Enter verified console recovery with the
 application stopped; validate private hashes, runtime and current inventory
@@ -135,7 +158,9 @@ reviewed stalled-start candidate. The latter must be a deliberate limited test
 artifact, not damage to `.bootrst`. The owner holds the physical button through
 the 30-second watchdog window; allow a 40-second observation window as in the
 existing measured procedure. Confirm `Sherman-recovery` advertisement, enabled
-UART console, recovery reason/marker and no riding application import. Record
+UART console, recovery reason/marker and no riding application import. Confirm
+the recovery screen and its reason, that releasing after 4 seconds stays in
+recovery and that a 5-second hold starts the dashboard. Record
 observed times without treating observation delay as motor or watchdog latency.
 From that console, verify and restore the known-good custom bundle, clear only
 reviewed recovery/startup markers through `ShermanRecovery.exit()` once ready,
