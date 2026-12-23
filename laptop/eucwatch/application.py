@@ -687,6 +687,11 @@ class Application:
             self.last_interaction = self.elapsed()
         return self.view()
 
+    def transport_callback(self, action_name: str, **payload: Any) -> dict[str, Any]:
+        """The transport adapters' entry: it takes only the actions declared internal."""
+        assert self.ACTIONS[action_name].internal, action_name
+        return self.action(action_name, **payload)
+
     def tick(self) -> None:
         self._check_resume()
         previous_horn = self.horn.feedback

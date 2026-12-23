@@ -161,7 +161,7 @@ class LiveSession:
         state = self.application.view()
         if state["mode"] == "live":
             # Resume also replaces the application's token before transport notices.
-            self.application.action(
+            self.application.transport_callback(
                 "live_disconnected", session=state["session"], reason=reason
             )
             self.error = reason
@@ -230,7 +230,7 @@ class LiveSession:
                 client = None
                 self.lost = asyncio.Event()
                 try:
-                    token = self.application.action("live_start")["session"]
+                    token = self.application.transport_callback("live_start")["session"]
                     self.session = token
                     self.firmware = None
                     self.link = "connecting"
@@ -256,7 +256,7 @@ class LiveSession:
                         raise ValueError(
                             "Selected device lacks FFE0/FFE1 notification support"
                         )
-                    self.application.action("live_connected", session=token)
+                    self.application.transport_callback("live_connected", session=token)
                     self.link = "subscribing"
                     async with asyncio.timeout(self.transport_timeout):
                         await client.start_notify(
@@ -290,7 +290,7 @@ class LiveSession:
                         and state["mode"] == "live"
                         and state["session"] == self.session
                     ):
-                        self.application.action(
+                        self.application.transport_callback(
                             "live_disconnected",
                             session=self.session,
                             reason=self.error or "Live session stopped",
@@ -326,7 +326,7 @@ class LiveSession:
             and state["mode"] == "live"
             and state["session"] == self.session
         ):
-            self.application.action(
+            self.application.transport_callback(
                 "live_disconnected", session=self.session, reason="Explicit disconnect"
             )
         self.session = None
