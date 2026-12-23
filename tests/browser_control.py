@@ -12,7 +12,7 @@ async def run():
         await start_simulator(page)
         await send_readings(page, 25, 148.05, 45)
         await page.label('Speed 25')
-        await select_second_preset(page)
+        await select_second_preset(page, behavior)
         await page.wait("document.querySelector('#watch').dataset.screen==='dashboard' && document.querySelector('#watch').getAttribute('aria-label').includes('Ab 2 · Applying')")
         await page.evaluate("document.querySelector('#advance-seconds').value='0.2'")
         for index in range(2):
@@ -28,7 +28,7 @@ async def run():
             await page.evaluate(f"document.querySelector('#control-readback').value={json.dumps(readback)}; document.querySelector('#control-submission').value={json.dumps(submission)}")
             await send_readings(page, 25, 148.05, 45)
             previous_id=behavior.view()['preset_attempt']['id']
-            await select_second_preset(page)
+            await select_second_preset(page, behavior)
             await page.screen('dashboard')
             assert behavior.view()['preset_attempt']['id']>previous_id
             if behavior.view()['preset_attempt']['pending']:
@@ -46,7 +46,7 @@ async def run():
         await page.evaluate("document.querySelector('#control-readback').value='normal'; document.querySelector('#control-submission').value='normal'")
         await send_readings(page, 25, 148.05, 45)
         assert behavior.view()['preset_attempt']['status']=='Not confirmed'
-        await select_second_preset(page)
+        await select_second_preset(page, behavior)
         await page.screen('dashboard')
         await advance(page, behavior, .2)
         await advance(page, behavior, .2)

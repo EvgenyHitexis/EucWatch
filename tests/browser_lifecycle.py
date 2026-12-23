@@ -30,11 +30,11 @@ async def run():
                 # Reload abandons a local editor operation, including active text.
                 await owner.pointer((120,10),(120,110))
                 await owner.screen('settings')
-                await owner.tap(120,196)
+                await owner.tap_target(app.view(), 'Presets')
                 await owner.screen('preset_slots')
-                await owner.tap(80,55)
+                await owner.tap_target(app.view(), '1 Retained')
                 await owner.screen('preset_editor')
-                await owner.tap(120,80)
+                await owner.tap_target(app.view(), 'Retained')
                 await owner.label('keypad')
                 saved_before_reload=app.view()['config']
                 count=len(app.view()['command_events'])

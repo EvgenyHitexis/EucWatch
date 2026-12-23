@@ -9,7 +9,7 @@ async def run():
         save_ab_2(behavior)
         await start_simulator(page)
         await send_readings(page, 25, 138, 45)
-        await select_second_preset(page)
+        await select_second_preset(page, behavior)
         await page.wait("document.querySelector('#preset-outcome').textContent.includes('Applying')")
         before_resume=behavior.view()
         host_clock.advance(60,suspended=True)

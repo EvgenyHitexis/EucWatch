@@ -526,11 +526,11 @@ async def advance(page, app, seconds):
     await page.wait(f"Number(document.querySelector('#watch').dataset.elapsed)>={elapsed+seconds-.00001}")
 
 
-async def select_second_preset(page):
+async def select_second_preset(page, app):
     """Swipe to the Preset menu and tap Preset slot 2."""
     await page.pointer((215, 120), (20, 120))
     await page.screen('presets')
-    await page.tap(177, 80)
+    await page.tap_target(app.view(), app.view()['config']['presets'][1]['name'])
 
 
 def save_ab_2(app):

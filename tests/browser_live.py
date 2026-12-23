@@ -20,7 +20,7 @@ async def run():
         assert not behavior.view()['fresh']
         live_clients.created[0].emit(SOURCE_FRAME)
         await page.wait("document.querySelector('#watch').dataset.fresh==='true' && document.querySelector('#live-status').textContent.includes('006.0.03')")
-        await select_second_preset(page)
+        await select_second_preset(page, behavior)
         await page.wait("document.querySelector('#preset-outcome').textContent.includes('Applying')")
         async with asyncio.timeout(2):
             while behavior.view()['preset_attempt']['status']!='confirming':
