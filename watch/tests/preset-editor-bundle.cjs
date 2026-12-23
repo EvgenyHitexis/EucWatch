@@ -1,6 +1,6 @@
 // Complete bundle build/staging/activation rehearsal and versioned runtime.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),child=require('node:child_process');
-const {environment,flush,evidence,readJson,repo,python}=require('./harness.cjs');
+const {environment,flush,evidence,readJson,repo,python,tap}=require('./harness.cjs');
 const source=path.join(repo,'watch');
 const digest=crypto.createHash('sha256');for(const name of fs.readdirSync(source).filter(name=>name.endsWith('.js')).sort())digest.update(name).update(fs.readFileSync(path.join(source,name)));
 const version=digest.digest('hex').slice(0,8),directory=path.join(repo,'.test-output/watch-preset-editor',version);
@@ -20,7 +20,7 @@ function install(env){for(const row of manifest.files)env.context.storage[row.na
     env.boot(manifest.recovery);const running=env.context.global.ShermanWatch;
     assert.ok(running,'versioned main starts from the independent recovery pointer');env.advance(200);
     assert.deepEqual(JSON.parse(JSON.stringify(running.core.view().config)),test.expected);
-    env.touch(0,120,10);env.touch(1,120,110);env.touch(5,120,196);env.touch(5,80,187);
+    env.touch(0,120,10);env.touch(1,120,110);tap(env,running.core,'Presets');tap(env,running.core,'4 '+running.core.view().presets[3].name);
     assert.equal(running.core.view().preset_draft.id,4);
     const id=running.core.view().preset_editor.id;
     running.core.action('preset_update',{editor_id:id,name:'Versioned',pedal_sensitivity:32});running.core.action('preset_save',{editor_id:id});

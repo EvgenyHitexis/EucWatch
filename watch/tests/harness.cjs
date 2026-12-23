@@ -7,6 +7,8 @@
 //   env.start()                              // production main with the fake radio and timers
 //   env.advance(ms)                          // run due timers in order, then set the clock to ms
 //   env.setTime(ms)                          // set the clock only; the next advance runs what is due
+//   harness.tap(env,core,name)               // touch the centre of the target with this name on core's screen
+//   harness.target(state,name,options)       // that target of watch/controls.js; at(...) is its centre [x,y]
 //   env.touch(gesture,x,y) env.button(down) env.notification(bytes) env.loss()
 //   env.scanEmpty(true)                      // the next searches finish and find no wheel
 //   await harness.flush()                    // settle pending promise chains
@@ -124,6 +126,16 @@ function environment(){
 }
 const flush=async(rounds=12)=>{for(let i=0;i<rounds;i++)await Promise.resolve();};
 
+// The one target on state's screen with this name (its label), from watch/controls.js, which options are passed to.
+// options.payload, e.g. {slot:2}, tells targets of one name apart. Its own device keeps the suite's imports as they were.
+const layout=environment().require('sw-controls');
+function target(state,name,options={}){
+  const found=layout.targets(state,options).filter(candidate=>candidate.label===name&&Object.entries(options.payload||{}).every(([key,value])=>candidate.payload[key]===value));
+  assert.equal(found.length,1,found.length+' targets named '+name+' on '+state.screen);return found[0];
+}
+const at=(state,name,options)=>{const [left,top,right,bottom]=target(state,name,options).rect;return [(left+right)/2,(top+bottom)/2];};
+const tap=(env,core,name)=>env.touch(5,...at(core.view(),name));
+
 // A recorded laptop pointer event, replayed through the CST816 touch interrupt.
 function dispatchRecordedInput(env,event){
   if(event.input==='storage_failure')env.storageFailure(event.mode==='refuse'?'sw-config-stage.json':null);
@@ -231,4 +243,4 @@ const watchSourceHashes=()=>sourceHashes(fs.readdirSync(watch).filter(name=>name
 // The laptop interpreter for the differential suites.
 const python=()=>process.env.EUCWATCH_TEST_PYTHON||repoPath('experiments/laptop-feasibility/.venv/bin/python');
 
-module.exports={environment,flush,dispatchRecordedInput,fixture,frame,svg,evidence,laptopTrace,snapshot,alertEditor,drawnText,fakeTransport,message,replayAlertEditorTrace,plain,repo,repoPath,readJson,sha256,sourceHashes,watchSourceHashes,python};
+module.exports={environment,flush,target,at,tap,dispatchRecordedInput,fixture,frame,svg,evidence,laptopTrace,snapshot,alertEditor,drawnText,fakeTransport,message,replayAlertEditorTrace,plain,repo,repoPath,readJson,sha256,sourceHashes,watchSourceHashes,python};
