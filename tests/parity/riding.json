@@ -22,6 +22,7 @@
     {"from": 2.05, "to": 6},
     {"at": 6.1, "raw": "cruising"},
     {"from": 6.15, "to": 12, "raw": "cruising"},
+    {"at": 12.5, "raw": "hard"},
     {"at": 13, "action": "button_down"},
     {"at": 17.9, "tick": true},
     {"at": 18, "tick": true},
@@ -29,6 +30,8 @@
     {"at": 42.9, "tick": true},
     {"at": 43, "tick": true},
     {"at": 44, "action": "button_up"},
-    {"at": 45, "action": "disconnect"}
+    {"at": 45, "action": "disconnect"},
+    {"at": 46, "action": "connect"},
+    {"at": 47, "raw": "cruising"}
   ]
 }
