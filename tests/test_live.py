@@ -402,6 +402,36 @@ asyncio.run(run())
         finally:
             await live.close()
 
+    async def test_a_failed_connection_names_the_wheel_in_no_spelling(self):
+        address = "AB:CD:EF:0A:0B:0C"
+        rows, clients, scanner = [], Clients(), Scanner()
+        scanner.device.address = address
+        spellings = [address.replace(":", mark) for mark in (":", "_", "-", "")]
+        spellings += [spelling.lower() for spelling in spellings]
+        text = f"device 'dev_{spellings[1]}' not found; " + " ".join(spellings)
+
+        def factory(device, **options):
+            client = clients(device, **options)
+
+            async def fail():
+                raise OSError(text)
+
+            client.connect = fail
+            return client
+
+        app = Application(clock=ManualClock(), event_sink=rows.append)
+        live = LiveSession(app, scanner=scanner, client_factory=factory)
+        app.live_link = live.link_state
+        await live.discover()
+        try:
+            await live.connect(address)
+            self.assertIn("device 'the wheel' not found", app.view()["link_reason"])
+            shown = json.dumps([rows, app.view(), live.status()["error"]])
+            for spelling in spellings:
+                self.assertNotIn(spelling, shown)
+        finally:
+            await live.close()
+
     async def test_missing_notification_support_and_connect_timeout_fail_visibly(self):
         for failure in ("no_notify", "timeout"):
             with self.subTest(failure=failure):
