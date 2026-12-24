@@ -323,9 +323,7 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        # A reconnect goes on with the same ride and leaves the alerts alone, as the watch does.
-        if self.mode != "live":
-            self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live")
         self.replay = None
         self.simulating = False
         self.controlled = False
@@ -363,8 +361,7 @@ class Application:
         )
         if type(controlled) is not bool:
             raise ValueError("Controlled simulator time must be true or false")
-        reconnect = name == "connect" and self.mode == mode
-        self.alerts.reset(self.elapsed(), clear_trace=True, keep_signs=reconnect)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering=mode, by_connect=name == "connect")
         self.controlled = controlled
         self.clock = ManualClock() if controlled else self.host_clock
         self.time_offset = 0
@@ -419,7 +416,7 @@ class Application:
         recording = payload.get("recording")
         if not isinstance(recording, Replay):
             raise ValueError("A validated wheel recording is required")
-        self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="replay")
         self.wheel.reset()
         self.wheel.mode = "replay"
         self.simulating = False
@@ -448,7 +445,7 @@ class Application:
             self.clock.monotonic = stamp
             self.previous_clock = self.clock.read()
             if row["event"] == "transport" and row["transition"] == "resume":
-                self.alerts.reset(self.elapsed(), keep_signs=True)
+                self.wheel.reset_alerts(self.alerts, self.elapsed())
                 self.wheel.last_valid = None
             self.tick()
             event = row["event"]
@@ -460,7 +457,7 @@ class Application:
                 self.face.release()
                 self.wheel.established_connection |= self.wheel.connected
                 if row["transition"] == "connected":
-                    self.alerts.reset(self.elapsed(), keep_signs=True)
+                    self.wheel.reset_alerts(self.alerts, self.elapsed())
                 if self.wheel.connected:
                     self.face.wake()
                     self.face.interacted(self.elapsed())
@@ -733,7 +730,7 @@ class Application:
             # No missed synthetic notifications are delivered after resume.
             self.last_emission = self.elapsed()
             self.face.release()
-            self.alerts.reset(self.elapsed(), keep_signs=True)
+            self.wheel.reset_alerts(self.alerts, self.elapsed())
             self._event("transport", transition="resume")
 
     def _emit(self) -> None:
