@@ -231,6 +231,7 @@ class Application:
             fresh=self.fresh(),
             session=self.session,
             revision=self.config["revision"],
+            presets=self.config["presets"],
         )
         due = [
             row
@@ -492,7 +493,7 @@ class Application:
         self.face.screen = "dashboard"
         self.wheel.restart_parser()
         self.control.start(
-            preset, self.config["revision"], self.session, self.elapsed()
+            preset, self.config["revision"], self.session, self.elapsed(), self.config["presets"]
         )
 
     def _command_result(self, name: str, payload: dict[str, Any]) -> None:

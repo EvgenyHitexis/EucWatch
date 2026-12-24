@@ -30,8 +30,11 @@ exports.create = function (options) {
   // The Preset message {text,reason}. A confirmed one lasts 5 s while the confirmation does; a failed one, until the
   // next button press or touch.
   var presetMessage=null,messageKey='',confirmedAt=null;
-  var failures={'Confirmation timeout':'Wheel did not confirm','Submission timeout':'Sending timed out','Wheel session ended':'Wheel link ended',
-    'Saved configuration changed':'Presets were changed','Telemetry is stale, disconnected or recovery active':'Lost the wheel'};
+  var failures={'Confirmation timeout':'Wheel did not confirm','Wheel session ended':'Wheel link ended',
+    'Saved configuration changed':'Presets were changed','Saved settings changed':'Settings were changed',
+    'Telemetry is stale, disconnected or recovery active':'Lost the wheel'};
+  // Both the attempt's own limit and the transport's limit on one write are a sending time-out.
+  function failureText(reason){return /submission timeout/i.test(reason)?'Sending timed out':failures[reason]||'Could not send';}
   var viewModule=require('sw-view'),percent=viewModule.percent;
   var screenView=viewModule.create(options,{current:current,alerts:alerts,control:control,editor:editor,alertEditor:alertEditor,horn:horn,
     transportStatus:transportStatus,disconnectAvailable:disconnectAvailable}),view=screenView.view;
@@ -41,7 +44,7 @@ exports.create = function (options) {
     catch(error){var result={attempt:row.attempt,request:row.request,session:row.session,index:row.index,success:false,error:String(error)};if(row.kind==='horn')horn.result(result,clock.now());else control.result(result,clock.now());}
   }
   function updateControl(){
-    control.tick(clock.now(),{fresh:fresh(),session:session,revision:config.revision,recovery:recovery});
+    control.tick(clock.now(),{fresh:fresh(),session:session,revision:config.revision,presets:config.presets,recovery:recovery});
     var result=control.view(),attempt=result.attempt,key=attempt?attempt.id+':'+attempt.status+':'+!!result.confirmed:'';
     if(attempt&&key!==controlFeedback){controlFeedback=key;feedback=attempt.name+', '+(attempt.pending?'Applying':attempt.status==='Confirmed'&&!result.confirmed?'Unconfirmed':attempt.status);}
     followPreset(result);
@@ -54,7 +57,7 @@ exports.create = function (options) {
     var status=attempt.pending?'Applying':attempt.status,key=attempt.id+':'+status;
     if(key!==messageKey){
       messageKey=key;confirmedAt=status==='Confirmed'?clock.now():null;
-      presetMessage={text:attempt.name+', '+status,reason:attempt.pending||status==='Confirmed'?null:failures[attempt.reason]||'Could not send'};
+      presetMessage={text:attempt.name+', '+status,reason:attempt.pending||status==='Confirmed'?null:failureText(attempt.reason)};
     }
     if(confirmedAt!==null&&(!result.confirmed||clock.now()-confirmedAt>=5-0.000000001)){presetMessage=null;confirmedAt=null;}
   }
@@ -75,7 +78,7 @@ exports.create = function (options) {
     catch(error){persistenceError=configuration.saveFailed+String(error);return false;}
     config=proposed;persistenceError=null;settingsFallback=null;return true;
   }
-  function saveEditor(proposed){if(!store(proposed))return false;control.invalidate(clock.now(),'Saved configuration changed');return true;}
+  function saveEditor(proposed){if(!store(proposed))return false;control.invalidate(clock.now(),proposed.presets);return true;}
   function alertScreen(){return alertEditor.editing()?alertEditor.entryOpen()?'threshold':'alerts':'settings';}
   function leaveEditor(){editor.close();}
   function transportStatus(){return transport?transport.status():null;}
@@ -162,7 +165,7 @@ exports.create = function (options) {
       var preset=config.presets[payload.slot-1];
       if(!preset.configured)throw new Error('Preset slot is unconfigured');
       if(!awake||!fresh()||recovery||!options.command_output)throw new Error('Preset unavailable: healthy fresh connection and control transport required');
-      screen='dashboard';parser=protocol.create();control.start(preset,config.revision,session,clock.now());
+      screen='dashboard';parser=protocol.create();control.start(preset,config.revision,session,clock.now(),config.presets);
     }else if(name==='command_result'){
       if(typeof payload.success!=='boolean'||typeof payload.attempt!=='number'||typeof payload.session!=='number'||typeof payload.index!=='number')throw new Error('Explicit command result required');
       var prior=control.view().attempt;control.result(payload,clock.now());var after=control.view().attempt;
@@ -173,7 +176,7 @@ exports.create = function (options) {
     }else if(name==='configuration_reload'){
       if(!options.store)throw new Error('Saved configuration adapter unavailable');
       var loaded=configuration.validate(options.store.load()||configuration.defaults());
-      if(!configuration.equal(loaded,config))control.invalidate(clock.now(),'Saved configuration changed');
+      if(!configuration.equal(loaded,config))control.invalidate(clock.now(),loaded.presets);
       leaveEditor();alertEditor.close();config=loaded;screen='dashboard';alerts.configure(config.alerts,clock.now());persistenceError=options.store.warning||null;settingsFallback=options.store.damaged?'last_good':null;
     }
     else if(name==='alert_test')alerts.test(payload.alert,clock.now());
