@@ -1,22 +1,22 @@
 // Exercise actual watch entry, touch, saved Storage and active-high output.
 const assert=require('node:assert/strict');
-const {environment,evidence}=require('./harness.cjs');
+const {environment,evidence,tap}=require('./harness.cjs');
 const env=environment(),running=env.start();env.advance(200);
 env.touch(0,120,10);env.touch(1,120,120);env.advance(400);
-env.touch(5,120,155);env.advance(600);
+tap(env,running.core,'Vibration alerts');env.advance(600);
 assert.equal(running.core.view().screen,'alerts','Settings Alerts row opens the physical editor');
-env.touch(5,195,72);env.advance(800); // Enable with no threshold: Save must reject.
-env.touch(5,170,214);env.advance(1000);
+tap(env,running.core,'Disabled');env.advance(800); // Enable with no threshold: Save must reject.
+tap(env,running.core,'Save');env.advance(1000);
 assert.equal(running.core.view().config.alerts.pwm.enabled,false);
 assert.match(running.core.view().validation_error,/threshold/i);
 evidence.svg('watch/evidence/local-presets/regression-alerts-editor.svg',env.context.graphics.ops,'regression');
 running.core.action('alert_test',{alert:'lost'});
 assert.equal(env.context.D16.state,1,'actual hardware adapter drives the installed active level');
 env.advance(1150);assert.equal(env.context.D16.state,0,'weak lost pattern ends after 150ms');
-env.touch(5,120,120);env.advance(1350);assert.equal(running.core.view().screen,'threshold');
-env.touch(5,46,138);env.touch(5,120,177);env.touch(5,170,220);env.advance(1550);
+tap(env,running.core,'Not set');env.advance(1350);assert.equal(running.core.view().screen,'threshold');
+tap(env,running.core,'7');tap(env,running.core,'0');tap(env,running.core,'Set value');env.advance(1550);
 assert.equal(running.core.view().alerts_draft.pwm.threshold,70);
-env.touch(5,170,220);env.advance(1750);assert.equal(running.core.view().config.alerts.pwm.threshold,70);
+tap(env,running.core,'Save');env.advance(1750);assert.equal(running.core.view().config.alerts.pwm.threshold,70);
 assert.ok(env.context.storage['sw-config.json'],'actual main persists explicit Save in Storage');
 running.stop();const restarted=env.start();env.advance(1950);
 assert.equal(restarted.core.view().config.alerts.pwm.threshold,70);assert.equal(restarted.core.view().config.alerts.pwm.enabled,true);
@@ -39,16 +39,16 @@ const first=environment(),firstApp=first.start();begin(firstApp);firstApp.core.a
 assert.ok(first.context.storage['sw-config-backup.json'],'first interrupted activation has a validated previous default copy');
 firstApp.stop();first.storageFailure(null);const firstRecovered=first.start();assert.equal(firstRecovered.core.view().config.alerts.pwm.enabled,false);assert.match(firstRecovered.core.view().persistence_error,/Recovered previous good/);
 recovered.stop();delete env.context.storage['sw-config.json'];const absent=env.start();assert.equal(absent.core.view().config.alerts.pwm.threshold,70);assert.match(absent.core.view().persistence_error,/Recovered previous good/);
-const decimal=environment(),decimalApp=decimal.start();decimal.advance(200);begin(decimalApp);decimal.touch(5,120,120);
-decimal.touch(5,40,177);decimal.touch(5,120,103);decimal.touch(5,170,220);decimal.touch(5,195,72);decimal.touch(5,170,220);
+const decimal=environment(),decimalApp=decimal.start();decimal.advance(200);begin(decimalApp);tap(decimal,decimalApp.core,'Not set');
+tap(decimal,decimalApp.core,'.');tap(decimal,decimalApp.core,'5');tap(decimal,decimalApp.core,'Set value');tap(decimal,decimalApp.core,'Disabled');tap(decimal,decimalApp.core,'Save');
 assert.equal(decimalApp.core.view().config.alerts.pwm.threshold,.5);assert.equal(decimalApp.core.view().config.alerts.pwm.enabled,true);decimalApp.stop();
 // A refused Save keeps the alert's title above its explanation, all above the Enabled control (y 52); the laptop
-// Canvas draws the same lines (frontend/src/main.ts).
+// Canvas draws the same lines (frontend/src/watch-screen.ts).
 for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable High PWM']],[1,['High speed','A threshold is required','to enable High speed']],
   [2,['Low wheel battery','A threshold is required','to enable Low wheel','battery']]]){
   const screen=environment(),app=screen.start();screen.advance(200);begin(app);
-  for(let next=0;next<page;next++)screen.touch(5,208,22);
-  screen.touch(5,195,72);screen.touch(5,170,214);screen.advance(400);
+  for(let next=0;next<page;next++)tap(screen,app.core,'>');
+  tap(screen,app.core,'Disabled');tap(screen,app.core,'Save');screen.advance(400);
   assert.match(app.core.view().validation_error,/threshold is required/);
   const heading=screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52);
   assert.deepEqual(heading.map(op=>op.value),lines,`alert page ${page}`);
@@ -56,16 +56,16 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   app.stop();
 }
 // A refused Set value keeps the alert's name above "Invalid threshold" and the entry, all above the keys (y 52); the
-// laptop Canvas draws the same lines (frontend/src/main.ts).
+// laptop Canvas draws the same lines (frontend/src/watch-screen.ts).
 {
   const screen=environment(),app=screen.start();screen.advance(200);begin(app);
-  screen.touch(5,120,120);for(const [x,y] of [[46,68],[120,173],[46,68]])screen.touch(5,x,y);
-  screen.touch(5,176,216);screen.advance(400);
+  tap(screen,app.core,'Not set');for(const key of '101')tap(screen,app.core,key);
+  tap(screen,app.core,'Set value');screen.advance(400);
   assert.equal(app.core.view().screen,'threshold');assert.equal(app.core.view().validation_error,'Threshold outside supported range');
   const heading=screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52);
   assert.deepEqual(heading.map(op=>op.value),['High PWM','Invalid threshold','101 %']);
   heading.forEach((op,index)=>{assert.ok(op.y+op.size<=52,`${op.value} above the keys`);if(index)assert.ok(op.y>=heading[index-1].y+heading[index-1].size,`${op.value} below the line before`);});
-  screen.touch(5,120,173);screen.advance(800);
+  tap(screen,app.core,'0');screen.advance(800);
   assert.deepEqual(screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52).map(op=>op.value),['High PWM','1010 %'],'the next key clears the refusal');
   app.stop();
 }

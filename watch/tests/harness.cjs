@@ -7,7 +7,10 @@
 //   env.start()                              // production main with the fake radio and timers
 //   env.advance(ms)                          // run due timers in order, then set the clock to ms
 //   env.setTime(ms)                          // set the clock only; the next advance runs what is due
+//   harness.tap(env,core,name)               // touch the centre of the target with this name on core's screen
+//   harness.target(state,name,options)       // that target of watch/controls.js; at(...) is its centre [x,y]
 //   env.touch(gesture,x,y) env.button(down) env.notification(bytes) env.loss()
+//   env.scanEmpty(true)                      // the next searches finish and find no wheel
 //   await harness.flush()                    // settle pending promise chains
 //   harness.frame({voltage,speed,pwm,firmware,length,settings})  // CRC-valid frame from the fixture
 //   harness.fixture.rows                     // parsed fixture-recording.jsonl
@@ -27,7 +30,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 
 // One fake device. Each environment has its own module cache, Storage, pins, radio, timers and clock.
 function environment(){
-  let now=0,next=1,voltage=3.85,adc=0,disconnectFails=false,disconnectDelay=0,subscribeFails=false,scanHangs=false,connectFailures=0,connectCalls=0,failedStorageKey=null,partialStorage=false;
+  let now=0,next=1,voltage=3.85,adc=0,disconnectFails=false,disconnectDelay=0,subscribeFails=false,scanHangs=false,scanEmpty=false,connectFailures=0,connectCalls=0,failedStorageKey=null,partialStorage=false;
   const pending=new Map(),watches=new Map(),pins={},writes=[],registers=[],commands=[],bleWrites=[],storageEffects=[];
   let writeFailure=-1,writeHangs=false,settleWrite=null,server=null,characteristic=null;
   const context={module:{exports:{}},Uint8Array,Uint16Array,ArrayBuffer,Promise,Math,JSON,isFinite,
@@ -62,7 +65,7 @@ function environment(){
       // Synthetic variable-width glyph metrics at the native Graphics boundary.
       stringWidth(value){return Array.from(String(value)).reduce((width,character)=>width+(character==='W'?1:character==='i'?.25:.55)*this.font,0);},
       setPixel(x,y,value){const n=y*240+x;const bytes=new Uint8Array(this.buffer);if(value)bytes[n>>3]|=1<<(n&7);else bytes[n>>3]&=~(1<<(n&7));return this;},
-      drawString(value,x,y){this.ops.push({kind:'text',value,x,y,size:this.font,align:this.align,width:this.stringWidth(value)});return this;},
+      drawString(value,x,y){assert.match(String(value),/^[\x00-\x7f]*$/,'the watch font has only plain ASCII: '+JSON.stringify(value));this.ops.push({kind:'text',value,x,y,size:this.font,align:this.align,width:this.stringWidth(value),...(this.color===0?{color:0}:{})});return this;},
       drawRect(x1,y1,x2,y2){this.ops.push({kind:'rect',x1,y1,x2,y2});return this;},
       fillRect(x1,y1,x2,y2){this.ops.push({kind:'fill',x1,y1,x2,y2});return this;},
       drawLine(x1,y1,x2,y2){this.ops.push({kind:'line',x1,y1,x2,y2});return this;}};
@@ -88,7 +91,8 @@ function environment(){
     };
     if(modules[name])return modules[name];
     const module={exports:{}};const sandbox={...context,module,exports:module.exports};
-    const stored=Object.prototype.hasOwnProperty.call(storage,name);
+    // An installed bundle names this module sw-<version>-recovery, so the recovery marker of that name never stands in for it.
+    const stored=name!=='sw-recovery'&&Object.prototype.hasOwnProperty.call(storage,name);
     const filename=stored?name:path.join(watch,name.replace(/^sw-/,'')+'.js');
     const content=stored?storage[name]:fs.readFileSync(filename,'utf8');
     vm.runInNewContext(content,sandbox,{filename});
@@ -96,7 +100,7 @@ function environment(){
   };
   const timers={setTimeout:context.setTimeout,clearTimeout:context.clearTimeout};
   const callbacks={};let notification;
-  context.NRF={setServices:()=>{},setAdvertising:()=>{},findDevices:(callback)=>{if(!scanHangs)callback([{id:'11:22:33:44:55:66 public',name:'Sherman L'}]);},
+  context.NRF={setServices:()=>{},setAdvertising:()=>{},findDevices:(callback)=>{if(!scanHangs)callback(scanEmpty?[]:[{id:'11:22:33:44:55:66 public',name:'Sherman L'}]);},
     connect:()=>{connectCalls++;if(connectFailures>0){connectFailures--;return Promise.reject(Error('wheel unavailable'));}server={device:{connected:true,on:(name,callback)=>callbacks[name]=callback},
       disconnect(){if(disconnectFails)throw Error('radio cleanup failure');const device=this.device;return new Promise(resolve=>{context.setTimeout(()=>{device.connected=false;resolve();},disconnectDelay);});},getPrimaryService:uuid=>{assert.equal(uuid,'ffe0');return Promise.resolve({getCharacteristic:uuid=>{
         assert.equal(uuid,'ffe1');characteristic={properties:{notify:true,writeWithoutResponse:true},writeValue:bytes=>{bleWrites.push(Buffer.from(bytes).toString('hex'));if(bleWrites.length===writeFailure)return Promise.reject(Error('Controlled partial write failure'));return writeHangs?new Promise(resolve=>{settleWrite=resolve;}):Promise.resolve();},on:(name,callback)=>{assert.equal(name,'characteristicvaluechanged');notification=callback;},startNotifications:()=>subscribeFails?Promise.reject(Error('notification subscription failed')):Promise.resolve()};return Promise.resolve(characteristic);
@@ -108,7 +112,7 @@ function environment(){
     start:(options={})=>context.require('sw-main').start({clock:{now:context.getTime},radio:context.NRF,timers,...options}),
     voltage:value=>{voltage=value;},adc:()=>adc,
     disconnectFailure:value=>{disconnectFails=value;},
-    disconnectDelay:value=>{disconnectDelay=value;},subscriptionFailure:value=>{subscribeFails=value;},scanHang:value=>{scanHangs=value;},
+    disconnectDelay:value=>{disconnectDelay=value;},subscriptionFailure:value=>{subscribeFails=value;},scanHang:value=>{scanHangs=value;},scanEmpty:value=>{scanEmpty=value;},
     connectFailureCount:value=>{connectFailures=value;},connectCalls:()=>connectCalls,
     storageFailure:(key,partial=false)=>{failedStorageKey=key;partialStorage=partial;},
     // Move the clock without running timers, so a step's inputs arrive before timers due at that instant.
@@ -122,6 +126,16 @@ function environment(){
   };
 }
 const flush=async(rounds=12)=>{for(let i=0;i<rounds;i++)await Promise.resolve();};
+
+// The one target on state's screen with this name (its label), from watch/controls.js, which options are passed to.
+// options.payload, e.g. {slot:2}, tells targets of one name apart. Its own device keeps the suite's imports as they were.
+const layout=environment().require('sw-controls');
+function target(state,name,options={}){
+  const found=layout.targets(state,options).filter(candidate=>candidate.label===name&&Object.entries(options.payload||{}).every(([key,value])=>candidate.payload[key]===value));
+  assert.equal(found.length,1,found.length+' targets named '+name+' on '+state.screen);return found[0];
+}
+const at=(state,name,options)=>{const [left,top,right,bottom]=target(state,name,options).rect;return [(left+right)/2,(top+bottom)/2];};
+const tap=(env,core,name)=>env.touch(5,...at(core.view(),name));
 
 // A recorded laptop pointer event, replayed through the CST816 touch interrupt.
 function dispatchRecordedInput(env,event){
@@ -158,7 +172,7 @@ function frame(fields={}){
 function svg(ops,style){
   assert.ok(style==='regression'||style==='touch-layout','unknown SVG style '+style);
   const escape=style==='touch-layout'?value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'):value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;');
-  const body=ops.map(op=>op.kind==='text'?`<text x="${op.x}" y="${op.y+op.size}" font-size="${op.size}" text-anchor="${op.align===-1?'start':op.align===1?'end':'middle'}">${escape(op.value)}</text>`:op.kind==='line'?`<line x1="${op.x1}" y1="${op.y1}" x2="${op.x2}" y2="${op.y2}" stroke="white"/>`:`<rect x="${op.x1}" y="${op.y1}" width="${op.x2-op.x1}" height="${op.y2-op.y1}" fill="${op.kind==='fill'?'white':'none'}" stroke="white"/>`).join('\n');
+  const body=ops.map(op=>op.kind==='text'?`<text x="${op.x}" y="${op.y+op.size}" font-size="${op.size}"${op.color===0?' fill="black"':''} text-anchor="${op.align===-1?'start':op.align===1?'end':'middle'}">${escape(op.value)}</text>`:op.kind==='line'?`<line x1="${op.x1}" y1="${op.y1}" x2="${op.x2}" y2="${op.y2}" stroke="white"/>`:`<rect x="${op.x1}" y="${op.y1}" width="${op.x2-op.x1}" height="${op.y2-op.y1}" fill="${op.kind==='fill'?'white':'none'}" stroke="white"/>`).join('\n');
   const open=style==='touch-layout'?'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240">':'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">';
   return `${open}<rect width="240" height="240" fill="black"/><g fill="white" font-family="sans-serif">${body}</g></svg>\n`;
 }
@@ -230,4 +244,4 @@ const watchSourceHashes=()=>sourceHashes(fs.readdirSync(watch).filter(name=>name
 // The laptop interpreter for the differential suites.
 const python=()=>process.env.EUCWATCH_TEST_PYTHON||repoPath('experiments/laptop-feasibility/.venv/bin/python');
 
-module.exports={environment,flush,dispatchRecordedInput,fixture,frame,svg,evidence,laptopTrace,snapshot,alertEditor,drawnText,fakeTransport,message,replayAlertEditorTrace,plain,repo,repoPath,readJson,sha256,sourceHashes,watchSourceHashes,python};
+module.exports={environment,flush,target,at,tap,dispatchRecordedInput,fixture,frame,svg,evidence,laptopTrace,snapshot,alertEditor,drawnText,fakeTransport,message,replayAlertEditorTrace,plain,repo,repoPath,readJson,sha256,sourceHashes,watchSourceHashes,python};

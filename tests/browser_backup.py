@@ -152,7 +152,7 @@ async def run():
         invalid_file.write_text(json.dumps(candidate))
         await page.choose_files('#configuration-file', invalid_file)
         await page.click('#configuration-review')
-        await page.wait("document.querySelector('#message').textContent.includes('Unsupported')")
+        await page.wait("document.querySelector('[data-error-for=configuration-review]').textContent.includes('Unsupported')")
         assert behavior.view()['config']['presets'][0]['name']=='Backup slot'
         backup_result={'issue':27,'provenance':'actual file download/import/review/Cancel/Restore / HTML / aiohttp',
             'expected':'saved-only export, preview noactivation, Cancelpreserves, explicitrestore, unknownversionrefused, no commands',
@@ -163,7 +163,7 @@ async def run():
         assert await page.evaluate("!document.querySelector('[id^=transfer-],[id^=nordic-]')")
         assert await page.evaluate("!/transfer|synchron|reconcil|conflict/i.test(document.querySelector('.panel').innerText + document.querySelector('#watch').getAttribute('aria-label'))")
         before_removed_touch=behavior.view()
-        await page.tap(120,215)
+        await page.tap_target(behavior.view(), 'Presets')
         await page.screen('preset_slots')
         assert behavior.view()['config']==before_removed_touch['config']
         assert behavior.view()['session']==before_removed_touch['session']
@@ -175,7 +175,7 @@ async def run():
             'provenance':'built Canvas and HTML panel / Chrome CDP / aiohttp / simulated wheel',
             'expected':'no transfer, synchronization or conflict entries; former touch opens local Presets without changing configuration or wheel session; upward return and local backup/import/restore remain usable',
             'observed':'passed; saved Backup slot and preferences preserved; backup export, review, Cancel, restore and invalid-import refusal exercised earlier in this flow',
-            'source_sha256':{source:hashlib.sha256(Path(source).read_bytes()).hexdigest() for source in ['frontend/src/main.ts','frontend/src/backup.ts','laptop/eucwatch/server.py','tests/browser_backup.py']},
+            'source_sha256':{source:hashlib.sha256(Path(source).read_bytes()).hexdigest() for source in ['frontend/src/main.ts','frontend/src/panel.ts','frontend/src/watch-screen.ts','frontend/src/backup.ts','laptop/eucwatch/server.py','tests/browser_backup.py']},
             'physical_operation':'none'
         })
         await page.pointer((120,215),(120,20))
@@ -256,7 +256,7 @@ async def refused_export():
         await page.evaluate(REFUSE_EXPORT)
         await page.click('#configuration-export')
         await page.wait("document.querySelector('#configuration-status').textContent.includes('Export did not complete')")
-        assert await page.evaluate("document.querySelector('#message').textContent==='Export refused for this check'")
+        assert await page.evaluate("document.querySelector('[data-error-for=configuration-export]').textContent==='Export refused for this check'")
         await asyncio.sleep(.5)
         assert not list(download_dir.iterdir()), list(download_dir.iterdir())
     print('backup refused export: passed')

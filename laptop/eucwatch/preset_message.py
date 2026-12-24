@@ -1,0 +1,50 @@
+"""The Preset message: what the rider is told about choosing a riding preset. watch/app.js does the same."""
+
+from typing import Any
+
+SHOWN_FOR = 5.0  # how long a confirmed message stays
+FAILURES = {
+    "Confirmation timeout": "Wheel did not confirm",
+    "Submission timeout": "Sending timed out",
+    "Wheel session ended": "Wheel link ended",
+    "Saved configuration changed": "Presets were changed",
+    "Telemetry is stale or disconnected": "Lost the wheel",
+}
+
+
+class PresetMessage:
+    """A confirmed message lasts 5 s while the confirmation does; a failed one, until the next press or touch."""
+
+    def __init__(self) -> None:
+        self.shown: dict[str, str | None] | None = None
+        self.key: tuple[int, str] | None = None
+        self.applying: str | None = None  # the pending attempt's preset name
+        self.confirmed_at: float | None = None
+
+    def follow(self, attempt: dict[str, Any] | None, confirmed: bool, now: float) -> None:
+        if attempt is None:
+            return
+        status = "Applying" if attempt["pending"] else attempt["status"]
+        self.applying = attempt["name"] if attempt["pending"] else None
+        if (attempt["id"], status) != self.key:
+            self.key = attempt["id"], status
+            self.confirmed_at = now if status == "Confirmed" else None
+            reason = None
+            if not attempt["pending"] and status != "Confirmed":
+                reason = FAILURES.get(attempt["reason"], "Could not send")
+            self.shown = {"text": f"{attempt['name']}, {status}", "reason": reason}
+        if self.confirmed_at is not None and (not confirmed or now - self.confirmed_at >= SHOWN_FOR - 1e-9):
+            self.shown = self.confirmed_at = None
+
+    def refuse(self, text: str) -> None:
+        self.shown = {"text": text, "reason": None}
+
+    def dismiss(self) -> None:
+        """A button press or touch."""
+        if self.applying is not None:
+            self.shown = {"text": f"{self.applying}, Applying", "reason": None}
+        elif self.confirmed_at is None:
+            self.shown = None
+
+    def view(self) -> dict[str, str | None] | None:
+        return None if self.shown is None else dict(self.shown)

@@ -1,0 +1,18 @@
+{
+  "fields": ["dashboard.wheel_battery_percent", "dashboard.wheel_battery_dimmed"],
+  "frames": {
+    "v100": {"voltage": 100},
+    "v126": {"voltage": 126},
+    "v133.3": {"voltage": 133.3},
+    "v160": {"voltage": 160}
+  },
+  "steps": [
+    {"at": 0, "tick": true},
+    {"at": 0, "action": "connect"},
+    {"at": 0.1, "raw": "v100"},
+    {"at": 0.2, "raw": "v126"},
+    {"at": 0.3, "raw": "v133.3"},
+    {"at": 0.4, "raw": "v160"},
+    {"at": 2, "tick": true}
+  ]
+}

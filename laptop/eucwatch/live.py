@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+import re
 from contextlib import suppress
 from typing import Any
 
@@ -12,6 +13,18 @@ from .application import Application
 
 SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
 CHARACTERISTIC = "0000ffe1-0000-1000-8000-00805f9b34fb"
+
+
+def plain_reason(exc: Exception) -> str:
+    """A connection failure in a few plain words, or its own text when none fits."""
+    text = str(exc)
+    if isinstance(exc, TimeoutError):
+        return "No answer"
+    if re.search("disconnected", text, re.IGNORECASE):
+        return "Lost during connecting"
+    if re.search("powered|turned off|not ?ready|not enabled|bluetooth is off", text, re.IGNORECASE):
+        return "Bluetooth is off"
+    return re.sub("[^ -~]+", "?", text) or type(exc).__name__
 
 
 class LiveSession:
@@ -37,6 +50,10 @@ class LiveSession:
         self.selected: str | None = None
         self.link = "idle"
         self.error: str | None = None
+        self.reason: str | None = None  # why link is "failed", in the rider's words
+        self.unanswered = False  # the last search timed out
+        self.recovering = False  # a subscribed link was lost and is being taken up again
+        self.refused = False  # a new connection was refused: an earlier one never ended
         self.closed = False
         if (
             not all(
@@ -72,6 +89,7 @@ class LiveSession:
         if self.worker is not None and not self.worker.done():
             raise ValueError("Disconnect the selected wheel before discovery")
         self.error = None
+        self.unanswered = False
         self.link = "discovering"
         try:
             async with asyncio.timeout(self.discovery_timeout + 1):
@@ -96,6 +114,8 @@ class LiveSession:
         except (BleakError, OSError, ValueError) as exc:
             self.link = "failed"
             self.error = f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
+            self.reason = plain_reason(exc)
+            self.unanswered = isinstance(exc, TimeoutError)
         return self.status()["devices"]
 
     async def connect(self, address: str) -> dict[str, Any]:
@@ -104,8 +124,10 @@ class LiveSession:
         if address not in self.devices:
             raise ValueError("Select a device from explicit discovery")
         await self.disconnect()
-        if self.client is not None:
+        self.refused = self.client is not None
+        if self.refused:
             return self.status()
+        self.unanswered = self.recovering = False
         self.selected = address
         self.error = None
         self.desired = True
@@ -161,10 +183,11 @@ class LiveSession:
         state = self.application.view()
         if state["mode"] == "live":
             # Resume also replaces the application's token before transport notices.
-            self.application.action(
+            self.application.transport_callback(
                 "live_disconnected", session=state["session"], reason=reason
             )
             self.error = reason
+            self.recovering = self.recovering or self.link == "subscribed"
             self.link = "reconnecting"
             self.disconnects += 1
         else:
@@ -199,6 +222,7 @@ class LiveSession:
                         "connection state is unknown"
                     )
                     self.link = "failed"
+                    self.reason = "Bluetooth cleanup failed"
                     self.desired = False
                     return False
                 cancelled = True
@@ -215,6 +239,7 @@ class LiveSession:
         except (BleakError, OSError, ValueError) as exc:
             self.error = f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
             self.link = "failed"
+            self.reason = plain_reason(exc)
             self.desired = False
             return False
         return True
@@ -230,7 +255,7 @@ class LiveSession:
                 client = None
                 self.lost = asyncio.Event()
                 try:
-                    token = self.application.action("live_start")["session"]
+                    token = self.application.transport_callback("live_start")["session"]
                     self.session = token
                     self.firmware = None
                     self.link = "connecting"
@@ -256,7 +281,7 @@ class LiveSession:
                         raise ValueError(
                             "Selected device lacks FFE0/FFE1 notification support"
                         )
-                    self.application.action("live_connected", session=token)
+                    self.application.transport_callback("live_connected", session=token)
                     self.link = "subscribing"
                     async with asyncio.timeout(self.transport_timeout):
                         await client.start_notify(
@@ -269,6 +294,7 @@ class LiveSession:
                     self._ensure_owned(token)
                     self.link = "subscribed"
                     self.error = None
+                    self.recovering = False
                     failures = 0
                     if not ready.done():
                         ready.set_result(self.status())
@@ -280,24 +306,28 @@ class LiveSession:
                         f"Bluetooth connection failed: {type(exc).__name__}: {exc}"
                     )
                     self.link = "failed"
+                    self.reason = "Lost during connecting" if self.lost.is_set() else plain_reason(exc)
                     failures += 1
                     if not ready.done() or failures >= self.reconnect_attempts:
                         self.desired = False
                 finally:
-                    state = self.application.view()
-                    if (
-                        self.session is not None
-                        and state["mode"] == "live"
-                        and state["session"] == self.session
-                    ):
-                        self.application.action(
-                            "live_disconnected",
-                            session=self.session,
-                            reason=self.error or "Live session stopped",
-                        )
-                    self.session = None
-                    if client is not None and await self._cleanup_client(client):
-                        self.client = None
+                    # The client is released even when the application cannot be told.
+                    try:
+                        state = self.application.view()
+                        if (
+                            self.session is not None
+                            and state["mode"] == "live"
+                            and state["session"] == self.session
+                        ):
+                            self.application.transport_callback(
+                                "live_disconnected",
+                                session=self.session,
+                                reason=self.error or "Live session stopped",
+                            )
+                    finally:
+                        self.session = None
+                        if client is not None and await self._cleanup_client(client):
+                            self.client = None
                 if not ready.done():
                     ready.set_result(self.status())
                 if self.reconnect_attempts == 0:
@@ -320,15 +350,21 @@ class LiveSession:
 
     async def disconnect(self) -> None:
         self.desired = False
-        state = self.application.view()
-        if (
-            self.session is not None
-            and state["mode"] == "live"
-            and state["session"] == self.session
-        ):
-            self.application.action(
-                "live_disconnected", session=self.session, reason="Explicit disconnect"
-            )
+        # The transport is ended even when the application cannot be told.
+        try:
+            state = self.application.view()
+            if (
+                self.session is not None
+                and state["mode"] == "live"
+                and state["session"] == self.session
+            ):
+                self.application.transport_callback(
+                    "live_disconnected", session=self.session, reason="Explicit disconnect"
+                )
+        finally:
+            await self._end_transport()
+
+    async def _end_transport(self) -> None:
         self.session = None
         running = self.worker is not None and not self.worker.done()
         if self.worker is not None:
@@ -347,6 +383,22 @@ class LiveSession:
     async def close(self) -> None:
         self.closed = True
         await self.disconnect()
+
+    def link_state(self) -> tuple[str, str | None]:
+        """The view's link_state and link_reason: what the rider is told about the wheel."""
+        if self.refused and self.client is not None:
+            state = "stuck"
+        elif self.link == "discovering":
+            state = "searching"
+        elif (self.link == "discovered" and not self.devices) or (self.link == "failed" and self.unanswered):
+            state = "none_found"
+        elif self.recovering and self.desired:
+            state = "reconnecting"
+        elif self.link in ("connecting", "subscribing", "reconnecting"):
+            state = "connecting"
+        else:
+            state = {"subscribed": "connected", "failed": "failed"}.get(self.link, "idle")
+        return state, self.reason if state == "failed" else None
 
     def status(self) -> dict[str, Any]:
         duration = (

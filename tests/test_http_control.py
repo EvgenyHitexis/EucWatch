@@ -89,7 +89,7 @@ class ControlHTTPTests(unittest.IsolatedAsyncioTestCase):
             clock.advance(.1); wheel.emit(settings_frame())
             self.assertIsNone(app.view()['confirmed_preset'])
             clock.advance(.1); wheel.emit(settings_frame())
-            self.assertEqual(app.view()['confirmed_preset']['name'], 'Road')
+            self.assertEqual(app.view()['confirmed_preset'], 1)
             await action('button_down', identity='horn-once')
             await action('button_down', identity='horn-once')
             await action('button_up')

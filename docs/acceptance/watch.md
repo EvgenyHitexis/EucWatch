@@ -115,7 +115,8 @@ ships the new module.
 
 Parity change (#55, #56 review): the laptop alert editor now follows the
 watch's rules, and the shared trace has no laptop exceptions. Set value refuses
-an entry above the alert's limit, or a lone '.', with "Threshold outside
+an entry above the alert's limit, or a lone '.' (also as the '0.' a first point
+shows, #84), with "Threshold outside
 supported range" and keeps the entry open; the laptop used to accept it and
 refuse at Save. Every accepted editor action clears the explanation, opening
 the keypad included; a refused one leaves it. Keypad Cancel needs no open

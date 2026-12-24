@@ -13,7 +13,7 @@ The 240×240 layouts use these touch areas:
 
 | Control | Dimensions in display pixels |
 | --- | --- |
-| Laptop Settings rows | 216×56 |
+| Laptop Settings rows | 216×44 |
 | Watch Settings rows, including its Connect wheel row | 216×44 |
 | Preset selection rows | 216×44 |
 | Preset field value | 216×112; dip value 216×60 with a separate 216×44 inclusion control |

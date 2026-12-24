@@ -1,4 +1,7 @@
-/** Watch-sized inputs shared by staging flows; completion is an explicit action. */
+/** The watch's Preset screens: what the Canvas writes in the slots and says about them. */
+import { watchSlots, watchTargets, white, type Painter, type Slot } from './watch-layout';
+import type { View } from './watch-screen';
+
 export interface Preset {
   id: number;
   name: string;
@@ -37,76 +40,79 @@ export interface WatchPresetView {
   preset_entry_notice: string;
   preset_attempt: PresetOperation | null;
   config: { presets: Preset[] };
-  persistence_error: string | null;
+  watch_persistence_error: string | null;
 }
 type Field = 'name' | 'pedal_sensitivity' | 'dynamic_assist' | 'pedal_dip_compensation';
 
-type Target = { x: number; y: number; width: number; height: number; label: string; action: string; payload?: Record<string, unknown> };
+// Why saved settings could not be read, where watch/configuration.js and watch/store.js word it differently.
+const watchReasons: Record<string, string> = {
+  'A complete configuration is required': 'Invalid or unsupported configuration',
+  'Unsupported configuration version; review required': 'Invalid or unsupported configuration',
+  'Invalid configuration revision': 'Invalid or unsupported configuration',
+  'Preset slot identity must be 1 through 4 in order': 'Invalid fixed preset slot',
+  'Preset configured state must be explicit': 'Invalid fixed preset slot',
+  'Configured preset with explicit dip inclusion is required': 'Explicit dip inclusion required',
+  'Configuration exceeds the supported size': 'Saved configuration exceeds supported size',
+};
+// The watch names the kind of error first. A JSON parser words a cut-off file its own way, so those words stay.
+function watchReason(reason: string): string {
+  if (/ \(char \d+\)$/.test(reason)) return `SyntaxError: ${reason}`;
+  return `Error: ${/ must be a whole percentage /.test(reason) ? 'Invalid preset percentage' : watchReasons[reason] ?? reason}`;
+}
+// The Application words some reasons differently from the watch (a load or long save failure, an en dash in a
+// range): these are drawn as the watch draws them.
+export const drawn = (reason: string) => reason
+  .replace(/^Recovered last-known-good configuration: \[Errno 2\].*/, 'Recovered previous good configuration: active copy missing')
+  .replace(/^Recovered last-known-good configuration: (.*)/, (_, why) => `Recovered previous good configuration: ${watchReason(why)}`)
+  .replace(/^Saved configuration requires review: (.*)/, (_, why) => `Saved configuration requires review: ${watchReason(why)}`)
+  .replace('Configuration save failed: ', 'Save failed: ').replace(/\u2013/g, '-');
 
-export class WatchPresets {
-  constructor(private ctx: CanvasRenderingContext2D, private canvas: HTMLCanvasElement,
-              private enqueue: (action: string, payload?: Record<string, unknown>) => Promise<unknown>) {}
-  private text(value: string, x: number, y: number, size = 14, width = 216): void {
-    this.ctx.fillStyle = '#ffffff'; this.ctx.font = `${size}px sans-serif`;
-    this.ctx.textAlign = 'center'; this.ctx.fillText(value, x, y, width);
+// Wrapped at spaces into at most count lines of at most width characters, as watch/render.js does.
+export function wrapLines(value: string, width: number, count: number): string[] {
+  const lines: string[] = [];
+  while (value && lines.length < count) {
+    let cut = value.length <= width ? value.length : value.lastIndexOf(' ', width);
+    if (cut <= 0) cut = width;
+    lines.push(value.slice(0, cut));
+    value = value.slice(cut).replace(/^ +/, '');
   }
-  // Drawing and hit testing consume the same rectangles, including the gaps.
-  private targets(view: WatchPresetView): Target[] {
-    const button = (label: string, x: number, y: number, width: number, height: number, action: string, payload?: Record<string, unknown>): Target => ({label, x, y, width, height, action, payload});
-    if (view.screen === 'preset_slots') return view.config.presets.map((slot, index) => button(`${slot.id} · ${slot.name}`, 12, 32 + index * 50, 216, 44, 'preset_begin', {slot: slot.id}));
-    if (!view.preset_draft) return [];
-    const draft = view.preset_draft, input = view.preset_input, page = view.preset_page, field = view.preset_fields[page];
-    const rows: Target[] = [];
-    if (input) {
-      const isNameEntry = input.field === 'name';
-      view.preset_keys.forEach((key, index) => rows.push(button(key,
-        12 + index % (isNameEntry ? 4 : 3) * (isNameEntry ? 56 : 74),
-        (isNameEntry ? 44 : 52) + Math.floor(index / (isNameEntry ? 4 : 3)) * (isNameEntry ? 38 : 35),
-        isNameEntry ? 48 : 68, 32, 'preset_input_key', {key})));
-      if (isNameEntry) {
-        ['a/A', 'Space', 'Clear', '<', `${input.letters + 1}/3`].forEach((key, index) => rows.push(button(key, 12 + index * 44, 158, 40, 32,
-          index === 4 ? 'preset_input_page' : 'preset_input_key', index === 4 ? {delta: 1} : {key: key === 'Space' ? ' ' : key})));
-      } else if (field === 'pedal_dip_compensation') rows.push(button(draft.dip_included ? 'Included' : 'Omitted', 144, 4, 84, 40, 'preset_include_dip', {included: !draft.dip_included}));
-    } else {
-      rows.push(button('‹', 8, 4, 48, 40, 'preset_page', {page: view.preset_previous_page}), button('›', 184, 4, 48, 40, 'preset_page', {page: view.preset_next_page}));
-      rows.push(button(String(draft[field]), 12, 72, 216, field === 'pedal_dip_compensation' ? 60 : 112, 'preset_input_begin'));
-      if (field === 'pedal_dip_compensation') rows.push(button(draft.dip_included ? 'Dip included' : 'Dip omitted', 12, 140, 216, 44, 'preset_include_dip', {included: !draft.dip_included}));
+  return lines;
+}
+// Returns how many lines the value took.
+function putWrapped(painter: Painter, value: string, lines: Slot[]): number {
+  const shown = wrapLines(value, lines[0].chars!, lines.length);
+  shown.forEach((line, index) => painter.put(line, lines[index]));
+  return shown.length;
+}
+
+export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): string[] {
+  if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return [];
+  watchTargets(view).forEach(target => painter.button(target));
+  const slots = watchSlots(view);
+  if (view.screen === 'preset_slots') {
+    const notice = view.watch_persistence_error || error;
+    if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
+    else painter.put('PRESETS', slots.title);
+    canvas.setAttribute('aria-label', `Settings Presets. ${view.config.presets.map(slot => `Slot ${slot.id}: ${slot.name}, configured`).join('; ')}. Swipe up to Settings. ${notice}`);
+    return [notice];
+  }
+  const draft = view.preset_draft!, page = view.preset_page, field = view.preset_fields[page], input = view.preset_input, labels = view.preset_labels;
+  const notice = !available ? 'Application unavailable' : view.preset_notice || error;
+  if (input) {
+    const used = notice ? putWrapped(painter, drawn(!available ? notice : view.preset_entry_notice || error), slots.notice as Slot[]) : 0;
+    if (!notice) painter.put(field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page], slots.label);
+    const { value_below_notice: below } = slots as unknown as { value_below_notice: Slot };
+    const value = used > 3 ? below : notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
+    painter.put(typed, value, white, painter.fitted(typed, value.size, value.rect[2] - value.rect[0]));
+  } else {
+    if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
+    else {
+      const lines = slots.heading, split = lines[0].chars ?? labels[page].length;
+      painter.put(labels[page].slice(0, split), lines[0]);
+      painter.put(labels[page].slice(split), lines[1]);
     }
-    return rows.concat([button('Cancel', 12, 196, 104, 40, input ? 'preset_input_cancel' : 'preset_cancel'), button(input ? 'OK' : 'Save', 124, 196, 104, 40, input ? 'preset_input_accept' : 'preset_save')]);
+    painter.put(`SLOT ${draft.id} - ${page + 1}/4`, slots.position);
   }
-  render(view: WatchPresetView, error: string, available: boolean): boolean {
-    if (!['preset_slots', 'preset_editor'].includes(view.screen)) return false;
-    if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return false;
-    this.targets(view).forEach(target => {
-      this.ctx.strokeStyle = '#ffffff'; this.ctx.strokeRect(target.x, target.y, target.width, target.height);
-      this.text(target.label, target.x + target.width / 2, target.y + target.height / 2 + 5, target.width <= 48 ? 12 : target.action === 'preset_input_begin' ? 22 : 16, target.width - 8);
-    });
-    if (view.screen === 'preset_slots') {
-      const notice = view.persistence_error || error;
-      this.text(notice ? notice.slice(0, 38) : 'PRESETS', 120, 21, notice ? 11 : 15);
-      this.canvas.setAttribute('aria-label', `Settings Presets. ${view.config.presets.map(slot => `Slot ${slot.id}: ${slot.name}, configured`).join('; ')}. Swipe up to Settings. ${notice}`);
-      return true;
-    }
-    const draft = view.preset_draft!, page = view.preset_page, field = view.preset_fields[page], input = view.preset_input, labels = view.preset_labels;
-    const notice = !available ? 'Application unavailable' : view.preset_notice || error;
-    if (input) {
-      const dip = field === 'pedal_dip_compensation', center = dip ? 74 : 120, width = dip ? 124 : 216;
-      if (notice) {
-        const reason = !available ? notice : view.preset_entry_notice || error, length = dip ? 24 : 38;
-        this.text(reason.slice(0, length), center, 11, 10, width); this.text(reason.slice(length, length * 2), center, 23, 10, width);
-      } else this.text(dip ? 'Pedal dip %' : labels[page], center, 14, 12, width);
-      this.text(input.text || '—', center, notice ? 42 : 38, notice ? 16 : 20, width);
-    } else {
-      const heading = notice || labels[page], split = notice ? 23 : field === 'pedal_dip_compensation' ? 9 : heading.length;
-      this.text(heading.slice(0, split), 120, 20, notice ? 10 : 12, 120);
-      this.text(heading.slice(split, notice ? split * 2 : undefined), 120, 35, notice ? 10 : 12, 120);
-      this.text(`SLOT ${draft.id} · ${page + 1}/4`, 120, 61, 12);
-    }
-    this.canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${labels[page]}: ${draft[field]}. ${input ? `${field} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.` : 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.'} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);
-    return true;
-  }
-  tap(view: WatchPresetView, x: number, y: number): void {
-    const target = this.targets(view).find(t => x >= t.x && x <= t.x + t.width && y >= t.y && y <= t.y + t.height);
-    if (target) void this.enqueue(target.action, {editor_id: view.preset_editor?.id, entry_id: view.preset_input?.id, ...target.payload});
-  }
+  canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${labels[page]}: ${draft[field]}. ${input ? `${field} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.` : 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.'} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);
+  return [labels[page], notice];
 }

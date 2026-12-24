@@ -1,0 +1,39 @@
+{
+  "fields": ["rejected", "config.alerts", "config.revision", "alerts_draft", "fresh", "vibration.events", "vibration.current", "vibration.queued"],
+  "normalize": ["rounded_numbers", "new_vibration_events"],
+  "frames": {
+    "riding": {"voltage": 135, "speed": 25, "pwm": 45},
+    "slower": {"voltage": 140, "speed": 18, "pwm": 37}
+  },
+  "steps": [
+    {"at": 0, "action": "alert_test", "payload": {"alert": "battery"}},
+    {"at": 0, "action": "alert_test", "payload": {"alert": "speed"}},
+    {"at": 0, "action": "alert_test", "payload": {"alert": "pwm"}},
+    {"at": 0, "action": "alert_test", "payload": {"alert": "lost"}},
+    {"from": 0.05, "to": 2},
+    {"at": 2.1, "action": "connect"},
+    {"at": 2.1, "raw": "riding"},
+    {"at": 2.1, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
+    {"at": 2.1, "action": "alerts_begin"},
+    {"at": 2.1, "action": "alerts_update", "payload": {"alert": "pwm", "enabled": true, "threshold": 40}},
+    {"at": 2.1, "action": "alerts_update", "payload": {"alert": "speed", "enabled": true, "threshold": 20}},
+    {"at": 2.1, "action": "alerts_update", "payload": {"alert": "battery", "enabled": true, "threshold": 60}},
+    {"at": 2.1, "action": "alerts_save"},
+    {"from": 2.15, "to": 7.1, "raw": "riding"},
+    {"at": 7.15, "action": "disconnect"},
+    {"from": 7.2, "to": 7.5},
+    {"at": 7.6, "action": "connect"},
+    {"at": 7.6, "raw": "slower"},
+    {"from": 7.65, "to": 12.6, "raw": "slower"},
+    {"at": 12.65, "raw": "riding"},
+    {"at": 12.7, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
+    {"at": 12.7, "action": "alerts_begin"},
+    {"at": 12.7, "action": "alerts_update", "payload": {"alert": "pwm", "threshold": null}},
+    {"at": 12.7, "action": "alerts_save"},
+    {"at": 12.7, "action": "alerts_cancel"},
+    {"at": 12.8, "action": "alerts_begin"},
+    {"at": 12.8, "action": "alerts_update", "payload": {"alert": "speed", "threshold": 100}},
+    {"at": 12.8, "action": "swipe", "payload": {"direction": "right"}},
+    {"at": 13, "restart": true}
+  ]
+}

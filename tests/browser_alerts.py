@@ -94,8 +94,8 @@ async def exercise(page, app, clock):
     await label('Alert editor 1 of 4')
     await tap(120, 135)
     await label('Watch threshold keypad.')
-    await tap(49, 140)  # Unsaved 707 is discarded by keypad Cancel.
-    await label('threshold 707 %')
+    await tap(49, 140)  # The first digit replaces the 70 shown; keypad Cancel discards it.
+    await label('threshold 7 %')
     await tap(64, 217)
     await label('Alert editor 1 of 4')
     assert app.view()['alerts_draft']['pwm']['threshold'] == 70
@@ -138,32 +138,32 @@ async def exercise(page, app, clock):
     # The longest alert name wraps to a third line under its title. Not part of the recorded #31 inputs.
     await page.pointer((120, 10), (120, 110))
     await label('Settings.')
-    await page.tap(120, 140)
+    await page.tap_target(app.view(), 'Vibration alerts')
     await label('Alert editor 1 of 4')
     for number in (2, 3):
-        await page.tap(208, 22)
+        await page.tap_target(app.view(), '>')
         await label(f'Alert editor {number} of 4')
-    await page.tap(120, 88)
+    await page.tap_target(app.view(), 'Disabled')
     await label('; enabled;')
-    await page.tap(176, 217)
+    await page.tap_target(app.view(), 'Save')
     await label('Error:')
     await heading(page, ['Low wheel battery', 'A threshold is required', 'to enable Low wheel', 'battery'])
     await snapshot('alerts-validation-battery', 'Error: A threshold is required to enable Low wheel battery')
     # A refused Set value keeps the alert's name above "Invalid threshold" and the entry, as the watch draws them
     # (watch/tests/alerts-runtime.cjs). Not part of the recorded #31 inputs either.
-    await page.tap(120, 120)
+    await page.tap_target(app.view(), 'Not set')
     await label('Watch threshold keypad.')
-    for x, y in ((46, 68), (120, 173), (46, 68)):  # 1, 0, 1
-        await page.tap(x, y)
+    for key in ('1', '0', '1'):
+        await page.tap_target(app.view(), key)
     await label('threshold 101 %')
-    await page.tap(176, 217)
+    await page.tap_target(app.view(), 'Set value')
     await label('Error: Invalid threshold')
     await heading(page, ['Low wheel battery', 'Invalid threshold', '101 %'])
     await snapshot('alert-keypad-invalid', 'Error: Invalid threshold')
     assert app.view()['alerts_draft']['battery'] == {'enabled': True, 'threshold': None}
-    await page.tap(64, 217)  # Keypad Cancel, then the alert editor's Cancel.
+    await page.tap_target(app.view(), 'Cancel')  # Keypad Cancel, then the alert editor's Cancel.
     await label('Alert editor 3 of 4')
-    await page.tap(64, 217)
+    await page.tap_target(app.view(), 'Cancel')
     await label('Settings.')
     assert app.view()['config'] == expected
     await page.pointer((120, 215), (120, 20))

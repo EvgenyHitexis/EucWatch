@@ -1,0 +1,20 @@
+{
+  "fields": ["dashboard.speed", "preset_attempt.status", "preset_attempt.pending", "preset_attempt.fields", "confirmed_preset", "preset_message"],
+  "presets": [
+    {"id": 1, "name": "Road", "configured": true, "pedal_sensitivity": 31, "dynamic_assist": 26, "pedal_dip_compensation": 0, "dip_included": false}
+  ],
+  "frames": {
+    "before": {"speed": 25, "settings": {"pedal_sensitivity": 30, "dynamic_assist": 25, "pedal_dip_compensation": 10}},
+    "road": {"speed": 25, "settings": {"pedal_sensitivity": 31, "dynamic_assist": 26, "pedal_dip_compensation": 10}}
+  },
+  "steps": [
+    {"at": 0, "action": "connect"},
+    {"at": 0, "raw": "before"},
+    {"at": 0, "tick": true, "action": "preset_apply", "payload": {"slot": 1}},
+    {"at": 0.1, "tick": true, "action": "command_result", "payload": {"write": 0, "success": true}},
+    {"at": 0.2, "tick": true, "raw": "road"},
+    {"at": 0.3, "tick": true, "raw": "road"},
+    {"at": 0.4, "tick": true, "action": "command_result", "payload": {"write": 1, "success": false, "error": "Controlled rejection"}},
+    {"at": 0.5, "tick": true, "raw": "road"}
+  ]
+}

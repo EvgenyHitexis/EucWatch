@@ -9,13 +9,15 @@ exports.entryLength=8;
    editors share. Comments stay outside the function: Espruino keeps function text in RAM.
    - open(alerts) starts a draft of those alerts on page 0; close() discards the draft and the entry; editing() and
      entryOpen() say whether a draft and a threshold entry are open without copying them, so the core picks its screen.
+   - A threshold entry opens on the present threshold, which the first digit or point ('0.') replaces.
+     Set value refuses a point with no digit typed ('.' or '0.').
    - action(name,payload,config): one name from exports.actions. A refused action throws; a refused Save or Set value
      also sets the reason. Every other accepted action clears the reason; an accepted Save leaves it to the caller's
      close(). Returns null, {leave:true} for Cancel, or {save:proposed}, the validated replacement configuration, for
      the caller to persist.
    - view(): the alert draft, the alert page, the threshold entry ({alert,text} or null) and the reason. */
 exports.create=function(reason){
-  var draft=null,page=0,entry=null,definitions=configuration.alertDefinitions;
+  var draft=null,page=0,entry=null,untouched=false,definitions=configuration.alertDefinitions;
   if(!reason){var text='';reason={get:function(){return text;},set:function(value){text=value;}};}
   function measured(name){return Object.prototype.hasOwnProperty.call(definitions,name)&&definitions[name].limit!==null;}
   function update(payload){
@@ -39,12 +41,15 @@ exports.create=function(reason){
   function key(value){
     if(!entry)throw new Error('No threshold entry is open');
     if(value==='backspace')entry.text=entry.text.slice(0,-1);
-    else if(typeof value==='string'&&/^[0-9.]$/.test(value)){if(entry.text.length<exports.entryLength&&(value!=='.'||entry.text.indexOf('.')<0))entry.text+=value;}
-    else throw new Error('Invalid threshold key');
+    else if(typeof value==='string'&&/^[0-9.]$/.test(value)){
+      if(untouched)entry.text=value==='.'?'0':'';
+      if(entry.text.length<exports.entryLength&&(value!=='.'||entry.text.indexOf('.')<0))entry.text+=value;
+    }else throw new Error('Invalid threshold key');
+    untouched=false;
   }
   function done(){
     if(!entry||!draft)throw new Error('No threshold entry is open');
-    var number=entry.text===''?null:Number(entry.text);
+    var number=entry.text===''?null:entry.text==='0.'?NaN:Number(entry.text);
     if(number!==null&&(!isFinite(number)||number<0||number>definitions[entry.alert].limit)){reason.set('Threshold outside supported range');throw new Error(reason.get());}
     draft[entry.alert].threshold=number;entry=null;
   }
@@ -58,14 +63,14 @@ exports.create=function(reason){
     }else if(name==='alerts_adjust')adjust(payload.alert,payload.delta);
     else if(name==='threshold_begin'){
       if(!draft||!measured(payload.alert))throw new Error('Select a measurement alert threshold');
-      entry={alert:payload.alert,text:draft[payload.alert].threshold===null?'':String(draft[payload.alert].threshold)};
+      entry={alert:payload.alert,text:draft[payload.alert].threshold===null?'':String(draft[payload.alert].threshold)};untouched=true;
     }else if(name==='threshold_key')key(payload.key);
     else if(name==='threshold_done')done();
     else if(name==='threshold_cancel')entry=null;
     reason.set('');
     return null;
   }
-  function close(){draft=null;entry=null;reason.set('');}
+  function close(){draft=null;page=0;entry=null;reason.set('');}
   return {
     open:function(alerts){draft=configuration.copy(alerts);page=0;entry=null;reason.set('');},
     close:close,

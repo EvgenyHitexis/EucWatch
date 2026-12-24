@@ -15,7 +15,7 @@ async def run():
         assert horn_requests(behavior)==before_horn+1
         await page.pointer((120,10),(120,110))
         await page.screen('settings')
-        await page.tap(120,100)
+        await page.tap_target(behavior.view(), 'Sleep screen')
         await page.wait("document.querySelector('#watch').dataset.awake==='false'")
         await page.press_button()
         await page.wait("document.querySelector('#watch').dataset.awake==='true'")

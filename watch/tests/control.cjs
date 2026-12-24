@@ -1,7 +1,7 @@
 // Actual watch App input/raw-parser/output seam. All radio/time/storage controlled.
 const assert=require('node:assert/strict');
 const child=require('node:child_process');
-const {environment,flush,frame,evidence,drawnText,repo,repoPath,python}=require('./harness.cjs');
+const {environment,flush,frame,evidence,drawnText,repo,repoPath,python,at}=require('./harness.cjs');
 const record={issue:34,provenance:'Original production ES5 watch modules in Node VM; controlled clock/store/NRF, synthetic settings and movement derived from the sanitized WheelLog fixture; no physical operations',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',hardware_acceptance:'Pending owner-authorized actual-device controls, BLE writes, audible horn and recovery coexistence; #9/#31 remain open'};
 // Moving at 25 km/h and reporting the Road preset's settings, unless a step reports others.
 const road={speed:25,settings:{pedal_sensitivity:31,dynamic_assist:26,pedal_dip_compensation:10}};
@@ -17,8 +17,8 @@ function scenario(extra={},env=environment()){
 function testMoving(){const moving=scenario();moving.app.action('swipe',{direction:'left'});
 assert.equal(moving.app.view().presets.length,4);
 const controls=moving.env.require('sw-controls');assert.equal(controls.targets(moving.app.view()).length,4);
-assert.equal(controls.hit(moving.app.view(),175,79).action,'preset_apply','configured default is available');
-const tap=controls.hit(moving.app.view(),61,79);assert.equal(tap.action,'preset_apply');
+assert.equal(controls.hit(moving.app.view(),...at(moving.app.view(),moving.app.view().presets[1].name,{payload:{slot:2}})).action,'preset_apply','configured default is available');
+const tap=controls.hit(moving.app.view(),...at(moving.app.view(),'Road',{payload:{slot:1}}));assert.equal(tap.action,'preset_apply');
 let state=moving.app.action(tap.action,tap.payload);
 assert.equal(state.screen,'dashboard');assert.equal(state.preset_attempt.pending,true);assert.match(state.feedback,/Road.*Applying/);
 const drawn=drawnText(moving.env,state);
@@ -29,7 +29,7 @@ moving.result(moving.writes[0]);assert.equal(moving.writes.length,2);assert.equa
 moving.result(moving.writes[1]);assert.equal(moving.app.view().preset_attempt.status,'confirming');
 assert.equal(moving.writes.length,2,'omitted dip produces no write');
 moving.at(.1);moving.receive();assert.equal(moving.app.view().confirmed_preset,null);
-moving.at(.2);moving.receive();assert.equal(moving.app.view().confirmed_preset.name,'Road');
+moving.at(.2);moving.receive();assert.equal(moving.app.view().confirmed_preset,1);
 assert.equal(moving.app.view().preset_attempt.status,'Confirmed');
 assert.deepEqual(Array.from(moving.app.view().preset_attempt.readbacks||[]),[.1,.2],'retain temporal readback provenance');
 console.log('watch one-tap moving preset, serial omitted-dip submission and two-frame confirmation: passed');
@@ -94,7 +94,7 @@ function testLaptopParity(){
   [{at:0,action:'preset_apply',slot:1},{at:.1,result:0},{at:.2,raw:frame(road).toString('hex')},{at:.3,raw:frame(road).toString('hex')},{at:.4,result:1,success:false},{at:.5,raw:frame(road).toString('hex')}],
   [{at:0,action:'preset_apply',slot:1},{at:1.1,raw:frame(road).toString('hex')},{at:1.2,result:0}],
  ];
- function normalized(state){const a=state.preset_attempt;return{speed:state.dashboard.speed,status:a?a.status:null,pending:a?a.pending:false,fields:a?a.fields:null,confirmed:state.confirmed_preset?state.confirmed_preset.name:null};}
+ function normalized(state){const a=state.preset_attempt;return{speed:state.dashboard.speed,status:a?a.status:null,pending:a?a.pending:false,fields:a?a.fields:null,confirmed:state.confirmed_preset};}
  const observed=traces.map(steps=>{const test=scenario();return steps.map(step=>{test.at(step.at);if(step.raw)test.app.receive(test.app.view().session,Buffer.from(step.raw,'hex'));else if(step.result!==undefined)test.result(test.writes[step.result],step.success!==false,'Controlled rejection');else test.app.action(step.action,{slot:step.slot});return normalized(test.app.view());});});
  const script=String.raw`
 import json,sys,zlib
@@ -112,7 +112,7 @@ for steps in data['traces']:
   elif 'result' in step:
    row=writes[step['result']];app.action('command_result',attempt=row['attempt'],session=row['session'],index=row['index'],success=step.get('success',True),error='Controlled rejection')
   else:app.action(step['action'],slot=step['slot'])
-  state=app.view();a=state['preset_attempt'];output.append({'speed':state['dashboard']['speed'],'status':a['status'] if a else None,'pending':a['pending'] if a else False,'fields':a['fields'] if a else None,'confirmed':state['confirmed_preset']['name'] if state['confirmed_preset'] else None})
+  state=app.view();a=state['preset_attempt'];output.append({'speed':state['dashboard']['speed'],'status':a['status'] if a else None,'pending':a['pending'] if a else False,'fields':a['fields'] if a else None,'confirmed':state['confirmed_preset']})
  observed.append(output)
 print(json.dumps(observed))
 `;
@@ -128,7 +128,7 @@ async function testWriter(){
  function emit(settings){env.notification(frame(reporting(settings)));}
  emit();test.app.action('preset_apply',{slot:1});await settle();
  assert.deepEqual(written().map(bytes=>bytes.length),[15,20,11]);assert.equal(test.app.view().preset_attempt.status,'confirming');
- env.setTime(100);emit();env.setTime(200);emit();assert.equal(test.app.view().confirmed_preset.name,'Road');
+ env.setTime(100);emit();env.setTime(200);emit();assert.equal(test.app.view().confirmed_preset,1);
  test.app.action('button_down');await settle();test.app.action('button_up');assert.equal(env.bleWrites.at(-1),'4c6b41700e0080808001ca87e66f');assert.equal(test.app.view().horn_feedback.message,'Horn request sent');
  characteristic.properties.writeWithoutResponse=false;test.app.action('button_down');await settle();test.app.action('button_up');assert.match(test.app.view().horn_feedback.message,/write-without-response/);assert.equal(env.bleWrites.length,4);
  characteristic.properties.writeWithoutResponse=true;const config=test.app.view().config;config.presets[0].pedal_dip_compensation=11;config.presets[0].dip_included=true;test.store.save(config);test.app.action('configuration_reload');env.writeFailure(7);test.app.action('preset_apply',{slot:1});await settle();

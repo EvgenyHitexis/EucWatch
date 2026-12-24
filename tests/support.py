@@ -181,6 +181,18 @@ def edit(app, action, **payload):
     return app.action(action, editor_id=request['id'] if request else -1, **payload)
 
 
+# The watch's layout
+
+# The centre of the target called name on the laptop view's screen, as watch/controls.js lays out the laptop's
+# watch; payload, e.g. {'slot': 2}, tells targets of one name apart. The laptop view keeps its presets under config.
+def target_centre(view, name, payload=None):
+    state = {'devices': [], 'presets': view.get('config', {}).get('presets'), **view}
+    script = ("const {state,name,payload}=JSON.parse(require('fs').readFileSync(0));"
+              "console.log(JSON.stringify(require('./watch/tests/harness.cjs').at(state,name,{laptop:true,payload})))")
+    return json.loads(subprocess.check_output(['node', '-e', script], cwd=ROOT, text=True,
+                                              input=json.dumps({'state': state, 'name': name, 'payload': payload})))
+
+
 # Chrome DevTools Protocol driver
 
 def label_shows(label, text):
@@ -276,6 +288,9 @@ class Page:
 
     async def tap(self, x, y):
         await self.pointer((x, y), (x, y))
+
+    async def tap_target(self, view, name, payload=None):
+        await self.tap(*target_centre(view, name, payload))
 
     async def press_button(self):
         """Press and release the watch's physical button."""
@@ -507,11 +522,11 @@ async def advance(page, app, seconds):
     await page.wait(f"Number(document.querySelector('#watch').dataset.elapsed)>={elapsed+seconds-.00001}")
 
 
-async def select_second_preset(page):
+async def select_second_preset(page, app):
     """Swipe to the Preset menu and tap Preset slot 2."""
     await page.pointer((215, 120), (20, 120))
     await page.screen('presets')
-    await page.tap(177, 80)
+    await page.tap_target(app.view(), app.view()['config']['presets'][1]['name'])
 
 
 def save_ab_2(app):

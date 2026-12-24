@@ -31,11 +31,19 @@ The preset editor and the preset value editor have distinct completion controls.
 - A value's starting point is its current value in the draft, including a value
   accepted earlier in the same editing session. Cancelling a later entry must
   preserve that earlier accepted value and edits to other fields.
+- A number keypad opens showing that value, and the first digit replaces it;
+  later digits add to it. Del removes the last character, also of the value
+  first shown, and digits pressed after it are added to what is left. Clear
+  empties the entry. Name entry adds to the present name. The key that removes a
+  character reads Del on every keypad. (#101; the alert threshold keypad follows
+  the same rule, and its point gives `0.` when it is pressed first.)
+- A refusal's reason breaks between words over several lines.
 - Invalid name or percentage input keeps the keypad open with its text and a
   visible reason. Existing name and whole-percentage 0–100 validation applies.
 - Swipe up from the keypad performs value-entry Cancel. Swipe up from a field
   display performs whole-preset Cancel. Higher-level upward navigation remains
-  preset selection → Settings → riding dashboard.
+  preset selection → Settings → riding dashboard. A swipe up also leaves the
+  riding preset menu, as the swipe right does (#101).
 - While the keypad is open, left/right swipes do not change fields or accept or
   discard text. After OK/Cancel closes it, left/right navigation wraps through
   Name, Pedal sensitivity, Dynamic assist and Pedal dip compensation as before.

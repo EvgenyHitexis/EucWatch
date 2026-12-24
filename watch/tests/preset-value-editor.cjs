@@ -1,10 +1,11 @@
 // Value-entry completion through production touch, Graphics and native Storage.
 const assert=require('node:assert/strict');
-const {environment,dispatchRecordedInput,evidence,laptopTrace,plain,readJson,sha256}=require('./harness.cjs');
+const {environment,dispatchRecordedInput,evidence,laptopTrace,plain,readJson,sha256,at}=require('./harness.cjs');
 const env=environment(),running=env.start();
 let now=200;env.advance(now);
-function tap(x,y){env.touch(5,x,y);env.advance(now+=200);return running.core.view();}
-env.touch(0,120,10);env.touch(1,120,110);tap(120,196);tap(80,143);
+// tap('Name') touches the target of that name; tap(x,y) a point, for the boundary and gap checks.
+function tap(x,y){env.touch(5,...(y===undefined?at(running.core.view(),x):[x,y]));env.advance(now+=200);return running.core.view();}
+env.touch(0,120,10);env.touch(1,120,110);tap('Presets');tap('3 Road');
 const initial=plain(running.core.view().config),writes=env.storageEffects.length;
 // The lower part of the enlarged value button opens entry; the footer gap is inert.
 tap(120,125);
@@ -13,36 +14,36 @@ tap(120,216);
 assert.equal(running.core.view().preset_input.field,'name');
 tap(20,205);
 assert.equal(running.core.view().preset_input,null);
-tap(120,80);tap(120,174);tap(49,73);
-let state=tap(176,226);
+tap('Road');tap('Clear');tap('A');
+let state=tap('OK');
 assert.equal(state.screen,'preset_editor');
 assert.equal(state.preset_input,null);
 assert.equal(state.preset_draft.name,'A');
 assert.deepEqual(plain(state.config),initial);
 assert.equal(env.storageEffects.length,writes,'OK never writes Storage');
 assert.ok(env.context.graphics.ops.some(op=>op.kind==='text'&&op.value==='Save'));
-tap(220,20);tap(120,80);tap(49,166);tap(49,104);tap(119,166); // 40.
-state=tap(64,226);
+tap('>');tap('30');tap('Clear');tap('4');tap('0'); // 40.
+state=tap('Cancel');
 assert.equal(state.preset_draft.pedal_sensitivity,30);
 assert.equal(state.preset_draft.name,'A');
 assert.equal(state.preset_input,null);
-tap(120,80);tap(49,166);tap(49,73);tap(119,166);tap(49,73); // 101.
-state=tap(176,226);
+tap('30');tap('Clear');tap('1');tap('0');tap('1'); // 101.
+state=tap('OK');
 assert.equal(state.preset_input.text,'101');
 assert.match(state.preset_editor.reason,/whole percentage/);
 assert.ok(env.context.graphics.ops.some(op=>op.kind==='text'&&op.value==='101'),'invalid text remains visible beside its reason');
 // A captured touch target from a completed entry cannot act on its successor.
 const stale={editor_id:state.preset_editor.id,entry_id:state.preset_input.id};
-tap(64,226);tap(120,80);
+tap('Cancel');tap('30');
 const later=plain(running.core.view());
 for(const [action,payload] of [['preset_input_accept',{}],['preset_input_cancel',{}],['preset_input_key',{key:'Clear'}],['preset_input_page',{delta:1}],['swipe',{direction:'up'}],['preset_page',{page:2}],['preset_save',{}],['preset_cancel',{}]]){
   assert.throws(()=>running.core.action(action,{...stale,...payload}),/changed/);
   assert.deepEqual(plain(running.core.view().preset_input),later.preset_input);
   assert.deepEqual(plain(running.core.view().preset_draft),later.preset_draft);
 }
-tap(64,226);
+tap('Cancel');
 assert.throws(()=>running.core.action('swipe',{...stale,direction:'up'}),/changed/);
-tap(64,226);tap(80,187);tap(120,80);
+tap('Cancel');tap('4 Drag');tap('Drag');
 assert.throws(()=>running.core.action('preset_input_accept',stale),/changed/);
 assert.equal(env.bleWrites.length,0);
 running.stop();

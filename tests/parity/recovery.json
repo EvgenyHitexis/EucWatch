@@ -1,0 +1,18 @@
+{
+  "fields": ["recovery", "awake", "screen", "feedback", "horn_feedback.message"],
+  "frames": {
+    "moving": {"voltage": 135, "speed": 25, "pwm": 45}
+  },
+  "steps": [
+    {"at": 0, "action": "connect"},
+    {"at": 0, "raw": "moving"},
+    {"at": 0, "action": "swipe", "payload": {"direction": "left"}},
+    {"at": 0, "action": "button_down"},
+    {"at": 29.9, "tick": true},
+    {"at": 30, "tick": true},
+    {"at": 31, "action": "button_up"},
+    {"at": 31, "action": "swipe", "payload": {"direction": "right"}},
+    {"at": 32, "raw": "moving"},
+    {"at": 32, "action": "button_down"}
+  ]
+}

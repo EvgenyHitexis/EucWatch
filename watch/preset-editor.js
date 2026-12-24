@@ -15,7 +15,7 @@ exports.validateValue=function(field,value){
   return value;
 };
 /* The keypad key set of a Preset value entry. */
-function keys(input){if(input.field!=='name')return ['1','2','3','4','5','6','7','8','9','Clear','0','<'];var text='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.slice(input.letters*12,input.letters*12+12);return (input.lowercase?text.toLowerCase():text).split('');}
+function keys(input){if(input.field!=='name')return ['1','2','3','4','5','6','7','8','9','Clear','0','Del'];var text='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.slice(input.letters*12,input.letters*12+12);return (input.lowercase?text.toLowerCase():text).split('');}
 exports.slot=function(slot){if(typeof slot!=='number'||Math.floor(slot)!==slot||slot<1||slot>4)throw new Error('Choose one of the four fixed preset slots');return slot;};
 exports.replacement=function(config,draft){var proposed=configuration.copy(config);proposed.presets[exports.slot(draft.id)-1]=configuration.copy(draft);proposed.revision++;return configuration.validate(proposed);};
 /* create(reason): reason is an optional {get,set} holding the editor's reason ('' when clear). The core passes the
@@ -24,12 +24,13 @@ exports.replacement=function(config,draft){var proposed=configuration.copy(confi
    - action(name,payload,editable,config): one name from exports.actions (the caller routes only those here), checked
      against the editor id, then the entry id, then editable; it clears the reason first. Returns null, {leave:true},
      {invalid:true} when Save is refused (reason set) or {save:proposed} for the caller to persist.
+   - A number entry opens on the present value, which the first digit replaces; Del and Clear edit it instead.
    - swipe(payload): left/right turn the field page unless an entry is open; up closes the entry, otherwise returns
      {leave:true}.
    - view(): the complete editor view: request (with its reason), Preset draft, field page, Preset value entry, the
      entry's keypad key set ([] without an entry) and the field pages the previous and next page controls turn to. */
 exports.create=function(reason){
-  var request=null,draft=null,page=0,input=null,nextId=1,nextEntryId=1;
+  var request=null,draft=null,page=0,input=null,nextId=1,nextEntryId=1,untouched=false;
   if(!reason){var text='';reason={get:function(){return text;},set:function(value){text=value;}};}
   function current(payload,entry){
     if(!request||typeof payload.editor_id!=='number'||payload.editor_id!==request.id)throw new Error('Preset editor changed; open a fresh editor operation');
@@ -47,10 +48,11 @@ exports.create=function(reason){
   function key(value){
     if(!input)throw new Error('No preset input is open');
     if(value==='Clear')input.text='';
-    else if(value==='<')input.text=input.text.slice(0,-1);
+    else if(value==='Del')input.text=input.text.slice(0,-1);
     else if(value==='a/A'&&input.field==='name')input.lowercase=!input.lowercase;
-    else if(typeof value==='string'&&(keys(input).indexOf(value)>=0||(value===' '&&input.field==='name'))){if(input.text.length<(input.field==='name'?24:3))input.text+=value;}
+    else if(typeof value==='string'&&(keys(input).indexOf(value)>=0||(value===' '&&input.field==='name'))){if(untouched)input.text='';if(input.text.length<(input.field==='name'?24:3))input.text+=value;}
     else throw new Error('Invalid preset input key');
+    untouched=false;
   }
   function save(config){
     try{
@@ -76,7 +78,7 @@ exports.create=function(reason){
       update({dip_included:payload.included});
     }else if(name==='preset_page')setPage(payload.page);
     else if(name==='preset_input_begin'){
-      if(!input){var field=exports.fields[page];input={id:nextEntryId++,field:field,text:String(draft[field]),letters:0,lowercase:false};}
+      if(!input){var field=exports.fields[page];input={id:nextEntryId++,field:field,text:String(draft[field]),letters:0,lowercase:false};untouched=field!=='name';}
     }else if(name==='preset_input_key')key(payload.key);
     else if(name==='preset_input_page'){
       if(input.field!=='name'||(payload.delta!==1&&payload.delta!==-1))throw new Error('Invalid name keypad page');

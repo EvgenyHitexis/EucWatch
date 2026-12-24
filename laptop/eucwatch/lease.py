@@ -3,6 +3,7 @@
 import asyncio
 import secrets
 
+from .application import Application
 from .clock import Clock
 from .recording import Replay
 
@@ -10,15 +11,8 @@ from .recording import Replay
 ABANDONED_PRESS_S = 2.0
 
 # Application actions that end the live session before they run.
-DISCONNECT_FIRST = ("simulator_start", "connect", "stop", "disconnect", "replay_start")
-
-# Transport callbacks the application accepts only from its own adapters.
-INTERNAL_ACTIONS = (
-    "live_start",
-    "live_connected",
-    "live_disconnected",
-    "command_result",
-    "horn_result",
+DISCONNECT_FIRST = tuple(
+    name for name, declared in Application.ACTIONS.items() if declared.disconnect_first
 )
 
 
@@ -32,6 +26,19 @@ class Conflict(Exception):
 
 class Refused(ValueError):
     """The Application itself refused the action, as opposed to a request the lease stopped before it."""
+
+
+class Incomplete(KeyError):
+    """The request lacks a part it cannot run without; read as text, it says which."""
+
+    def __str__(self):
+        return f"The request is missing '{self.args[0]}'"
+
+
+def _part(payload, name):
+    if name not in payload:
+        raise Incomplete(name)
+    return payload.pop(name)
 
 
 class ControllerLease:
@@ -53,6 +60,8 @@ class ControllerLease:
         self.recorder = recorder
         self.timeout = timeout
         self.result_limit = result_limit
+        # The first failure of the background work, set by the host that runs it.
+        self.background_error: str | None = None
         self._results = {}
         self._seen = set()
         self._intent_lock = asyncio.Lock()
@@ -116,19 +125,22 @@ class ControllerLease:
             "recording": None if self.recorder is None else self.recorder.status(),
             "live": self.live.status(),
             "scenario": self.scenarios.view(),
+            "background_error": self.background_error,
         }
 
     async def act(self, payload):
         """Run one browser request at most once and return the resulting snapshot."""
         self.expire()
-        controller, identity = payload.pop("controller"), payload.pop("id")
-        name = payload.pop("action")
+        controller, identity = _part(payload, "controller"), _part(payload, "id")
+        name = _part(payload, "action")
         if not isinstance(name, str) or len(name) > 64:
             raise ValueError("Application action name required")
-        if name in INTERNAL_ACTIONS:
+        declared = Application.ACTIONS.get(name)
+        if declared is not None and declared.internal:
             raise ValueError("Transport callbacks are internal application inputs")
         if (
-            controller not in self._controllers
+            not isinstance(controller, str)
+            or controller not in self._controllers
             or not isinstance(identity, str)
             or not identity
             or len(identity) > 128
@@ -144,7 +156,10 @@ class ControllerLease:
             if key in self._seen:
                 raise Conflict("Duplicate action was already processed; its response expired")
             epoch = payload.pop("epoch", None)
-            if type(epoch) is not int or epoch != self.behavior.session:
+            # The release of a held button is safe in any session; refusing it would leave the button held.
+            if name != "button_up" and (
+                type(epoch) is not int or epoch != self.behavior.session
+            ):
                 raise Conflict("Application session changed; refresh before acting")
             await self._route(name, payload)
             result = self.snapshot()
@@ -176,16 +191,24 @@ class ControllerLease:
         elif name == "live_discover":
             await live.discover()
         elif name == "live_select":
-            await live.connect(payload["address"])
+            address = _part(payload, "address")
+            if not isinstance(address, str):
+                raise ValueError("The device address must be text")
+            await live.connect(address)
         elif name == "live_disconnect":
             await live.disconnect()
         else:
-            if name in DISCONNECT_FIRST:
-                await live.disconnect()
+            # These two would collide with Application.action's own arguments.
+            for field in ("self", "action_name"):
+                if field in payload:
+                    raise ValueError(f"Unexpected request field '{field}'")
+            # A recording is read and checked whole first: a bad one leaves the live wheel connected.
             if name == "replay_start":
                 payload["recording"] = Replay.from_text(
-                    payload["recording"], name=payload.pop("name", "Imported recording")
+                    _part(payload, "recording"), name=payload.pop("name", "Imported recording")
                 )
+            if name in DISCONNECT_FIRST:
+                await live.disconnect()
             try:
                 behavior.action(name, **payload)
             except ValueError as exc:

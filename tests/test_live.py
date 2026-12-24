@@ -11,10 +11,71 @@ import zlib
 from pathlib import Path
 
 from eucwatch import Application, ManualClock
+from eucwatch.configuration import default_configuration
 from eucwatch.live import LiveSession
+from eucwatch.persistence import FileStore
 from eucwatch.recording import Recorder, Replay
 
 from support import ADDRESS, CHARACTERISTIC, SOURCE_FRAME, Clients, Scanner
+
+
+class LaptopScreenTests(unittest.TestCase):
+    """What the laptop's watch face is told to show outside a live ride."""
+
+    def test_recovery_is_left_by_a_five_second_hold_after_letting_go(self):
+        clock = ManualClock()
+        app = Application(clock=clock)
+        app.action("button_down")
+        clock.advance(30)
+        self.assertIsNone(app.action("button_hold")["recovery_held"])
+        clock.advance(10)
+        self.assertTrue(app.view()["recovery"])
+        app.action("button_up")
+        app.action("button_down")
+        clock.advance(4)
+        self.assertEqual(app.view()["recovery_held"], 4)
+        clock.advance(1)
+        state = app.action("button_up")
+        self.assertEqual((state["recovery"], state["screen"]), (False, "dashboard"))
+
+    def test_damaged_settings_are_worded_for_the_screen_as_the_watch_words_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "configuration.json"
+            path.write_text('{"version":9}')
+            view = Application(clock=ManualClock(), store=FileStore(path)).view()
+        shown = view["watch_persistence_error"]
+        self.assertRegex(shown, "^Saved configuration requires review: (?!Saved)")
+        self.assertEqual(view["persistence_error"], f"Settings damaged. Standard settings in use. {shown}")
+
+    def test_the_screen_gives_the_reason_for_damaged_settings_that_the_watch_gives(self):
+        good, percentage, dip, alert = (default_configuration() for _ in range(4))
+        percentage["presets"][0]["pedal_sensitivity"] = 101
+        del dip["presets"][0]["dip_included"]
+        del alert["alerts"]["lost"]
+        unknown, shown, files = '{"version":9}', [], []
+        for active, backup in [(unknown, None), (json.dumps(percentage), None), (json.dumps(dip), None),
+                               (json.dumps(alert), None), (unknown, json.dumps(good)), (None, json.dumps(good))]:
+            with tempfile.TemporaryDirectory() as directory:
+                store = FileStore(Path(directory) / "configuration.json")
+                for path, content in ((store.path, active), (store.backup, backup)):
+                    if content is not None:
+                        path.write_text(content)
+                shown.append(Application(clock=ManualClock(), store=store).view()["watch_persistence_error"])
+            saved = {"sw-config.json": active, "sw-config-backup.json": backup}
+            files.append({name: content for name, content in saved.items() if content is not None})
+        # The page's own wording function, and the booted watch with the same saved files.
+        script = """
+const fs=require('fs'),h=require('./watch/tests/harness.cjs'),{stripTypeScriptTypes}=require('module');
+const [shown,files]=JSON.parse(fs.readFileSync(0));
+const source=stripTypeScriptTypes(fs.readFileSync('frontend/src/preset-editor.ts','utf8'));
+const drawn=new Function(source.replace(/^import .*$/gm,'').replace(/^export /gm,'')+';return drawn')();
+console.log(JSON.stringify([shown.map(drawn),files.map(saved=>{const e=h.environment();
+  Object.assign(e.context.storage,{'sw-active.json':'{"main":"sw-main"}'},saved);e.boot();
+  return e.context.global.ShermanWatch.core.view().persistence_error;})]));
+"""
+        laptop, watch = json.loads(subprocess.check_output(
+            ["node", "--no-warnings", "-e", script], cwd=Path(__file__).parents[1], text=True, input=json.dumps([shown, files])))
+        self.assertEqual(laptop, watch)
 
 
 class LiveTests(unittest.IsolatedAsyncioTestCase):
@@ -346,6 +407,30 @@ asyncio.run(run())
                     )
                 finally:
                     await live.close()
+
+    async def test_alert_signs_last_through_reconnect_attempts_until_a_reading(self):
+        app = Application(clock=ManualClock())
+        app.action("alerts_begin")
+        app.action("alerts_update", alert="battery", enabled=True, threshold=100)
+        app.action("alerts_save")
+        clients = Clients()
+        live = LiveSession(app, scanner=Scanner(), client_factory=clients, reconnect_delay=0)
+        await live.discover()
+        try:
+            await live.connect(ADDRESS)
+            clients.created[0].emit(SOURCE_FRAME)
+            clients.created[0].lose_link()
+            async with asyncio.timeout(1):
+                while live.status()["reconnections"] < 1:
+                    await asyncio.sleep(0.001)
+            self.assertEqual(app.view()["alert_signs"], ["lost", "battery"])
+            await live.disconnect()
+            await live.connect(ADDRESS)
+            self.assertEqual(app.view()["alert_signs"], ["lost", "battery"])
+            clients.created[-1].emit(SOURCE_FRAME)
+            self.assertEqual(app.view()["alert_signs"], ["battery"])
+        finally:
+            await live.close()
 
     async def test_source_loss_invalidates_immediately_then_reconnects_with_fresh_session(
         self,

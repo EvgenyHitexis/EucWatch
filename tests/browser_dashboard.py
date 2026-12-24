@@ -12,7 +12,7 @@ async def run():
         await page.wait("document.querySelector('#watch').getAttribute('aria-label').includes('100 percent') && document.querySelector('#watch').getAttribute('aria-label').includes('Speed 25')")
         boundary_high = await page.description()
         # A Confirmed riding preset, so the stale check below can see it hidden.
-        await select_second_preset(page)
+        await select_second_preset(page, behavior)
         await page.label('Ab 2 · Applying')
         await advance(page, behavior, .2)
         await advance(page, behavior, .2)
@@ -24,7 +24,7 @@ async def run():
         await page.evaluate("document.querySelector('[data-action=advance]').click()")
         await page.wait("document.querySelector('#watch').dataset.fresh === 'false'")
         stale = await page.description()
-        assert 'Speed —' in stale and 'wheel battery dimmed' in stale
+        assert 'Speed -' in stale and 'wheel battery dimmed' in stale
         assert 'Ab 2 · Confirmed' not in stale
         blocked_count=horn_requests(behavior)
         await page.press_button()

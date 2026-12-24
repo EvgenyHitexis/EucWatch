@@ -57,15 +57,17 @@ class AlertScheduler:
                     self.battery_rearm_since = None
         self.settings = proposed
 
-    def reset(self, now: float, *, clear_trace: bool = False) -> None:
+    def reset(self, now: float, *, clear_trace: bool = False, keep_signs: bool = False) -> None:
+        """Drop the motor work. keep_signs, for the same ride going on: only a reading ends lost or battery."""
         self._cancel_pattern(now)
         self.queue.clear()
         self.active = {name: False for name in ALERTS}
         self.next_repeat.clear()
-        self.battery_armed = True
         self.battery_rearm_since = None
-        self.had_fresh = False
-        self.lost_reported = False
+        if not keep_signs:
+            self.battery_armed = True
+            self.had_fresh = False
+            self.lost_reported = False
         self.fresh = False
         if clear_trace:
             self.events.clear()
@@ -224,6 +226,11 @@ class AlertScheduler:
         # cancels measurement work before anything can start at the boundary.
         if inclusive:
             self._start_next(now)
+
+    def signs(self) -> list[str]:
+        """The alerts active now, each from the reading that raises it to the one that ends it."""
+        raised = {**self.active, "lost": self.lost_reported, "battery": not self.battery_armed}
+        return [name for name in PRIORITY if raised[name] and self.settings[name]["enabled"]]
 
     def view(self) -> dict[str, Any]:
         current = None

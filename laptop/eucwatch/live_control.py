@@ -76,9 +76,9 @@ class LiveControl:
         if state["mode"] != "live" or state["session"] != row["session"]:
             return
         if row.get("kind") == "horn":
-            self.application.action("horn_result", request=row["request"], session=row["session"], success=success, error=error)
+            self.application.transport_callback("horn_result", request=row["request"], session=row["session"], success=success, error=error)
         else:
-            self.application.action("command_result", attempt=row["attempt"], session=row["session"], index=row["index"], success=success, error=error)
+            self.application.transport_callback("command_result", attempt=row["attempt"], session=row["session"], index=row["index"], success=success, error=error)
 
     async def _run(self) -> None:
         try:

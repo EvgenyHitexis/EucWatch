@@ -21,7 +21,7 @@
 <rect x="86" y="157" width="68" height="32" fill="none" stroke="white"/>
 <text x="120" y="181" font-size="16" text-anchor="middle">0</text>
 <rect x="160" y="157" width="68" height="32" fill="none" stroke="white"/>
-<text x="194" y="181" font-size="16" text-anchor="middle">&lt;</text>
+<text x="194" y="181" font-size="16" text-anchor="middle">Del</text>
 <rect x="12" y="196" width="104" height="40" fill="none" stroke="white"/>
 <text x="64" y="224" font-size="16" text-anchor="middle">Cancel</text>
 <rect x="124" y="196" width="104" height="40" fill="none" stroke="white"/>

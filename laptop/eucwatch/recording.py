@@ -11,11 +11,14 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
+LEFT_OUT = "left_out"  # the event of a note standing for entries that were not stored
+
 
 class Recorder:
     """Nonblocking ingress with explicit async draining by the backend owner.
 
-    Once evidence is lost or cannot be written, capture stops and the error
+    An entry that cannot be stored is left out, noted and counted, and capture
+    goes on. Once evidence cannot be written, capture stops and the error
     remains visible. Previously queued evidence may still be drained.
     """
 
@@ -35,6 +38,8 @@ class Recorder:
         self.sequence = 0
         self.written = 0
         self.rejected = 0
+        self.left_out = 0
+        self.overflow: dict[str, Any] | None = None  # note awaiting room in the queue
         self.error: str | None = None
         self.closed = False
         self.lock = asyncio.Lock()
@@ -51,18 +56,38 @@ class Recorder:
                "sequence": self.sequence,
                "receipt_wall_utc": datetime.now(timezone.utc).isoformat()}
         self.sequence += 1
+        stored = True
         try:
-            line = json.dumps(row, allow_nan=False, separators=(",", ":")) + "\n"
+            line = self._line(row)
             if len(line.encode("utf-8")) > self.max_event_bytes:
                 raise ValueError("Recording event exceeds the size limit")
-            if len(self.queue) >= self.max_queue:
-                raise ValueError("Recording queue overflow; capture stopped")
-        except (TypeError, ValueError) as exc:
-            self.error = str(exc)
-            self.rejected += 1
-            return False
-        self.queue.append(line)
-        return True
+        except (TypeError, ValueError, RecursionError) as exc:
+            stored = False
+            line = self._line(self._note(row, kind=str(event)[:64], reason=str(exc)[:200]))
+        if len(self.queue) < self.max_queue:
+            self.queue.append(line)
+        else:
+            stored = False
+            if self.overflow is None:
+                self.overflow = self._note(row, reason="Recording queue was full", count=0)
+            self.overflow["count"] += 1
+        if not stored:
+            self.left_out += 1
+        return stored
+
+    @staticmethod
+    def _line(row: dict[str, Any]) -> str:
+        return json.dumps(row, allow_nan=False, separators=(",", ":")) + "\n"
+
+    @staticmethod
+    def _note(row: dict[str, Any], **detail: Any) -> dict[str, Any]:
+        """A short entry standing where row would have, with its sequence and time."""
+        note = {"event": LEFT_OUT, "schema": 1, "sequence": row["sequence"],
+                "receipt_wall_utc": row["receipt_wall_utc"], **detail}
+        elapsed = row.get("receipt_elapsed_s")
+        if type(elapsed) in (int, float) and math.isfinite(elapsed):
+            note["receipt_elapsed_s"] = elapsed
+        return note
 
     def _append(self, lines: list[str]) -> None:
         if self.writer is not None:
@@ -79,6 +104,10 @@ class Recorder:
                 return
             lines = list(self.queue)
             self.queue.clear()
+            if self.overflow is not None:
+                # There is room again; the note follows what was queued before it.
+                lines.append(self._line(self.overflow))
+                self.overflow = None
             cancelled = False
             worker = asyncio.create_task(asyncio.to_thread(self._append, lines))
             try:
@@ -107,7 +136,8 @@ class Recorder:
     def status(self) -> dict[str, Any]:
         return {"path": str(self.path), "queued": len(self.queue),
                 "written": self.written, "rejected": self.rejected,
-                "error": self.error, "closed": self.closed}
+                "error": self.error, "closed": self.closed,
+                "left_out": self.left_out}
 
 
 class Replay:
@@ -133,6 +163,8 @@ class Replay:
     def from_text(cls, content: str, *, name: str = "imported recording",
                   max_bytes: int = 16 * 1024 * 1024,
                   max_events: int = 100000) -> "Replay":
+        if not isinstance(content, str):
+            raise ValueError("Recording must be text")
         encoded = content.encode("utf-8")
         if len(encoded) > max_bytes:
             raise ValueError("Recording exceeds the file size limit")
@@ -153,6 +185,8 @@ class Replay:
             if not isinstance(row, dict) or type(row.get("schema")) is not int or row["schema"] != 1:
                 raise ValueError("Unsupported recording schema")
             event = row.setdefault("event", "notification")
+            if event == LEFT_OUT:
+                continue
             if event not in ("notification", "transport", "intent", "submission", "result"):
                 raise ValueError("Unknown recording event")
             sequence = row.get("sequence")

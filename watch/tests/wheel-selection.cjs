@@ -1,14 +1,13 @@
 // The core decides what every touch and gesture means, Wheel selection included, against a small fake transport.
 const assert=require('node:assert/strict');
-const {environment,plain,drawnText,fakeTransport}=require('./harness.cjs');
+const {environment,plain,drawnText,fakeTransport,at}=require('./harness.cjs');
 
 function scenario(transport){
   const env=environment(),paints=[];let now=0;
   const app=env.require('sw-app').create({clock:{now:()=>now},battery:()=>({percent:50,charging:false}),transport:transport&&transport.adapter,
     present:state=>paints.push([state.elapsed_s,state.screen])});
-  const target=label=>{const found=env.require('sw-controls').targets(app.view()).find(t=>t.label===label);assert.ok(found,'no target '+label+' on '+app.view().screen);return found;};
   // Touch the centre of the target with this label, as the hardware reports a tap.
-  const tap=label=>{const r=target(label).rect;app.gesture('interact');return app.touch((r[0]+r[2])/2,(r[1]+r[3])/2);};
+  const tap=label=>{const place=at(app.view(),label);app.gesture('interact');return app.touch(...place);};
   const settings=()=>app.gesture('swipe',{direction:'down',from_top:true});
   const texts=()=>drawnText(env,app.view());
   // at(t) moves the clock and ticks; setTime(t) only moves it, so the next input is the first thing to happen at t.
@@ -75,14 +74,15 @@ const devices=[{id:'11:22:33:44:55:66 public',name:'Sherman L'},{id:'aa:bb:cc:dd
   settings();assert.ok(!texts().includes('Disconnect the wheel before discovery'));
   delete transport.refusals.discover;tap('Connect wheel');assert.equal(app.view().screen,'connection');assert.equal(app.view().wheel_link_error,'');
 }
-{ // A refused selection stays on Wheel selection and shows its reason; swipe up still goes back.
+{ // A refused selection stays on Wheel selection and shows its reason; swipe up goes back one step, to Settings.
   const transport=fakeTransport(),{app,tap,settings,texts}=scenario(transport);
   settings();tap('Connect wheel');app.action('devices',{devices});
   transport.refusals.select='Select a device from explicit discovery';
   tap('Sherman L');
   assert.equal(app.view().screen,'connection');assert.equal(app.view().wheel_link_error,'Select a device from explicit discovery');
   assert.ok(texts().includes('Select a device from explicit discovery'),'Wheel selection shows the refusal');
-  app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'dashboard');assert.equal(app.view().wheel_link_error,'');
+  app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'settings');assert.equal(app.view().wheel_link_error,'');
+  app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'dashboard');
 }
 { // Without a transport, and in recovery mode, connecting is refused.
   const {app,tap,settings}=scenario(null);
@@ -107,11 +107,11 @@ const devices=[{id:'11:22:33:44:55:66 public',name:'Sherman L'},{id:'aa:bb:cc:dd
 }
 { // Touches and swipes carry the current editor and entry ids; core.action without them is still refused.
   const {app,tap}=scenario(fakeTransport());
-  app.gesture('swipe',{direction:'down',from_top:true});tap('Presets');app.touch(120,54);
+  app.gesture('swipe',{direction:'down',from_top:true});tap('Presets');tap('1 '+app.view().presets[0].name);
   assert.equal(app.view().screen,'preset_editor');
   assert.throws(()=>app.action('swipe',{direction:'left'}),/Preset editor changed/);
   app.gesture('swipe',{direction:'left'});assert.equal(app.view().preset_page,1,'a hardware swipe turns the page');
-  app.touch(120,100);assert.ok(app.view().preset_input,'a touch opens the value entry');
+  tap(String(app.view().preset_draft.pedal_sensitivity));assert.ok(app.view().preset_input,'a touch opens the value entry');
   app.gesture('swipe',{direction:'up'});assert.equal(app.view().preset_input,null,'swipe up closes the entry');
   app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'preset_slots','swipe up leaves the editor');
   assert.equal(app.touch(1,1),null,'a touch outside every target does nothing');
