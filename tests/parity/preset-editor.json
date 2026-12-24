@@ -59,6 +59,10 @@
     {"at": 1, "action": "preset_save", "payload": {"editor_id": 1}},
     {"at": 1, "action": "preset_begin", "payload": {"slot": 2}},
     {"at": 1, "action": "swipe", "payload": {"direction": "left", "editor_id": 2}},
-    {"at": 1, "action": "preset_cancel", "payload": {"editor_id": 2}}
+    {"at": 1, "action": "preset_cancel", "payload": {"editor_id": 2}},
+    {"at": 1, "action": "preset_begin", "payload": {"slot": 1}},
+    {"at": 1, "action": "button_down"},
+    {"at": 31, "tick": true},
+    {"at": 31, "action": "preset_cancel", "payload": {"editor_id": 3}}
   ]
 }
