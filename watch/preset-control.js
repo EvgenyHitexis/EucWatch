@@ -1,5 +1,5 @@
 /* Original serialized preset behavior. Packet offsets mirror verified laptop evidence. */
-var protocol=require('sw-protocol'),copy=function(value){return JSON.parse(JSON.stringify(value));};
+var protocol=require('sw-protocol'),configuration=require('sw-configuration'),copy=function(value){return JSON.parse(JSON.stringify(value));};
 var fields=['pedal_sensitivity','dynamic_assist','pedal_dip_compensation'];
 exports.command=function(field,value){
   var index=fields.indexOf(field),identifiers=[15,31,33],offsets=[10,26,28],bytes=[],i,crc;
@@ -12,6 +12,9 @@ exports.command=function(field,value){
 exports.hex=function(bytes){return bytes.map(function(byte){return ('0'+byte.toString(16)).slice(-2);}).join('');};
 exports.create=function(options){
   var attempt=null,confirmed=null,actual=null,actualSession=null,nextId=1,api;
+  var presets=null; // the saved presets as the attempt started
+  // Every save raises the revision; the presets tell what changed.
+  function changedReason(saved){return configuration.equal(saved,presets)?'Saved settings changed':'Saved configuration changed';}
   function pending(){return !!(attempt&&attempt.pending);}
   function finish(now,reason){if(!pending())return;attempt.status=Object.keys(attempt.fields).some(function(name){return attempt.fields[name].state==='confirmed';})?'Partially applied':'Not confirmed';attempt.pending=false;attempt.reason=reason;attempt.finished_s=now;attempt.awaiting=null;confirmed=null;}
   function dispatch(now){
@@ -19,7 +22,8 @@ exports.create=function(options){
     attempt.awaiting=attempt.next_index;
     options.send({kind:'preset',attempt:attempt.id,session:attempt.session,index:attempt.awaiting,field:name,value:value,packet_hex:exports.hex(exports.command(name,value)),at_s:now});
   }
-  api={pending:pending,invalidate:function(now,reason){confirmed=null;finish(now,reason);},start:function(preset,revision,session,now){
+  api={pending:pending,invalidate:function(now,saved){confirmed=null;finish(now,changedReason(saved));},start:function(preset,revision,session,now,saved){
+      presets=saved;
       var selected={};fields.forEach(function(name){if(Object.prototype.hasOwnProperty.call(preset,name)&&(name!=='pedal_dip_compensation'||preset.dip_included===true))selected[name]={requested:preset[name],actual:null,state:'unknown',submitted_s:null,matches:0};});
       confirmed=null;attempt={id:nextId++,kind:'preset',slot:preset.id,name:preset.name,revision:revision,session:session,status:'submitting',pending:true,requested_s:now,submitted_s:null,finished_s:null,reason:'',fields:selected,readbacks:[],matching_frames:0,next_index:0,awaiting:null};dispatch(now);
     },result:function(row,now){
@@ -33,7 +37,7 @@ exports.create=function(options){
       if(confirmed&&(!state.fresh||confirmed.session!==state.session||confirmed.revision!==state.revision))confirmed=null;
       if(!pending())return;
       if(attempt.session!==state.session)finish(now,'Wheel session ended');
-      else if(attempt.revision!==state.revision)finish(now,'Saved configuration changed');
+      else if(attempt.revision!==state.revision)finish(now,changedReason(state.presets));
       else if(!state.fresh||state.recovery)finish(now,'Telemetry is stale, disconnected or recovery active');
       else if(attempt.submitted_s===null&&now-attempt.requested_s>=5-1e-9)finish(now,'Submission timeout');
       else if(attempt.submitted_s!==null&&now-attempt.submitted_s>=10-1e-9)finish(now,'Confirmation timeout');
