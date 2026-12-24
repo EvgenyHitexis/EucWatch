@@ -12,9 +12,39 @@ from pathlib import Path
 
 from eucwatch import Application, ManualClock
 from eucwatch.live import LiveSession
+from eucwatch.persistence import FileStore
 from eucwatch.recording import Recorder, Replay
 
 from support import ADDRESS, CHARACTERISTIC, SOURCE_FRAME, Clients, Scanner
+
+
+class LaptopScreenTests(unittest.TestCase):
+    """What the laptop's watch face is told to show outside a live ride."""
+
+    def test_recovery_is_left_by_a_five_second_hold_after_letting_go(self):
+        clock = ManualClock()
+        app = Application(clock=clock)
+        app.action("button_down")
+        clock.advance(30)
+        self.assertIsNone(app.action("button_hold")["recovery_held"])
+        clock.advance(10)
+        self.assertTrue(app.view()["recovery"])
+        app.action("button_up")
+        app.action("button_down")
+        clock.advance(4)
+        self.assertEqual(app.view()["recovery_held"], 4)
+        clock.advance(1)
+        state = app.action("button_up")
+        self.assertEqual((state["recovery"], state["screen"]), (False, "dashboard"))
+
+    def test_damaged_settings_are_worded_for_the_screen_as_the_watch_words_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "configuration.json"
+            path.write_text('{"version":9}')
+            view = Application(clock=ManualClock(), store=FileStore(path)).view()
+        shown = view["watch_persistence_error"]
+        self.assertRegex(shown, "^Saved configuration requires review: (?!Saved)")
+        self.assertEqual(view["persistence_error"], f"Settings damaged. Standard settings in use. {shown}")
 
 
 class LiveTests(unittest.IsolatedAsyncioTestCase):

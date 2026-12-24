@@ -103,10 +103,10 @@ class Application:
                 self.config = validate_configuration(loaded)
             self.persistence_error = self.store.warning
         except (OSError, ValueError) as exc:
-            self.persistence_error = f"Saved configuration requires review: {exc}"
+            # A store wraps what it could not read; the watch names that cause only.
+            self.persistence_error = f"Saved configuration requires review: {exc.__cause__ or exc}"
         if self.store.damaged:
             self.settings_fallback = "standard" if loaded is None else "last_good"
-            self.persistence_error = self._damaged_notice(self.persistence_error)
         self.confirmed_preset: dict[str, Any] | None = None
         self.configuration_preview: dict[str, Any] | None = None
         self.configuration_export: dict[str, Any] | None = None
@@ -258,7 +258,7 @@ class Application:
                 self.feedback = f"{attempt['name']} · {'Applying' if attempt['pending'] else attempt['status']}"
 
     def _damaged_notice(self, reason: str | None) -> str | None:
-        """The persistence error, led by what the rider must know while settings are damaged."""
+        """The persistence error for the panel, led by what the rider must know while settings are damaged."""
         if self.settings_fallback is None:
             return reason
         in_use = "Last good" if self.settings_fallback == "last_good" else "Standard"
@@ -269,7 +269,7 @@ class Application:
         try:
             self.store.save(proposed)
         except (OSError, ValueError) as exc:
-            self.persistence_error = self._damaged_notice(f"{SAVE_FAILED}{exc}")
+            self.persistence_error = f"{SAVE_FAILED}{exc}"
             return False
         self.config = proposed
         self.persistence_error = None
@@ -680,6 +680,8 @@ class Application:
         ):
             self.feedback = ""
         self._update_control()
+        if self.face.restart_if_held(self.elapsed()):
+            self.feedback = ""
         if self.face.recover_if_held(self.elapsed()):
             self.feedback = "Recovery mode"
         self.face.sleep_if_idle(
@@ -794,6 +796,7 @@ class Application:
             "button": {"down": self.face.button_down, "wake_cycle": self.face.wake_cycle},
             "recovery": self.face.recovery,
             "recovery_in": self.face.recovery_in(self.elapsed()),
+            "recovery_held": self.face.recovery_held(self.elapsed()),
             "established_connection": self.wheel.established_connection,
             "feedback": self.feedback,
             "recording_error": self.recording_error,
@@ -814,7 +817,9 @@ class Application:
             "command_events": deepcopy(self.command_events),
             "horn_feedback": deepcopy(self.horn.feedback),
             "presets_menu": [self._menu_slot(preset, live) for preset in self.config["presets"]],
-            "persistence_error": self.persistence_error,
+            "persistence_error": self._damaged_notice(self.persistence_error),
+            # As the watch words it, for the watch screens.
+            "watch_persistence_error": self.persistence_error,
             "vibration": self.alerts.view(),
             "replay": None if self.replay is None else self.replay.status(),
             "session": self.session,
