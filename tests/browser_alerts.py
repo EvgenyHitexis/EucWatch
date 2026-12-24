@@ -194,6 +194,24 @@ async def side_panel_keys(page, app):
     await page.wait("document.querySelector('#alerts-status').textContent.startsWith('Saved')")
     assert app.view()['config']['alerts']['speed']['threshold'] == 45
 
+    # A limit whose request is lost holds Save back with the typed value kept; the next Save sends it again (s19-2).
+    await page.click('#alerts-edit')
+    await page.evaluate("""(() => { const real = window.fetch.bind(window); let lost = false;
+        window.fetch = async (url, options) => {
+            if (lost || !String(options?.body).includes('alerts_update')) return real(url, options);
+            lost = true;
+            await new Promise(done => setTimeout(done, 200));
+            throw new Error('network down');
+        }; })()""")
+    await type_limit('47', 'Enter', 13, '\r')
+    await page.wait("document.querySelector('[data-error-for=alert-speed-threshold]').textContent === 'network down'")
+    await asyncio.sleep(.6)
+    assert app.view()['alerts_draft'] and app.view()['config']['alerts']['speed']['threshold'] == 45
+    assert await page.evaluate("document.querySelector('#alert-speed-threshold').value") == '47'
+    await page.click('#alerts-save')
+    await page.wait("document.querySelector('#alerts-status').textContent.startsWith('Saved')")
+    assert app.view()['config']['alerts']['speed']['threshold'] == 47
+
 
 async def run():
     async with served_laptop() as laptop:

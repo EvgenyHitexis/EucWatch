@@ -130,7 +130,8 @@ export interface PanelHost {
   // Each request names the control it came from, beside which a refusal is shown.
   action(name: string, payload: Record<string, unknown>, control: string): Promise<boolean>;
   submitAction(name: string, payload: Record<string, unknown>, control: string): Promise<View | null>;
-  enqueue(name: string, payload: Record<string, unknown>, control: string): Promise<unknown>;
+  // `held` is asked when the request's turn comes: true leaves it unsent. The promise settles before the next turn.
+  enqueue(name: string, payload: Record<string, unknown>, control: string, held?: () => boolean): Promise<unknown>;
   /** Re-enables every control, the watch's button included. */
   setControls(): void;
 }
@@ -140,8 +141,9 @@ let host: PanelHost;
 let loadingReplay = false;
 let replayLoadGeneration = 0;
 let discoveredDevices = '';
-// Alert fields whose change has not reached the draft, each with its latest send: what was typed in them is not replaced.
-const unsent = new Map<string, Promise<unknown>>();
+// Alert fields whose change has not reached the draft, each with its latest send, or null once that send was refused
+// or lost: what was typed in them is not replaced.
+const unsent = new Map<string, Promise<unknown> | null>();
 // Alert changes waiting their turn or running. What the alert editor sends meanwhile queues behind them, so its
 // controls stay enabled: a disabled control loses the focus, and a disabled Save ignores Enter.
 let pendingChanges = 0;
@@ -257,7 +259,14 @@ function listen(): void {
     closing = true;
     void send().finally(() => { closing = false; });
   };
-  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); close(() => host.enqueue('alerts_save', {}, 'alerts-save')); });
+  // Save first sends a refused or lost change again, and stays unsent unless every change before it reached the draft.
+  const save = (): Promise<unknown> => {
+    for (const [id, sent] of unsent) if (!sent) document.querySelector(`#${id}`)!.dispatchEvent(new Event('change'));
+    let missing = false;
+    for (const [id, sent] of unsent) void sent!.then(taken => { missing ||= !taken && !!errorSlot(id).textContent; });
+    return host.enqueue('alerts_save', {}, 'alerts-save', () => missing);
+  };
+  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); close(save); });
   document.querySelector('#alerts-cancel')!.addEventListener('click', () => close(() => host.enqueue('alerts_cancel', {}, 'alerts-cancel')));
   document.querySelectorAll<HTMLButtonElement>('[data-alert-test]').forEach(button => { button.addEventListener('click', () => void host.enqueue('alert_test', { alert: button.dataset.alertTest }, button.id)); });
   for (const name of alertNames) {
@@ -266,11 +275,15 @@ function listen(): void {
       const enabled = document.querySelector<HTMLInputElement>(`#alert-${name}-enabled`)!.checked;
       const threshold = name === 'lost' ? undefined : document.querySelector<HTMLInputElement>(`#alert-${name}-threshold`)!.value;
       pendingChanges++;
-      const sent = host.enqueue('alerts_update', { alert: name, enabled, ...(threshold === undefined ? {} : { threshold: threshold === '' ? null : Number(threshold) }) }, control)
-        .finally(() => { pendingChanges--; });
+      const sent = host.enqueue('alerts_update', { alert: name, enabled, ...(threshold === undefined ? {} : { threshold: threshold === '' ? null : Number(threshold) }) }, control);
       unsent.set(control, sent);
-      // Dropped unsent, with no refusal to show, the field returns to the draft.
-      void sent.then(taken => { if (unsent.get(control) === sent && (taken || !errorSlot(control).textContent)) unsent.delete(control); });
+      void sent.then(taken => {
+        pendingChanges--;
+        if (unsent.get(control) !== sent) return;
+        // Dropped unsent, with no refusal to show, the field returns to the draft.
+        if (taken || !errorSlot(control).textContent) unsent.delete(control);
+        else unsent.set(control, null);
+      });
     };
     document.querySelector(`#alert-${name}-enabled`)!.addEventListener('change', update);
     if (name !== 'lost') document.querySelector(`#alert-${name}-threshold`)!.addEventListener('change', update);
