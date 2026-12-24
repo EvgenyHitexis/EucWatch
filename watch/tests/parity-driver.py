@@ -42,6 +42,8 @@ for operation in ride["operations"]:
             if operation["action"] == "connect" and payload.get("mode") == "live":
                 started = app.transport_callback("live_start", wheel=payload.get("wheel"))
                 app.transport_callback("live_connected", session=started["session"])
+            elif operation["action"] == "attempt":
+                app.transport_callback("live_start", wheel=payload["wheel"])
             elif operation["action"] == "disconnect" and app.mode == "live":
                 app.transport_callback("live_disconnected", session=app.session)
             else:

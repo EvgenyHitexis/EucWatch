@@ -1,6 +1,6 @@
 // Exercise actual watch entry, touch, saved Storage and active-high output.
 const assert=require('node:assert/strict');
-const {environment,evidence,tap}=require('./harness.cjs');
+const {environment,evidence,tap,frame}=require('./harness.cjs');
 const env=environment(),running=env.start();env.advance(200);
 env.touch(0,120,10);env.touch(1,120,120);env.advance(400);
 tap(env,running.core,'Vibration alerts');env.advance(600);
@@ -94,4 +94,13 @@ for(const marker of ['sw-starting','sw-recovery']){
   if(marker==='sw-starting')assert.ok(full.context.global.ShermanWatch,'the app starts without the marker');
   else{assert.deepEqual(advertised,['Sherman-recovery']);assert.ok(full.context.graphics.ops.some(op=>op.value==='RECOVERY'),'the recovery screen is drawn');}
 }
+// A wheel's alerts are remembered from its connection: an attempt that never connects forgets nothing.
+const swap=environment(),swapped=swap.start(),{core}=swapped;let at=0;
+begin(swapped);core.action('alerts_update',{alert:'battery',enabled:true,threshold:60});core.action('alerts_save');
+const attempt=wheel=>core.action('session_start',{wheel}).session;
+const connect=wheel=>{
+  core.action('connected',{session:attempt(wheel)});core.receive(core.view().session,frame({voltage:100}));swap.advance(at+=1000);
+  return core.view().vibration.events.filter(row=>row.alert==='battery'&&row.phase==='start').length;
+};
+assert.equal(connect('A'),1);attempt('B');assert.equal(connect('A'),1);assert.equal(connect('B'),2);swapped.stop();
 console.log('watch physical editor and actual active-high motor adapter: passed');

@@ -3,7 +3,7 @@ var protocol = require('sw-protocol');
 var configuration=require('sw-configuration');
 exports.create = function (options) {
   var clock = options.clock, battery = options.battery;
-  var parser = protocol.create(), session = 0, wheel = null, connected = false, established = false;
+  var parser = protocol.create(), session = 0, wheel = null, attempted = null, connected = false, established = false;
   var telemetry = null, lastValid = null, validFrames = 0, rejectedFrames = 0;
   var awake = true, screen = 'dashboard', lastInteraction = clock.now();
   var buttonDown = false, wakeCycle = false, buttonStarted = null, recovery = false;
@@ -72,8 +72,8 @@ exports.create = function (options) {
     feedback=horn.view().message;
   }
   function fresh() { return connected && lastValid !== null && clock.now() - lastValid < 1; }
-  // Another wheel starts the alerts afresh; a reconnect to the same one goes on with them.
-  function chooseWheel(id) { if (wheel && id !== wheel) alerts.reset(clock.now()); wheel = id; }
+  // Another wheel that connects starts the alerts afresh; a reconnect to the same one goes on with them.
+  function rememberWheel() { if (wheel && attempted !== wheel) alerts.reset(clock.now()); wheel = attempted; }
   function resetSession() { session++; connected = false; lastValid = null; parser = protocol.create(); }
   function store(proposed){
     try{if(options.store)options.store.save(proposed);}
@@ -120,8 +120,8 @@ exports.create = function (options) {
     var before=screen;
     if(name==='interact'||name==='swipe')dismissMessage();
     // Link events from the transport: they change connection state, never the screen.
-    if (name === 'session_start') { chooseWheel(payload.wheel); resetSession(); }
-    else if (name === 'connected') { if (payload.session === session) { connected = true; established = true; awake = true; } }
+    if (name === 'session_start') { attempted = payload.wheel; resetSession(); }
+    else if (name === 'connected') { if (payload.session === session) { rememberWheel(); connected = true; established = true; awake = true; } }
     else if (name === 'disconnect') { if (payload.session === session) resetSession(); }
     else if(name==='devices'){devices=(payload.devices||[]).slice(0,4);}
     else if (name === 'swipe') { if (awake && !recovery) {

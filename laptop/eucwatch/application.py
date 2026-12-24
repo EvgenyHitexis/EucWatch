@@ -323,7 +323,8 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live", wheel=payload.get("wheel"))
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live")
+        self.wheel.attempted_wheel = payload.get("wheel")
         self.replay = None
         self.simulating = False
         self.controlled = False
@@ -338,6 +339,7 @@ class Application:
 
     def _live_connected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
+            self.wheel.remember_wheel(self.alerts, self.elapsed())
             self.wheel.connected = True
             self.wheel.established_connection = True
             self.face.wake()
