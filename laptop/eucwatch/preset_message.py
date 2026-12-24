@@ -7,6 +7,7 @@ FAILURES = {
     "Confirmation timeout": "Wheel did not confirm",
     "Wheel session ended": "Wheel link ended",
     "Saved configuration changed": "Presets were changed",
+    "Saved settings changed": "Settings were changed",
     "Telemetry is stale or disconnected": "Lost the wheel",
 }
 
