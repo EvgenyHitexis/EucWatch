@@ -44,6 +44,14 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         recovered = await (await self.client.get('/api/session', params={'controller': first['controller']})).json()
         self.assertEqual(recovered['controller'], first['controller'])
 
+    async def test_a_request_over_the_size_limit_is_refused_in_words(self):
+        session = await (await self.client.get('/api/session')).json()
+        headers = {'Origin': self.origin, 'X-EucWatch-Key': session['credential']}
+        response = await self.client.post('/api/action', headers=headers,
+            data=b' ' * (17 * 1024 * 1024))
+        self.assertEqual((response.status, await response.json()),
+            (413, {'error': 'The file exceeds the size limit'}))
+
     async def test_lease_refusals_keep_their_status_codes_bodies_and_headers(self):
         response = await self.client.get('/api/session')
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
