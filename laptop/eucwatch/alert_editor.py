@@ -51,7 +51,7 @@ class AlertEditor:
     - open(alerts) starts a draft of those alerts on page 0; close() discards the draft and the entry.
     - is_open(): whether a draft is open; entry_open(): whether a threshold entry is open.
     - A threshold entry opens on the present threshold, which the first digit or point ('0.')
-      replaces; backspace edits it instead.
+      replaces; backspace edits it instead. Set value refuses a point with no digit typed.
     - action(name, payload, config): one name from ACTIONS. A refused action raises ValueError and
       leaves the reason alone, except that a refused Save or Set value sets it. Every other accepted
       action clears the reason; an accepted Save leaves it to the caller's close(). Returns None,
@@ -178,8 +178,9 @@ class AlertEditor:
         alert, text = self._entry["alert"], self._entry["text"]
         value: int | float | None = None
         if text:
-            # A lone "." or any other text that is not a number is refused like a value out of range.
-            number = float(text) if _NUMBER.fullmatch(text) else math.nan
+            # A point with no digit typed ("." or the "0." it opens with) or any other text that is not
+            # a number is refused like a value out of range.
+            number = float(text) if text != "0." and _NUMBER.fullmatch(text) else math.nan
             if not math.isfinite(number) or not 0 <= number <= ALERT_DEFINITIONS[alert].limit:
                 self._reason = OUT_OF_RANGE
                 raise ValueError(OUT_OF_RANGE)

@@ -10,6 +10,7 @@ exports.entryLength=8;
    - open(alerts) starts a draft of those alerts on page 0; close() discards the draft and the entry; editing() and
      entryOpen() say whether a draft and a threshold entry are open without copying them, so the core picks its screen.
    - A threshold entry opens on the present threshold, which the first digit or point ('0.') replaces.
+     Set value refuses a point with no digit typed ('.' or '0.').
    - action(name,payload,config): one name from exports.actions. A refused action throws; a refused Save or Set value
      also sets the reason. Every other accepted action clears the reason; an accepted Save leaves it to the caller's
      close(). Returns null, {leave:true} for Cancel, or {save:proposed}, the validated replacement configuration, for
@@ -48,7 +49,7 @@ exports.create=function(reason){
   }
   function done(){
     if(!entry||!draft)throw new Error('No threshold entry is open');
-    var number=entry.text===''?null:Number(entry.text);
+    var number=entry.text===''?null:entry.text==='0.'?NaN:Number(entry.text);
     if(number!==null&&(!isFinite(number)||number<0||number>definitions[entry.alert].limit)){reason.set('Threshold outside supported range');throw new Error(reason.get());}
     draft[entry.alert].threshold=number;entry=null;
   }
