@@ -56,7 +56,7 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         session = await (await self.client.get('/api/session')).json()
         headers = {'Origin': self.origin, 'X-EucWatch-Key': session['credential']}
         whole = {'controller': session['controller'], 'id': 'x', 'epoch': 0, 'action': 'live_select', 'address': 'a'}
-        cases = [({name: None}, f"The request is missing '{name}'") for name in ('controller', 'action', 'address')]
+        cases = [({name: None}, f"The request is missing '{name}'") for name in ('controller', 'id', 'action', 'address')]
         cases += [({'action': 'replay_start'}, "The request is missing 'recording'"),
             ({'address': []}, 'The device address must be text'),
             ({'controller': []}, 'Valid controller and request identity required'),
@@ -93,7 +93,7 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await post({**request, 'id': 'internal', 'action': 'horn_result'}), (400, 'application/json',
             {'error': 'Transport callbacks are internal application inputs'}))
         self.assertEqual(await post({'controller': session['controller'], 'action': 'stop'}), (400, 'application/json',
-            {'error': "'id'"}))
+            {'error': "The request is missing 'id'"}))
         self.assertEqual(await post({**request, 'id': 'intruder', 'controller': 'intruder'}), (400, 'application/json',
             {'error': 'Valid controller and request identity required'}))
         # The Application's own refusal says so, so the browser can tell it from a request that never reached it.

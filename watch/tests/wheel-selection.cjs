@@ -74,14 +74,15 @@ const devices=[{id:'11:22:33:44:55:66 public',name:'Sherman L'},{id:'aa:bb:cc:dd
   settings();assert.ok(!texts().includes('Disconnect the wheel before discovery'));
   delete transport.refusals.discover;tap('Connect wheel');assert.equal(app.view().screen,'connection');assert.equal(app.view().wheel_link_error,'');
 }
-{ // A refused selection stays on Wheel selection and shows its reason; swipe up still goes back.
+{ // A refused selection stays on Wheel selection and shows its reason; swipe up goes back one step, to Settings.
   const transport=fakeTransport(),{app,tap,settings,texts}=scenario(transport);
   settings();tap('Connect wheel');app.action('devices',{devices});
   transport.refusals.select='Select a device from explicit discovery';
   tap('Sherman L');
   assert.equal(app.view().screen,'connection');assert.equal(app.view().wheel_link_error,'Select a device from explicit discovery');
   assert.ok(texts().includes('Select a device from explicit discovery'),'Wheel selection shows the refusal');
-  app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'dashboard');assert.equal(app.view().wheel_link_error,'');
+  app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'settings');assert.equal(app.view().wheel_link_error,'');
+  app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'dashboard');
 }
 { // Without a transport, and in recovery mode, connecting is refused.
   const {app,tap,settings}=scenario(null);

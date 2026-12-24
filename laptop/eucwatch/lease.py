@@ -131,8 +131,7 @@ class ControllerLease:
     async def act(self, payload):
         """Run one browser request at most once and return the resulting snapshot."""
         self.expire()
-        # A missing id keeps its bare-key answer: an existing HTTP test pins it.
-        controller, identity = _part(payload, "controller"), payload.pop("id")
+        controller, identity = _part(payload, "controller"), _part(payload, "id")
         name = _part(payload, "action")
         if not isinstance(name, str) or len(name) > 64:
             raise ValueError("Application action name required")

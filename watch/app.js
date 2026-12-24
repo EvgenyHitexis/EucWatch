@@ -124,10 +124,10 @@ exports.create = function (options) {
       else if(payload.direction==='left'&&screen==='dashboard')screen='presets';
       else if(payload.direction==='down'&&payload.from_top&&screen==='dashboard')screen='settings';
       else if(payload.direction==='up'){
-        if(screen==='preset_slots')screen='settings';
+        if(screen==='preset_slots'||screen==='connection')screen='settings';
         else if(screen==='threshold'){alertEditor.action('threshold_cancel');screen=alertScreen();}
         else if(screen==='alerts'){alertEditor.close();screen=alertScreen();}
-        else if(screen==='settings'||screen==='connection'||screen==='presets')screen='dashboard';
+        else if(screen==='settings'||screen==='presets')screen='dashboard';
       }else if(payload.direction==='right'&&screen==='presets')screen='dashboard';
     } } else if (name === 'sleep') { if (awake && screen === 'settings') awake = false; }
     else if (name === 'button_down') { if (!buttonDown) {
