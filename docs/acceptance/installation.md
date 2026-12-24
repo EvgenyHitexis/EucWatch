@@ -127,6 +127,12 @@ are erased and the watch restarts. The button is still held at that moment, so
 `sw-restart` tells the startup, once, not to take it as a request for recovery.
 The console and `ShermanRecovery.exit()` work as before.
 
+When Storage is too full to write a marker, the app starts without
+`sw-starting`, so a start that then fails or stalls is tried again after a reset
+instead of leading to recovery; holding the button still opens it. Recovery opens
+without storing `sw-recovery`, so it may not outlast a reset. This is checked
+offline only, with a write that throws.
+
 In the riding app a held button shows `Recovery in 25` from the fifth second and
 counts down; letting go ends it. Recovery still opens after 30 seconds.
 
