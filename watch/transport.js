@@ -4,13 +4,13 @@ exports.create=function(options){
   var generation=0,desired=false,busy=false,gatt=null,selected=null,devices=[],recovering=false;
   var error='',link='idle',retry=null,attempts=0,token=null,cleanupPending=false,cleanupGeneration=0,scanTimer=null;
   var wheelCharacteristic=null,write=null;
-  // A connection attempt that timed out and has not ended, a new one refused for it, and a search never answered.
-  var timedOut=false,refused=false,unanswered=false,failing=false;
-  function refuse(message){if(timedOut&&busy)refused=true;throw new Error(message);}
+  // A connection attempt that timed out or was cancelled and has not ended, a new one refused for it, and a search never answered.
+  var abandoned=false,refused=false,unanswered=false,failing=false;
+  function refuse(message){if(abandoned&&busy)refused=true;throw new Error(message);}
   function plainReason(text){
     if(/timed out|timeout/i.test(text))return 'No answer';
     if(/disconnected/i.test(text))return 'Lost during connecting';
-    if(/powered|turned off|not ?ready|not enabled|bluetooth is off/i.test(text))return 'Bluetooth is off';
+    if(/powered|turned off|not ready|notready|not enabled|bluetooth is off/i.test(text))return 'Bluetooth is off';
     return text.replace(/Error: /g,'').replace(/[^ -~]+/g,'?');
   }
   // What the rider is told the watch is doing with the wheel: the view's link_state.
@@ -81,7 +81,8 @@ exports.create=function(options){
       publish();
     }
     try{
-      result=candidate.disconnect();
+      // A server lost while connecting has nothing left to disconnect: 2v14 throws Not connected there.
+      result=candidate.connected===false||(candidate.device&&candidate.device.connected===false)?Promise.resolve():candidate.disconnect();
       if(result&&result.then){
         timeout=timers.setTimeout(function(){failed('Disconnect timed out');},10000);
         result.then(finished,function(exception){timers.clearTimeout(timeout);failed(exception);});
@@ -107,14 +108,14 @@ exports.create=function(options){
   }
   function connect(){
     if(busy){error='Previous Bluetooth operation is still pending';publish();return;}
-    busy=true;timedOut=false;refused=false;
+    busy=true;abandoned=false;refused=false;
     var value=++generation,candidate=null,timeout;
     token=app.action('session_start').session;
     link='connecting';error='';publish();
     timeout=timers.setTimeout(function(){
       if(!owned(value))return;
       generation++;app.action('disconnect',{session:token});token=null;
-      timedOut=true;desired=false;link='failed';error='Bluetooth operation timed out';close(candidate);publish();
+      abandoned=true;desired=false;link='failed';error='Bluetooth operation timed out';close(candidate);publish();
       // An unresolved native connect retains ownership until its late result is cleaned.
     },10000);
     function ensure(){if(!owned(value))throw new Error('Ended Bluetooth session');}
@@ -131,11 +132,11 @@ exports.create=function(options){
       characteristic.on('characteristicvaluechanged',function(event){if(owned(value))app.receive(currentToken,rawBytes(event.target?event.target.value:event.value));});
       return characteristic.startNotifications();
     }).then(function(){
-      timers.clearTimeout(timeout);busy=false;timedOut=false;refused=false;
+      timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       link='subscribed';attempts=0;recovering=false;publish();
     },function(exception){
-      timers.clearTimeout(timeout);busy=false;timedOut=false;refused=false;
+      timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       app.action('disconnect',{session:token});token=null;
       if(recovering){
@@ -184,6 +185,8 @@ exports.create=function(options){
     },
     disconnect:function(){
       cancelWrite('Wheel disconnect requested; no retry');
+      // The radio may never answer a cancelled attempt. One that ended with the wheel lost has no token and is not marked.
+      if(busy&&token!==null)abandoned=true;
       desired=false;recovering=false;generation++;
       if(scanTimer!==null){timers.clearTimeout(scanTimer);scanTimer=null;}
       if(retry!==null){timers.clearTimeout(retry);retry=null;}
