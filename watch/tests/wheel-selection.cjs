@@ -93,6 +93,12 @@ const devices=[{id:'11:22:33:44:55:66 public',name:'Sherman L'},{id:'aa:bb:cc:dd
   app.gesture('swipe',{direction:'up'});
   assert.equal(app.view().screen,'settings','a swipe up leads to Settings');
 }
+{ // Settings shows the wheel search while it runs and when it has found nothing.
+  const transport=fakeTransport(),{settings,texts}=scenario(transport);settings();
+  for(const [state,words] of [['searching','Searching'],['none_found','No wheel found']]){
+    transport.status.state=state;assert.ok(texts().includes(words),'Settings shows '+words);
+  }
+}
 { // Without a transport, and in recovery mode, connecting is refused.
   const {app,tap,settings}=scenario(null);
   settings();assert.equal(app.view().transport,null);tap('Connect wheel');
