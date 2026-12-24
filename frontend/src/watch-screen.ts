@@ -304,7 +304,7 @@ export interface WatchInput { action: string; payload?: Record<string, unknown> 
 function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>): string[] {
   const slots = watchSlots(view), { label, unit } = view.alert_definitions[entry.alert];
   // A refused Set value keeps the alert's name above the short notice, as watch/render.js does.
-  const notice = view.validation_error ? 'Invalid threshold' : '';
+  const notice = view.validation_error === 'Enter a number' ? view.validation_error : view.validation_error ? 'Invalid threshold' : '';
   painter.put(label, notice ? slots.title_over_notice : slots.title);
   if (notice) painter.put(notice, slots.notice);
   painter.put(`${entry.text || '-'} ${unit}`, notice ? slots.value_under_notice : slots.value);
