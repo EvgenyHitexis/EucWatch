@@ -29,7 +29,7 @@ export interface Slot { rect: Rect; size: number; align: -1 | 0 | 1; chars?: num
 export interface Slots {
   title: Slot; title_over_message: Slot; title_over_notice: Slot; label: Slot; position: Slot;
   note: Slot; lost_note: Slot; value: Slot; value_with_notice: Slot; value_under_notice: Slot;
-  heading: Slot[]; results: Slot[]; unavailable: Slot[]; notice: Slot | Slot[]; message: Slot | Slot[];
+  search: Slot; heading: Slot[]; results: Slot[]; unavailable: Slot[]; notice: Slot | Slot[]; message: Slot | Slot[];
   banner: { rect: Rect }; banner_text: Slot;
   wheel_name: Slot; watch_battery: Slot; battery: { rect: Rect }; battery_tip: { rect: Rect };
   speed: Slot; speed_unit: Slot; pwm_label: Slot; pwm: Slot; divider: { rect: Rect };

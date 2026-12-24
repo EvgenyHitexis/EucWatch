@@ -104,6 +104,7 @@ exports.draw = function (g, state) {
   } else if (state.screen === 'settings') {
     var message=state.horn_feedback?state.horn_feedback.message:state.validation_error||(state.link_state==='stuck'?d.connection:state.wheel_link_error)||(state.settings_damaged?'Settings damaged':state.persistence_error?'Configuration needs review':'');
     put(message||'SETTINGS',message?slots.message:slots.title);controls();
+    if(state.link_state==='searching'||state.link_state==='none_found')put(d.connection,slots.search);
   }else if(state.screen==='alerts'){
     var name=['pwm','speed','battery','lost'][state.alert_page],label=require('sw-configuration').alertDefinitions[name].label;
     controls();
@@ -136,11 +137,11 @@ exports.draw = function (g, state) {
     var tip=slots.battery_tip.rect;box(slots.battery.rect);g.fillRect(tip[0],tip[1],tip[2],tip[3]);
     if (d.charging) put('+',slots.charging);
     signed('speed',d.speed,slots.speed,slots.speed_sign);
-    var said=!state.horn_feedback&&state.preset_message;
-    if(!said)put('km/h',slots.speed_unit);
+    // A message takes the place of the speed's unit: the two would share a pixel row.
     if(state.horn_feedback)put(state.horn_feedback.message,slots.message);
-    else if(said)presetMessage(said);
+    else if(state.preset_message)presetMessage(state.preset_message);
     else if(state.settings_damaged)put((state.settings_fallback==='standard'?'Standard':'Last good')+' settings in use',slots.message);
+    else put('km/h',slots.speed_unit);
     put('PWM',slots.pwm_label); signed('pwm',d.pwm+'%',slots.pwm,slots.pwm_sign);
     var divider=slots.divider.rect;g.setColor(1); g.drawLine(divider[0],divider[1],divider[2],divider[3]);
     signed('battery',d.wheel_battery_percent+'% est.',slots.wheel_battery,slots.wheel_battery_sign);

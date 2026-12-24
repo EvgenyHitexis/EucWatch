@@ -34,6 +34,10 @@ assert.deepEqual(Array.from(moving.app.view().preset_attempt.readbacks||[]),[.1,
 console.log('watch one-tap moving preset, serial omitted-dip submission and two-frame confirmation: passed');
 }
 function testHorn(){
+ const riding=scenario(),shown=(over={})=>drawnText(riding.env,{...riding.app.view(),...over}).includes('km/h');
+ assert.equal(shown(),true);assert.equal(shown({settings_damaged:true}),false,'the settings message takes the place of km/h');
+ riding.at(1.2);riding.app.action('button_down');
+ assert.equal(shown(),false,'a horn message takes the place of km/h');
  const test=scenario();test.app.action('swipe',{direction:'down',from_top:true});test.app.action('sleep');
  test.app.action('button_down');test.app.action('button_down');test.at(.1);test.app.action('button_hold');test.app.action('button_up');
  assert.equal(test.writes.length,0,'whole sleeping button cycle consumed');

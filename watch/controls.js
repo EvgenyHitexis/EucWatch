@@ -81,7 +81,8 @@ exports.slots=function(state){
     unavailable:exports.targets(state).map(function(target){var r=target.rect;return slot(r[0],r[3]-18,r[2],10);}),
     confirmed:exports.targets(state).map(function(target){var r=target.rect;return {rect:[r[0]+3,r[3]-20,r[2]-3,r[3]-3],text:slot(r[0],r[3]-18,r[2],12)};}),
     banner:mark(0,0,239,31),banner_text:row(10,11)};
-  if(state.screen==='settings')return {title:row(10,15),message:row(10,10)};
+  // search is the Connect wheel row's second line, under its label.
+  if(state.screen==='settings')return {title:row(10,15),message:row(10,10),search:row(63,10)};
   if(state.screen==='alerts')return {title:slot(56,6,184,12),title_over_message:slot(56,2,184,12),
     message:[slot(56,15,184,9,0,23),slot(56,24,184,9,0,23),slot(56,33,184,9,0,23),slot(56,42,184,9,0,23)],
     position:slot(56,24,184,12),lost_note:row(111,14)};
@@ -94,7 +95,7 @@ exports.slots=function(state){
   return {wheel_name:slot(12,9,120,11,-1),watch_battery:slot(192,9,228,11,1),
     battery:mark(179,8,189,20),battery_tip:mark(182,5,186,7),charging:slot(163,7,173,13,1),
     speed:row(33,69),speed_unit:row(110,12),message:row(121,10),
-    // A Preset message takes the place of the speed's unit.
+    // A message takes the place of the speed's unit.
     preset_line:row(111,16),preset_lines:[row(103,14),row(117,14)],
     pwm_label:slot(13,145,60,13,-1),pwm:slot(100,132,228,33,1),divider:mark(12,176,228,176),
     // Alert signs: the filled block under each alert's number, as wide as the number gets.
