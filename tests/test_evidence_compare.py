@@ -191,7 +191,7 @@ class CheckScriptTests(unittest.TestCase):
             subprocess.run(["bash", str(ROOT / "scripts/check.sh")], env=env, check=True, timeout=60)
             commands = [line.split() for line in log.read_text().splitlines()]
         suites = [words[1].removeprefix("watch/tests/").removesuffix(".cjs")
-                  for words in commands if words[0] == "node" and words[1] not in ("watch/tests/parity.cjs", "tests/acceptance/accept_watch.cjs", "tests/acceptance/accept_watch_followup.cjs")]
+                  for words in commands if words[0] == "node" and words[1] not in ("watch/tests/parity.cjs", "tests/acceptance/accept_watch.cjs")]
         flows = [words[-1].removeprefix("tests/").removesuffix(".py") for words in commands
                  if words[0] == "uv" and words[-1].startswith("tests/") and words[-1] != "tests/launch_smoke.py"]
         self.assertGreater(len(suites), 1)

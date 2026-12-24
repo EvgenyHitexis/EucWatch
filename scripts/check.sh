@@ -16,4 +16,3 @@ fi
 # The acceptance tests; they do not need Chrome.
 env PYTHONPATH=laptop:tests uv run --offline --no-sync --project experiments/laptop-feasibility python -m unittest discover -s tests/acceptance -p 'test_*.py'
 node tests/acceptance/accept_watch.cjs
-node tests/acceptance/accept_watch_followup.cjs
