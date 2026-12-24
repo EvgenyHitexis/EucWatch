@@ -144,10 +144,10 @@ class LiveSession:
         except Exception as exc:
             _log_unexpected(exc)
             self.link = "failed"
-            self.error = self._without_address(
+            self.error = self.without_address(
                 f"Bluetooth discovery failed: {_failure(exc)}"
             )
-            self.reason = self._without_address(plain_reason(exc))
+            self.reason = self.without_address(plain_reason(exc))
             self.unanswered = isinstance(exc, TimeoutError)
         return self.status()["devices"]
 
@@ -240,7 +240,7 @@ class LiveSession:
                 "Connection attempt belongs to an ended application session"
             )
 
-    def _without_address(self, text: str) -> str:
+    def without_address(self, text: str) -> str:
         # Bleak's own errors can name the wheel, BlueZ's as dev_AA_BB_…; recordings,
         # views and the status shown to the rider must not, however it is spelled.
         if self.selected is None:
@@ -279,11 +279,11 @@ class LiveSession:
                 raise LinkFault("Bluetooth client remains connected after disconnect")
         except Exception as exc:
             _log_unexpected(exc)
-            self.error = self._without_address(
+            self.error = self.without_address(
                 f"Bluetooth cleanup failed: {_failure(exc)}"
             )
             self.link = "failed"
-            self.reason = self._without_address(plain_reason(exc))
+            self.reason = self.without_address(plain_reason(exc))
             self.desired = False
             return False
         return True
@@ -349,14 +349,14 @@ class LiveSession:
                     await self.lost.wait()
                 except Exception as exc:
                     _log_unexpected(exc)
-                    self.error = self._without_address(
+                    self.error = self.without_address(
                         f"Bluetooth connection failed: {_failure(exc)}"
                     )
                     self.link = "failed"
                     self.reason = (
                         "Lost during connecting"
                         if self.lost.is_set()
-                        else self._without_address(plain_reason(exc))
+                        else self.without_address(plain_reason(exc))
                     )
                     failures += 1
                     if not ready.done() or failures >= self.reconnect_attempts:

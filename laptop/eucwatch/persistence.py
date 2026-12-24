@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from copy import deepcopy
 from datetime import datetime
@@ -13,6 +14,8 @@ from .configuration import default_configuration, validate_configuration
 MAX_CONFIG_BYTES = 32 * 1024
 # How a refused Save is reported to the rider, followed by the store's reason.
 SAVE_FAILED = "Configuration save failed: "
+# Words with a slash that are no path: a unit, and the system's own texts for a failed device.
+SLASHED_WORDS = re.compile("km/h|Input/output|I/O")
 
 
 def plain_cause(exc: Exception) -> str:
@@ -21,7 +24,7 @@ def plain_cause(exc: Exception) -> str:
     if isinstance(exc, OSError) and exc.strerror is not None:
         reason = exc.strerror if isinstance(exc.strerror, str) else ""
     # Text that holds a path is left out whole: where a path with a space ends cannot be told.
-    if "/" in reason.replace("km/h", "") or "\\" in reason:
+    if "/" in SLASHED_WORDS.sub("", reason) or "\\" in reason:
         reason = ""
     return reason or type(exc).__name__
 
