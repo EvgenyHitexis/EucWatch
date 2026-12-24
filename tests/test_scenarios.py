@@ -33,7 +33,7 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(app.view()["dashboard"]["wheel_battery_percent"], "100")
         imported.step(app)
         imported.step(app)
-        self.assertEqual(app.view()["dashboard"]["speed"], "—")
+        self.assertEqual(app.view()["dashboard"]["speed"], "-")
         self.assertTrue(app.view()["dashboard"]["wheel_battery_dimmed"])
         imported.step(app)
         imported.step(app)

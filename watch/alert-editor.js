@@ -69,7 +69,7 @@ exports.create=function(reason){
     reason.set('');
     return null;
   }
-  function close(){draft=null;entry=null;reason.set('');}
+  function close(){draft=null;page=0;entry=null;reason.set('');}
   return {
     open:function(alerts){draft=configuration.copy(alerts);page=0;entry=null;reason.set('');},
     close:close,

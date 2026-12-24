@@ -50,11 +50,12 @@ export interface View extends WatchPresetView {
   elapsed_s: number;
   connected: boolean;
   fresh: boolean;
-  screen: 'dashboard' | 'presets' | 'settings' | 'preset_slots' | 'preset_editor';
+  screen: 'dashboard' | 'presets' | 'settings' | 'alerts' | 'threshold' | 'preset_slots' | 'preset_editor';
   scenario: ScenarioView;
   awake: boolean;
   button: { down: boolean; wake_cycle: boolean };
   recovery: boolean;
+  recovery_in: number | null;
   horn_feedback: null | {message:string};
   established_connection: boolean;
   link_state: string;
@@ -113,8 +114,7 @@ function screenName(view: View | null): string {
   if (!view.awake) return 'Screen asleep';
   if (view.recovery) return 'Recovery screen';
   if (view.preset_input && (view.screen === 'preset_slots' || view.screen === 'preset_editor')) return 'Preset value editor';
-  if (view.screen === 'settings' && view.alerts_draft) return view.threshold_entry ? 'Threshold entry' : 'Alert editor';
-  return { dashboard: 'Riding dashboard', presets: 'Preset menu', settings: 'Settings', preset_slots: 'Presets', preset_editor: 'Preset editor' }[view.screen];
+  return { dashboard: 'Riding dashboard', presets: 'Preset menu', settings: 'Settings', alerts: 'Alert editor', threshold: 'Threshold entry', preset_slots: 'Presets', preset_editor: 'Preset editor' }[view.screen];
 }
 function caption(view: View | null): string { return `${screenName(view)} · 240 × 240`; }
 
@@ -142,9 +142,18 @@ function render(view: View | null, available: boolean, alertError: string, prese
   const name = screenName(view), horn = view?.horn_feedback?.message;
   document.querySelector<HTMLElement>('.watch-caption')!.textContent = caption(view);
   const told = draw(view, available, alertError, presetError);
+  // Drawn over any screen and left out of what is told: it changes every second.
+  if (view?.awake && view.recovery_in && available) renderCountdown(view, view.recovery_in);
   showTargets(name, view ? watchTargets(view) : [], host.controls());
   // Nothing is said before the first view. A horn message has its own status line, which already says it.
   if (view) announce([name, ...told.filter(part => part !== horn)]);
+}
+
+// The time left of a hold into recovery, in the preset menu's banner, where watch/render.js draws it.
+function renderCountdown(view: View, seconds: number): void {
+  const { banner, banner_text } = watchSlots({ ...view, screen: 'presets' });
+  painter.fill(banner.rect, '#000000');
+  painter.put(`Recovery in ${seconds}`, banner_text, white, 18);
 }
 
 // Draws the screen and returns its title and messages, never its running numbers.
@@ -172,8 +181,8 @@ function draw(view: View | null, available: boolean, alertError: string, presetE
   }
   if (view && (screen === 'preset_slots' || screen === 'preset_editor')) return renderPresets(painter, canvas, view, presetError, available);
   if (view && screen === 'presets') return renderPresetMenu(view, available);
-  if (view && screen === 'settings' && view.alerts_draft) {
-    if (view.threshold_entry) return renderThreshold(view, view.threshold_entry);
+  if (view?.threshold_entry && screen === 'threshold') return renderThreshold(view, view.threshold_entry);
+  if (view?.alerts_draft && screen === 'alerts') {
     return renderAlerts(view, view.alerts_draft, alertError || view.validation_error || view.persistence_error || view.horn_feedback?.message || '');
   }
   if (view && screen === 'settings') return renderSettings(view);
@@ -234,9 +243,6 @@ function renderSettings(view: View): string[] {
   return [message];
 }
 
-// A missing number is a plain -, as on the watch.
-function figure(value: string | undefined): string { return value === undefined || value === '\u2014' ? '-' : value; }
-
 function renderRiding(view: View | null, available: boolean): string[] {
   const d = view?.dashboard, slots = watchSlots(view);
   const connected = !!view?.fresh && available;
@@ -247,24 +253,24 @@ function renderRiding(view: View | null, available: boolean): string[] {
     painter.put(value, slot, active ? '#000000' : color);
   };
   painter.put(view?.settings_damaged ? 'Settings damaged' : 'SHERMAN L', slots.wheel_name);
-  painter.put(`W ${figure(d?.watch_battery_percent)}%`, slots.watch_battery);
+  painter.put(`W ${d?.watch_battery_percent ?? '-'}%`, slots.watch_battery);
   painter.box(slots.battery.rect);
   painter.fill(slots.battery_tip.rect);
-  const speed = connected ? d!.speed : '—';
-  const pwm = connected ? d!.pwm : '—';
-  signed('speed', figure(speed), slots.speed, slots.speed_sign);
+  const speed = connected ? d!.speed : '-';
+  const pwm = connected ? d!.pwm : '-';
+  signed('speed', speed, slots.speed, slots.speed_sign);
   const said = view?.horn_feedback ? null : view?.preset_message;
   if (!said) painter.put('km/h', slots.speed_unit);
   if(view?.horn_feedback)painter.put(view.horn_feedback.message,slots.message);
   else if(said) renderPresetMessage(said, slots);
   else if(view?.settings_damaged) painter.put(`${view.settings_fallback==='standard' ? 'Standard' : 'Last good'} settings in use`,slots.message);
   painter.put('PWM', slots.pwm_label);
-  signed('pwm', `${figure(pwm)}%`, slots.pwm, slots.pwm_sign);
+  signed('pwm', `${pwm}%`, slots.pwm, slots.pwm_sign);
   const [left, y, right] = slots.divider.rect;
   painter.fill([left, y, right - 1, y], muted);
   const batteryColor = d?.wheel_battery_dimmed || !available ? muted : white;
-  signed('battery', `${figure(d?.wheel_battery_percent)}% est.`, slots.wheel_battery, slots.wheel_battery_sign, batteryColor);
-  painter.put(`${figure(d?.average_cell_voltage)} V/cell`, slots.cell_voltage, batteryColor);
+  signed('battery', `${d?.wheel_battery_percent ?? '-'}% est.`, slots.wheel_battery, slots.wheel_battery_sign, batteryColor);
+  painter.put(`${d?.average_cell_voltage ?? '-'} V/cell`, slots.cell_voltage, batteryColor);
   const connection = available ? (d?.connection ?? 'Not connected') : 'Application unavailable';
   if (!connected) painter.box(slots.stale_frame.rect);
   const reason = available ? view?.link_reason : null;
@@ -275,7 +281,7 @@ function renderRiding(view: View | null, available: boolean): string[] {
   } else signed('lost', connection, slots.connection, slots.connection_sign);
   // A number shown swapped is named by its alert.
   const signs = available ? (view?.alert_signs ?? []).map(alert => `${view!.alert_definitions[alert].label} alert`) : [];
-  const summary = `Speed ${speed} km/h; PWM ${pwm} percent; estimated wheel battery ${d?.wheel_battery_percent ?? '—'} percent; average cell voltage ${d?.average_cell_voltage ?? '—'} volts; simulated watch battery ${d?.watch_battery_percent ?? '—'} percent; ${connection}${reason ? `: ${reason}` : ''}${d?.wheel_battery_dimmed ? '; wheel battery dimmed' : ''}`;
+  const summary = `Speed ${speed} km/h; PWM ${pwm} percent; estimated wheel battery ${d?.wheel_battery_percent ?? '-'} percent; average cell voltage ${d?.average_cell_voltage ?? '-'} volts; simulated watch battery ${d?.watch_battery_percent ?? '-'} percent; ${connection}${reason ? `: ${reason}` : ''}${d?.wheel_battery_dimmed ? '; wheel battery dimmed' : ''}`;
   canvas.setAttribute('aria-label', summary+signs.map(sign => `; ${sign}`).join('')+(view?.preset_message ? `; ${spoken(view.preset_message)}` : '')+(view?.horn_feedback ? `; ${view.horn_feedback.message}` : '')+(view?.settings_damaged ? '; Settings damaged' : ''));
   canvas.dataset.fresh = String(connected);
   canvas.dataset.batteryDimmed = String(!!d?.wheel_battery_dimmed || !available);
@@ -343,11 +349,13 @@ function touchable(): View | null {
   return host.controls() && current?.awake && !current.recovery ? current : null;
 }
 
+const editingAlerts = (view: View): boolean => view.screen === 'alerts' || view.screen === 'threshold';
+
 function tap(current: View, x: number, y: number): void {
   // Alert editor touches follow one another quickly, so each is read from the view the earlier ones produced.
-  if (current.screen === 'settings' && current.alerts_draft) host.enqueueInput(() => {
+  if (editingAlerts(current)) host.enqueueInput(() => {
     const latest = host.view();
-    return latest?.screen === 'settings' && latest.alerts_draft ? touched(latest, x, y) : null;
+    return latest && editingAlerts(latest) ? touched(latest, x, y) : null;
   });
   else {
     const input = touched(current, x, y);

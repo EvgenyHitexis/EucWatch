@@ -1,5 +1,6 @@
 """The watch face: the screen and the way between screens, whether it is awake, the side button and recovery."""
 
+import math
 from typing import Any
 
 from .alert_editor import AlertEditor
@@ -73,6 +74,19 @@ class WatchFace:
             self.awake = True
             return True
         return False
+
+    def recovery_in(self, now: float) -> int | None:
+        """Whole seconds left of a hold that leads into recovery, told from its fifth second on; else None."""
+        if not self.button_down or self.button_started is None or self.recovery:
+            return None
+        held = now - self.button_started + 1e-9
+        return math.ceil(30 - held) if 5 <= held < 30 else None
+
+    def shown_screen(self) -> str:
+        """The screen by the watch's name for it: an open alert editor is 'alerts' or 'threshold', not 'settings'."""
+        if self.screen == "settings" and self.alert_editor.is_open():
+            return "threshold" if self.alert_editor.entry_open() else "alerts"
+        return self.screen
 
     def show_preset_slots(self) -> None:
         self.editor.close()

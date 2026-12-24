@@ -778,6 +778,12 @@ class Application:
         self.tick()
         live = self.fresh()
         values = self.wheel.telemetry
+        alert_view = self.alert_editor.view()
+        editor_view = self.editor.view(self.persistence_error)
+        # As on the watch, validation_error also carries the reason an open Preset editor refused something.
+        preset_request = editor_view["preset_editor"]
+        if preset_request and preset_request["reason"]:
+            alert_view["validation_error"] = alert_view["validation_error"] or preset_request["reason"]
         link_state, link_reason = "idle", None
         # A simulated or replayed ride is not the live wheel's, so it keeps its own texts.
         if self.live_link and self.mode in ("idle", "live"):
@@ -785,16 +791,17 @@ class Application:
         return {
             "mode": self.mode,
             "controlled": self.controlled,
-            "screen": self.face.screen,
+            "screen": self.face.shown_screen(),
             "awake": self.face.awake,
             "button": {"down": self.face.button_down, "wake_cycle": self.face.wake_cycle},
             "recovery": self.face.recovery,
+            "recovery_in": self.face.recovery_in(self.elapsed()),
             "established_connection": self.wheel.established_connection,
             "feedback": self.feedback,
             "recording_error": self.recording_error,
             "config": deepcopy(self.config),
-            **self.alert_editor.view(),
-            **self.editor.view(self.persistence_error),
+            **alert_view,
+            **editor_view,
             "configuration_preview": deepcopy(self.configuration_preview),
             "configuration_export": deepcopy(self.configuration_export),
             "confirmed_preset": None if self.confirmed_preset is None else self.confirmed_preset["slot"],
@@ -831,14 +838,14 @@ class Application:
                 "firmware": values.firmware,
             },
             "dashboard": {
-                "speed": rounded(abs(values.speed_kmh)) if values and live else "—",
-                "pwm": rounded(values.pwm_percent) if values and live else "—",
+                "speed": rounded(abs(values.speed_kmh)) if values and live else "-",
+                "pwm": rounded(values.pwm_percent) if values and live else "-",
                 "wheel_battery_percent": str(battery_percent(values.voltage_V))
                 if values
-                else "—",
+                else "-",
                 "average_cell_voltage": rounded(values.voltage_V / 36, 2)
                 if values
-                else "—",
+                else "-",
                 "wheel_battery_dimmed": not live,
                 "watch_battery_percent": rounded(
                     self.simulator.values["watch_battery_percent"]

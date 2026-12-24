@@ -1,5 +1,5 @@
 {
-  "fields": ["dashboard.wheel_battery_percent", "dashboard.wheel_battery_dimmed"], "normalize": ["missing_number_dash"],
+  "fields": ["dashboard.wheel_battery_percent", "dashboard.wheel_battery_dimmed"],
   "frames": {
     "v100": {"voltage": 100},
     "v126": {"voltage": 126},

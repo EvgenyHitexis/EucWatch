@@ -109,9 +109,9 @@ class PresetEditorModuleTests(unittest.TestCase):
             self.act('preset_input_accept')
             view = self.editor.view()
             if accepted is None:
-                self.assertEqual(view['preset_editor']['reason'], 'Pedal sensitivity: enter a whole percentage 0–100')
-                self.assertEqual(view['preset_notice'], 'Pedal sensitivity: enter a whole percentage 0–100')
-                self.assertEqual(view['preset_entry_notice'], 'Enter whole % (0–100)')
+                self.assertEqual(view['preset_editor']['reason'], 'Pedal sensitivity: enter a whole percentage 0-100')
+                self.assertEqual(view['preset_notice'], 'Pedal sensitivity: enter a whole percentage 0-100')
+                self.assertEqual(view['preset_entry_notice'], 'Enter whole % (0-100)')
                 self.act('preset_input_cancel')
                 self.assertEqual((self.editor.view()['preset_notice'], self.editor.view()['preset_entry_notice']), ('', ''))
             else:
@@ -173,7 +173,7 @@ class PresetEditorModuleTests(unittest.TestCase):
         self.assertTrue(self.editor.is_open())
         self.act('preset_update', pedal_sensitivity='150')
         self.assertIsNone(self.act('preset_save'))
-        self.assertEqual(self.editor.view()['preset_notice'], 'Pedal sensitivity: enter a whole percentage 0–100')
+        self.assertEqual(self.editor.view()['preset_notice'], 'Pedal sensitivity: enter a whole percentage 0-100')
         self.assertEqual(self.editor.view()['preset_draft']['pedal_sensitivity'], '150')
         with self.assertRaisesRegex(ValueError, 'Invalid preset draft field'):
             self.act('preset_update', dip_included=False)

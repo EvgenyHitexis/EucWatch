@@ -43,7 +43,7 @@ const decimal=environment(),decimalApp=decimal.start();decimal.advance(200);begi
 tap(decimal,decimalApp.core,'.');tap(decimal,decimalApp.core,'5');tap(decimal,decimalApp.core,'Set value');tap(decimal,decimalApp.core,'Disabled');tap(decimal,decimalApp.core,'Save');
 assert.equal(decimalApp.core.view().config.alerts.pwm.threshold,.5);assert.equal(decimalApp.core.view().config.alerts.pwm.enabled,true);decimalApp.stop();
 // A refused Save keeps the alert's title above its explanation, all above the Enabled control (y 52); the laptop
-// Canvas draws the same lines (frontend/src/main.ts).
+// Canvas draws the same lines (frontend/src/watch-screen.ts).
 for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable High PWM']],[1,['High speed','A threshold is required','to enable High speed']],
   [2,['Low wheel battery','A threshold is required','to enable Low wheel','battery']]]){
   const screen=environment(),app=screen.start();screen.advance(200);begin(app);
@@ -56,7 +56,7 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   app.stop();
 }
 // A refused Set value keeps the alert's name above "Invalid threshold" and the entry, all above the keys (y 52); the
-// laptop Canvas draws the same lines (frontend/src/main.ts).
+// laptop Canvas draws the same lines (frontend/src/watch-screen.ts).
 {
   const screen=environment(),app=screen.start();screen.advance(200);begin(app);
   tap(screen,app.core,'Not set');for(const key of '101')tap(screen,app.core,key);

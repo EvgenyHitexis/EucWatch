@@ -111,7 +111,7 @@ class AlertEditorTests(unittest.TestCase):
                 app.action("threshold_begin", alert="pwm")
                 app.action("threshold_key", key="7")
                 state = app.action(leave[0], **leave[1])
-                self.assertEqual(state["screen"], "settings")
+                self.assertEqual(state["screen"], "alerts")
                 self.assertIsNone(state["threshold_entry"])
                 self.assertEqual(state["alert_page"], 2)
                 self.assertEqual(state["alerts_draft"]["pwm"]["threshold"], 70)

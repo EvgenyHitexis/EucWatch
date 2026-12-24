@@ -49,7 +49,7 @@ The unaccepted threshold being typed on the alert editor's keypad for one measur
 _Avoid_: Treating a set threshold as saved before the alert editor's Save.
 
 **Recovery screen**:
-The watch view shown when the watch is in recovery instead of running the riding application.
+The watch view shown when the watch is in recovery instead of running the riding application. It says why the watch stopped and is left by holding the side button.
 
 **EUC Watch**:
 The existing community project discussed in the imported chat archive. It is a reference project distinct from the owner's custom watch application.
@@ -117,7 +117,7 @@ The saved riding presets and alert settings available to the watch independently
 _Avoid_: Including live wheel readings, pending wheel commands or wheel confirmation in this term.
 
 **Damaged settings**:
-Saved watch configuration that cannot be read.
+Saved watch configuration that cannot be read, or can be read and not used.
 
 **Left-out entry**:
 An entry that a wheel recording could not store and does not contain.

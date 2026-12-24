@@ -184,13 +184,9 @@ def edit(app, action, **payload):
 # The watch's layout
 
 # The centre of the target called name on the laptop view's screen, as watch/controls.js lays out the laptop's
-# watch; payload, e.g. {'slot': 2}, tells targets of one name apart. The laptop view keeps its presets under config
-# and stays on 'settings' while the alert editor is open, where the watch's screen is 'alerts' or 'threshold'.
+# watch; payload, e.g. {'slot': 2}, tells targets of one name apart. The laptop view keeps its presets under config.
 def target_centre(view, name, payload=None):
-    screen = view['screen']
-    if screen == 'settings' and view.get('alerts_draft'):
-        screen = 'threshold' if view.get('threshold_entry') else 'alerts'
-    state = {'devices': [], 'presets': view.get('config', {}).get('presets'), **view, 'screen': screen}
+    state = {'devices': [], 'presets': view.get('config', {}).get('presets'), **view}
     script = ("const {state,name,payload}=JSON.parse(require('fs').readFileSync(0));"
               "console.log(JSON.stringify(require('./watch/tests/harness.cjs').at(state,name,{laptop:true,payload})))")
     return json.loads(subprocess.check_output(['node', '-e', script], cwd=ROOT, text=True,

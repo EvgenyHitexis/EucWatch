@@ -27,14 +27,14 @@ PERCENTAGE_LENGTH = len(str(_HIGH))
 _PERCENTAGE_TEXT = re.compile(f'[0-9]{{1,{PERCENTAGE_LENGTH}}}')
 # The value-entry header is narrow; these are the short forms it shows.
 SAVE_FAILED_SHORT = 'Save failed: '
-PERCENTAGE_SHORT = f'Enter whole % ({_LOW}–{_HIGH})'
+PERCENTAGE_SHORT = f'Enter whole % ({_LOW}-{_HIGH})'
 
 
 class PercentageError(ValueError):
     """A preset riding value outside the whole-percentage rule."""
 
     def __init__(self, field: str):
-        super().__init__(f'{LABELS[FIELDS.index(field)]}: enter a whole percentage {_LOW}–{_HIGH}')
+        super().__init__(f'{LABELS[FIELDS.index(field)]}: enter a whole percentage {_LOW}-{_HIGH}')
         self.short = PERCENTAGE_SHORT
 
 

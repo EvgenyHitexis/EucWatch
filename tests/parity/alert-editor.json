@@ -1,6 +1,6 @@
 {
   "fields": ["rejected", "screen", "alerts_draft", "alert_page", "threshold_entry", "validation_error", "config.alerts", "config.revision"],
-  "normalize": ["espruino_error_prefix", "known_difference_alert_editor_screen", "known_difference_closed_alert_page"],
+  "normalize": ["espruino_error_prefix"],
   "steps": [
     {"at": 1, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
     {"at": 1, "action": "alerts_begin"},

@@ -23,7 +23,7 @@ const actions={
 };
 const eventCount=vibration=>vibration.event_count===undefined?vibration.events.length:vibration.event_count;
 // Where the copies differ. Each changes one compared value of one copy ('watch' or 'laptop'); memory lasts for that
-// copy's ride. A known_difference_ one passes over a difference nothing says is meant, until it is mended.
+// copy's ride.
 const normalizers={
   // Times are binary fractions that may differ far below a microsecond.
   rounded_numbers:value=>value===undefined?value:JSON.parse(JSON.stringify(value,(_key,item)=>typeof item==='number'?Math.round(item*1e6)/1e6:item)),
@@ -34,18 +34,8 @@ const normalizers={
     const count=eventCount(view.vibration),previous=memory.events||0,added=count>=previous?count-previous:count;
     memory.events=count;return added?value.slice(-added):[];
   },
-  // The watch font has no long dash: a missing dashboard number is - on the watch and stays a long dash on the laptop.
-  missing_number_dash:(value,field,view,copy)=>copy==='laptop'&&field.startsWith('dashboard.')&&value==='\u2014'?'-':value,
   // Espruino words a refusal reason with a leading "Error: ".
   espruino_error_prefix:(value,field)=>field==='validation_error'?message(value):field==='preset_editor'&&value?{...value,reason:message(value.reason)}:value,
-  // The percentage range in a refusal is written 0–100 on the laptop and 0-100 on the watch.
-  known_difference_percentage_dash:(value,field,view,copy)=>copy==='laptop'&&field==='preset_editor'&&value?{...value,reason:value.reason.replace('0–100','0-100')}:value,
-  // After the alert editor closes, the watch keeps the last alert page and the laptop reports 0.
-  known_difference_closed_alert_page:(value,field,view,copy)=>copy==='watch'&&field==='alert_page'&&view.alerts_draft===null?0:value,
-  // The watch names its screen alerts or threshold while the alert editor is open; the laptop's screen stays settings.
-  known_difference_alert_editor_screen:(value,field,view,copy)=>copy==='watch'&&field==='screen'&&view.alerts_draft!==null?'settings':value,
-  // The watch's validation_error also carries the Preset editor's reasons; preset_editor.reason is still compared.
-  known_difference_preset_editor_reason:(value,field,view,copy)=>copy==='watch'&&field==='validation_error'&&view.preset_editor?null:value,
 };
 
 function operations(name,ride){

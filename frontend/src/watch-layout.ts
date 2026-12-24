@@ -48,13 +48,9 @@ const controls = watchRequire('sw-controls') as {
   slots(state: LayoutState): Slots;
 };
 
-// The view as the watch's layout reads it. The laptop keeps its presets under config, and its screen stays
-// 'settings' while the alert editor is open, where the watch's screen is 'alerts' or 'threshold'.
+// The view as the watch's layout reads it: the laptop keeps its presets under config.
 export function layoutState(view: View | null) {
-  if (!view) return { awake: true, screen: 'dashboard' };
-  const screen: string = view.screen === 'settings' && view.alerts_draft
-    ? view.threshold_entry ? 'threshold' : 'alerts' : view.screen;
-  return { ...view, screen, presets: view.config.presets };
+  return view ? { ...view, presets: view.config.presets } : { awake: true, screen: 'dashboard' };
 }
 export const watchTargets = (view: View) => controls.targets(layoutState(view), { laptop: true });
 export const watchHit = (view: View, x: number, y: number) => controls.hit(layoutState(view), x, y, { laptop: true });
