@@ -109,7 +109,7 @@ class LiveControlTests(unittest.IsolatedAsyncioTestCase):
         self.app.action("preset_apply", slot=1)
         await self.until(lambda: not self.app.view()["preset_attempt"]["pending"])
         state = self.app.view()
-        self.assertIn("TimeoutError", state["preset_attempt"]["reason"])
+        self.assertEqual(state["preset_message"]["reason"], "Sending timed out")
         self.assertEqual(len(self.client.writes), 1)
         self.assertIsNone(state["confirmed_preset"])
         self.clock.advance(0.2)

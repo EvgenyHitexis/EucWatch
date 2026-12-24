@@ -30,8 +30,10 @@ exports.create = function (options) {
   // The Preset message {text,reason}. A confirmed one lasts 5 s while the confirmation does; a failed one, until the
   // next button press or touch.
   var presetMessage=null,messageKey='',confirmedAt=null;
-  var failures={'Confirmation timeout':'Wheel did not confirm','Submission timeout':'Sending timed out','Wheel session ended':'Wheel link ended',
+  var failures={'Confirmation timeout':'Wheel did not confirm','Wheel session ended':'Wheel link ended',
     'Saved configuration changed':'Presets were changed','Telemetry is stale, disconnected or recovery active':'Lost the wheel'};
+  // Both the attempt's own limit and the transport's limit on one write are a sending time-out.
+  function failureText(reason){return /submission timeout/i.test(reason)?'Sending timed out':failures[reason]||'Could not send';}
   var viewModule=require('sw-view'),percent=viewModule.percent;
   var screenView=viewModule.create(options,{current:current,alerts:alerts,control:control,editor:editor,alertEditor:alertEditor,horn:horn,
     transportStatus:transportStatus,disconnectAvailable:disconnectAvailable}),view=screenView.view;
@@ -54,7 +56,7 @@ exports.create = function (options) {
     var status=attempt.pending?'Applying':attempt.status,key=attempt.id+':'+status;
     if(key!==messageKey){
       messageKey=key;confirmedAt=status==='Confirmed'?clock.now():null;
-      presetMessage={text:attempt.name+', '+status,reason:attempt.pending||status==='Confirmed'?null:failures[attempt.reason]||'Could not send'};
+      presetMessage={text:attempt.name+', '+status,reason:attempt.pending||status==='Confirmed'?null:failureText(attempt.reason)};
     }
     if(confirmedAt!==null&&(!result.confirmed||clock.now()-confirmedAt>=5-0.000000001)){presetMessage=null;confirmedAt=null;}
   }

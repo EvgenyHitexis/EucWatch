@@ -103,7 +103,7 @@ async function testWriter(){
  assert.equal(env.bleWrites.length,7);assert.equal(test.app.view().preset_attempt.pending,false);assert.match(test.app.view().preset_attempt.reason,/Controlled partial write failure/);assert.ok(!written().some(bytes=>bytes[4]===33),'native chunk rejection prevents the unsent dip command');
  env.writeHang(true);test.app.action('preset_apply',{slot:1});await settle();assert.equal(env.bleWrites.length,8);
  for(let step=3;step<=32;step++){env.setTime(step*100);emit();test.app.tick();adapter.tick();env.advance(step*100);await settle();}
- assert.match(test.app.view().preset_attempt.reason,/submission timeout/);
+ assert.equal(test.app.view().preset_message.reason,'Sending timed out');
  const timeoutResult=test.app.view().preset_attempt;
  assert.equal(test.app.view().preset_attempt.pending,false);test.app.action('preset_apply',{slot:1});await settle();assert.equal(env.bleWrites.length,8,'native hung writer retains ownership; new request cannot queue');
  env.writeHang(false);env.settleWrite();await settle();assert.equal(env.bleWrites.length,8,'late completion never sends remaining packet chunks/settings');

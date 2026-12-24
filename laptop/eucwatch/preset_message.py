@@ -5,11 +5,17 @@ from typing import Any
 SHOWN_FOR = 5.0  # how long a confirmed message stays
 FAILURES = {
     "Confirmation timeout": "Wheel did not confirm",
-    "Submission timeout": "Sending timed out",
     "Wheel session ended": "Wheel link ended",
     "Saved configuration changed": "Presets were changed",
     "Telemetry is stale or disconnected": "Lost the wheel",
 }
+
+
+def failure_text(reason: str) -> str:
+    """Why an attempt ended, in the rider's words. A write cut off at its limit reaches here as a TimeoutError."""
+    if "submission timeout" in reason.lower() or reason.startswith("Live command failed: TimeoutError:"):
+        return "Sending timed out"
+    return FAILURES.get(reason, "Could not send")
 
 
 class PresetMessage:
@@ -31,7 +37,7 @@ class PresetMessage:
             self.confirmed_at = now if status == "Confirmed" else None
             reason = None
             if not attempt["pending"] and status != "Confirmed":
-                reason = FAILURES.get(attempt["reason"], "Could not send")
+                reason = failure_text(attempt["reason"])
             self.shown = {"text": f"{attempt['name']}, {status}", "reason": reason}
         if self.confirmed_at is not None and (not confirmed or now - self.confirmed_at >= SHOWN_FOR - 1e-9):
             self.shown = self.confirmed_at = None
