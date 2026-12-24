@@ -229,9 +229,8 @@ class AlertEditorTests(unittest.TestCase):
                 with self.assertRaises(ValueError) as refused:
                     app.action("threshold_done")
                 message = "Enter a number" if keys in (".", "0.") else "Threshold outside supported range"
-                self.assertEqual(str(refused.exception), message)
                 state = app.view()
-                self.assertEqual(state["validation_error"], message)
+                self.assertEqual((str(refused.exception), state["validation_error"]), (message, message))
                 self.assertEqual(state["threshold_entry"]["text"], keys)
                 self.assertIsNone(state["alerts_draft"][alert]["threshold"])
                 # The next key is accepted and clears the explanation.
