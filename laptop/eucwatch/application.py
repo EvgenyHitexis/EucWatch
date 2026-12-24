@@ -323,9 +323,7 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        # A reconnect goes on with the same ride and leaves the alerts alone, as the watch does.
-        if self.mode != "live":
-            self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live")
         self.replay = None
         self.simulating = False
         self.controlled = False
@@ -342,7 +340,7 @@ class Application:
         if self.mode == "live" and payload.get("session") == self.session:
             self.wheel.connected = True
             self.wheel.established_connection = True
-            self.face.awake = True
+            self.face.wake()
             self._event("transport", transition="connected")
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
@@ -363,8 +361,7 @@ class Application:
         )
         if type(controlled) is not bool:
             raise ValueError("Controlled simulator time must be true or false")
-        reconnect = name == "connect" and self.mode == mode
-        self.alerts.reset(self.elapsed(), clear_trace=True, keep_signs=reconnect)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering=mode, by_connect=name == "connect")
         self.controlled = controlled
         self.clock = ManualClock() if controlled else self.host_clock
         self.time_offset = 0
@@ -373,7 +370,7 @@ class Application:
         self.wheel.reset()
         self.wheel.connected = True
         self.wheel.established_connection = True
-        self.face.awake = True
+        self.face.wake()
         self.face.interacted(self.elapsed())
         self.face.restart_hold(self.elapsed())
         self.simulating = name == "simulator_start"
@@ -419,7 +416,7 @@ class Application:
         recording = payload.get("recording")
         if not isinstance(recording, Replay):
             raise ValueError("A validated wheel recording is required")
-        self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="replay")
         self.wheel.reset()
         self.wheel.mode = "replay"
         self.simulating = False
@@ -431,8 +428,8 @@ class Application:
         self.previous_clock = self.clock.read()
         self.replay = recording
         self.replay_source_session = None
-        self.face.screen = "dashboard"
-        self.face.awake = True
+        self.face.show_dashboard()
+        self.face.wake()
         self.face.interacted(initial_time)
         self.face.release()
 
@@ -448,7 +445,7 @@ class Application:
             self.clock.monotonic = stamp
             self.previous_clock = self.clock.read()
             if row["event"] == "transport" and row["transition"] == "resume":
-                self.alerts.reset(self.elapsed(), keep_signs=True)
+                self.wheel.reset_alerts(self.alerts, self.elapsed())
                 self.wheel.last_valid = None
             self.tick()
             event = row["event"]
@@ -460,9 +457,9 @@ class Application:
                 self.face.release()
                 self.wheel.established_connection |= self.wheel.connected
                 if row["transition"] == "connected":
-                    self.alerts.reset(self.elapsed(), keep_signs=True)
+                    self.wheel.reset_alerts(self.alerts, self.elapsed())
                 if self.wheel.connected:
-                    self.face.awake = True
+                    self.face.wake()
                     self.face.interacted(self.elapsed())
             elif event == "notification":
                 if self.replay_source_session is None:
@@ -491,7 +488,7 @@ class Application:
             raise ValueError("A healthy fresh wheel connection is required")
         if self.mode == "live" and self._command_adapter() is None:
             raise ValueError("Live control transport is unavailable")
-        self.face.screen = "dashboard"
+        self.face.show_dashboard()
         self.wheel.restart_parser()
         self.control.start(
             preset, self.config["revision"], self.session, self.elapsed(), self.config["presets"]
@@ -568,7 +565,7 @@ class Application:
         if not self.face.awake or self.face.recovery:
             raise ValueError("Preset editing unavailable")
         self.editor.open(self.config, payload.get("slot"))
-        self.face.screen = "preset_editor"
+        self.face.show_preset_editor()
 
     def _preset_edit(self, name: str, payload: dict[str, Any]) -> None:
         edited = self.editor.action(
@@ -733,7 +730,7 @@ class Application:
             # No missed synthetic notifications are delivered after resume.
             self.last_emission = self.elapsed()
             self.face.release()
-            self.alerts.reset(self.elapsed(), keep_signs=True)
+            self.wheel.reset_alerts(self.alerts, self.elapsed())
             self._event("transport", transition="resume")
 
     def _emit(self) -> None:

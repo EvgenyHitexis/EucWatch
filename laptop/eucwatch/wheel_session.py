@@ -1,5 +1,6 @@
 """The wheel session: the mode, the session number, the connection and what was last read over it."""
 
+from .alerts import AlertScheduler
 from .protocol import Assembler, Telemetry
 
 
@@ -25,6 +26,23 @@ class WheelSession:
         self.number += 1
         self.last_valid = None
         self.restart_parser()
+
+    def reset_alerts(
+        self, alerts: AlertScheduler, now: float, entering: str | None = None, by_connect: bool = False
+    ) -> None:
+        """The one place that decides when the alerts are reset, and how much of them.
+
+        `entering` is the mode of the session about to start, told before `mode` changes. Without it the
+        same ride goes on after an interruption: a resume, or a replayed reconnection.
+        """
+        if entering is None:
+            alerts.reset(now, keep_signs=True)
+        elif entering != "live":
+            # Connect in the mode already used is a reconnect, which keeps the alert signs.
+            alerts.reset(now, clear_trace=True, keep_signs=by_connect and self.mode == entering)
+        elif self.mode != "live":
+            # A live reconnect goes on with the same ride and leaves the alerts alone, as the watch does.
+            alerts.reset(now, clear_trace=True)
 
     def restart_parser(self) -> None:
         """Drop a partly received frame, and the count of rejected ones with it."""
