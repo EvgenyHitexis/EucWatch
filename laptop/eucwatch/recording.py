@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
+from .persistence import plain_cause
+
 LEFT_OUT = "left_out"  # the event of a note standing for entries that were not stored
 
 
@@ -122,7 +124,7 @@ class Recorder:
                             self.rejected += len(lines)
                             raise
             except (OSError, UnicodeError) as exc:
-                self.error = f"Recording storage failed: {exc}"
+                self.error = f"Recording storage failed: {plain_cause(exc)}"
                 self.rejected += len(lines)
             else:
                 self.written += len(lines)
