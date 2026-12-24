@@ -429,6 +429,9 @@ asyncio.run(run())
             self.assertEqual(app.view()["alert_signs"], ["lost", "battery"])
             clients.created[-1].emit(SOURCE_FRAME)
             self.assertEqual(app.view()["alert_signs"], ["battery"])
+            live.devices["another wheel"] = live.devices[ADDRESS]
+            await live.connect("another wheel")
+            self.assertEqual(app.view()["alert_signs"], [], "another wheel starts the alerts afresh")
         finally:
             await live.close()
 

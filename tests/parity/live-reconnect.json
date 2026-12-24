@@ -3,7 +3,7 @@
   "normalize": ["rounded_numbers", "new_vibration_events"],
   "frames": {"low": {"voltage": 100}},
   "steps": [
-    {"at": 0, "action": "connect", "payload": {"mode": "live"}},
+    {"at": 0, "action": "connect", "payload": {"mode": "live", "wheel": "A"}},
     {"at": 0, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
     {"at": 0, "action": "alerts_begin"},
     {"at": 0, "action": "alerts_update", "payload": {"alert": "battery", "enabled": true, "threshold": 60}},
@@ -11,8 +11,11 @@
     {"from": 0.05, "to": 0.8, "raw": "low"},
     {"at": 0.9, "action": "disconnect"},
     {"at": 0.9, "tick": true},
-    {"at": 0.95, "action": "connect", "payload": {"mode": "live"}},
+    {"at": 0.95, "action": "connect", "payload": {"mode": "live", "wheel": "A"}},
     {"from": 1, "to": 1.4},
-    {"from": 1.45, "to": 2.5, "raw": "low"}
+    {"from": 1.45, "to": 2.5, "raw": "low"},
+    {"at": 2.55, "action": "disconnect"},
+    {"at": 2.6, "action": "connect", "payload": {"mode": "live", "wheel": "B"}},
+    {"from": 2.65, "to": 4, "raw": "low"}
   ]
 }

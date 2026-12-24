@@ -79,6 +79,9 @@ exports.create=function(options){
         if(pattern&&pattern.alert===name&&!pattern.test)cancel(now);
         if(name==='battery'){batteryArmed=true;batteryRearmSince=null;}
       }});settings=value;
+    },reset:function(now){
+      cancel(now);queue=[];active={pwm:false,speed:false,battery:false};nextRepeat={};
+      batteryArmed=true;batteryRearmSince=null;hadFresh=false;lostReported=false;fresh=false;
     },evaluate:evaluate,test:function(name,now){enqueue(name,true);tick(now);},tick:tick,
     view:function(){return {simulated:false,current:pattern&&pattern.on?{alert:pattern.alert,test:pattern.test,started_s:pattern.started_s,duration_s:patterns[pattern.alert][pattern.index]}:null,
       events:JSON.parse(JSON.stringify(events)),event_count:eventCount,queued:queue.map(function(item){return item.alert;}),output_error:outputError};}

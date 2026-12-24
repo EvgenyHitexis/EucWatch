@@ -59,6 +59,11 @@ battery.at(6.1);battery.app.receive(bid,frame(ridingFrame));assert.equal(battery
 const interrupted=scenario();saveAlert(interrupted,'battery',60);saveAlert(interrupted,'lost',null,false);const iid=interrupted.app.action('session_start').session;interrupted.app.action('connected',{session:iid});interrupted.app.receive(iid,frame(ridingFrame));
 interrupted.at(.5);interrupted.app.receive(iid,frame({...ridingFrame,voltage:140}));interrupted.at(5.5);interrupted.app.receive(iid,frame({...ridingFrame,voltage:140}));interrupted.at(5.6);interrupted.app.receive(iid,frame(ridingFrame));
 assert.equal(interrupted.output.filter(row=>row.alert==='battery'&&row.phase==='start').length,1,'stale time cannot complete continuous five-second battery rearm');
+const chosen=scenario();saveAlert(chosen,'battery',60);
+const batteryAlerts=wheel=>{const {session}=chosen.app.action('session_start',{wheel});chosen.app.action('connected',{session});chosen.app.receive(session,frame(ridingFrame));return chosen.output.filter(row=>row.alert==='battery'&&row.phase==='start').length;};
+assert.equal(batteryAlerts('A'),1);chosen.at(.5);
+assert.equal(batteryAlerts('A'),1,'a reconnect to the same wheel stays quiet');
+assert.equal(batteryAlerts('B'),2,'another wheel starts the alerts afresh');
 const speed=scenario();saveAlert(speed,'speed',20);const sid=speed.app.action('session_start').session;speed.app.action('connected',{session:sid});speed.app.receive(sid,frame({...ridingFrame,speed:-20}));
 for(let step=1;step<=100;step++){speed.at(step*.05);if(step%4===0)speed.app.receive(sid,frame({...ridingFrame,speed:-20}));}
 assert.deepEqual(speed.output.filter(row=>row.phase==='start').map(row=>Math.round(row.at_s*100)/100),[0,.3,5]);
