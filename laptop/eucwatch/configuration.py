@@ -1,6 +1,5 @@
 """Versioned complete saved configuration, excluding wheel/session state."""
 
-import math
 from copy import deepcopy
 from typing import Any, NamedTuple
 
@@ -78,7 +77,7 @@ def validate_alerts(alerts: Any) -> dict[str, Any]:
         elif (
             isinstance(threshold, bool)
             or not isinstance(threshold, (int, float))
-            or not math.isfinite(threshold)
+            # NaN and infinities fail the range too; math.isfinite overflows on a huge whole number.
             or not 0 <= threshold <= limit
         ):
             # watch/configuration.js builds the same text.

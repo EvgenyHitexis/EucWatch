@@ -54,6 +54,30 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(app.view()["config"], original)
             self.assertIsNone(app.view()["configuration_preview"])
 
+    def test_unusual_damage_and_a_blocked_save_are_told_without_a_file_path(self):
+        good = json.dumps(self.configured().view()["config"])
+        number = json.loads(good)
+        number["alerts"]["speed"]["threshold"] = 10**400
+        review = "Saved configuration requires review: "
+        for backup, told in (
+            ("[" * 20000, review + "Configuration is nested too deeply"),
+            (json.dumps(number), review + "Invalid High speed threshold (0-3276.7 km/h)"),
+            (good, "Recovered previous good configuration: active copy missing"),
+        ):
+            with self.subTest(told), tempfile.TemporaryDirectory() as directory:
+                store = FileStore(Path(directory) / "configuration.json")
+                store.backup.write_text(backup)
+                app = Application(clock=ManualClock(), store=store)
+                self.assertEqual(app.view()["watch_persistence_error"], told)
+                store.path.mkdir()
+                app.action("configuration_import_prepare", content=good)
+                state = app.action("configuration_import_commit")
+                self.assertEqual(
+                    state["watch_persistence_error"],
+                    "Configuration save failed: A folder is where a settings file belongs",
+                )
+                self.assertEqual(store.backup.read_text(), backup)
+
     def test_import_review_is_an_ongoing_operation_until_explicit_cancel(self):
         clock = ManualClock()
         app = Application(clock=clock)
