@@ -109,6 +109,21 @@ const {environment,flush,fixture,evidence,tap}=require('./harness.cjs');
   accentedCore.action('preset_slots');shows('1 ?t?');
   accentedCore.action('preset_begin',{slot:1});accentedCore.action('preset_input_begin',{editor_id:accentedCore.view().preset_editor.id});accented.advance(4500);shows('?t?');
   accented.require('sw-render').draw(accented.context.graphics,Object.assign({},accentedCore.view(),{screen:'presets',preset_message:{text:'Été, Applying',reason:null}}));shows('?t?, Applying');
+  // #119: an input is applied although the draw before it throws, and a failing first paint is a failing turn.
+  const drawing=failures=>{
+    const env=environment(),create=env.context.Graphics.createArrayBuffer;env.failures=failures;
+    env.context.Graphics.createArrayBuffer=(...size)=>{const g=create(...size),clear=g.clear;
+      g.clear=(...args)=>{if(env.failures){env.failures--;throw Error('Controlled draw failure');}clear(...args);};return g;};
+    env.context.storage['sw-active.json']='{"main":"sw-main"}';env.boot();return env;
+  };
+  const once=drawing(0);once.advance(1000);once.button(true);once.advance(2990);
+  once.setTime(3040);once.failures=1;once.button(false);// the horn message has ended: the release has to paint first
+  assert.equal(once.failures,0,'the draw failed');assert.equal(once.context.global.ShermanWatch.core.view().button.down,false);
+  once.advance(34000);assert.deepEqual([once.context.global.ShermanWatch.core.view().recovery,once.context.resets],[false,0]);
+  const survived=drawing(1);survived.advance(1500);assert.deepEqual([survived.context.resets,survived.context.global.ShermanRecovery],[0,undefined]);
+  const blank=drawing(Infinity);blank.advance(900);assert.equal(blank.context.resets,0);blank.advance(1200);
+  assert.deepEqual([blank.context.resets,blank.context.storage['sw-starting'],blank.context.storage['sw-last-error']],
+    [1,'failed','Error: Controlled draw failure']);
   evidence.json('watch/evidence/local-presets/regression-offline.json',{issue:32,provenance:'Node VM executes original ES5 application/hardware; fake radio/pins/clock; SVG replays Graphics operations, host fonts',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',observed:'240x240 1-bpp buffer7200; sourcebattery97/avg4.09; battery sampling/pinrelease; raw816 nav/wake; D16 startup0 inactive; failed reconnect retries up to3 and later recovery requires newtelemetry; independent recovery beforeimports',hardware_acceptance:'pending: no deployment, device memory, radio, fonts, timing or physical controls measured',paints});
   console.log('actual watch entry/hardware, battery, touch/button, fake direct BLE and recovery: passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

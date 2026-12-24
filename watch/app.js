@@ -239,7 +239,8 @@ exports.create = function (options) {
       if (now - lastBattery >= 30) { watchBattery = battery(); lastBattery = now; }
       if (buttonDown && buttonStarted !== null && now - buttonStarted >= 30) { recovery = true; awake = true; feedback = 'Recovery mode'; if (options.recover&&!recoveryCalled) {recoveryCalled=true;options.recover();} }
       if (!established && !buttonDown && !recovery && !alertEditor.editing() && !editor.view().request && now - lastInteraction >= 30) awake = false;
-      screenView.paint(now);
+      // A failed paint loses no input or event: a host that counts failing turns is told, and the input is applied.
+      try{screenView.paint(now);}catch(error){if(!options.paint_failed)throw error;options.paint_failed(error);}
     }
   };
   core.tick();
