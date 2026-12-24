@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ ! -f frontend/dist/index.html || ! -x experiments/laptop-feasibility/.venv/bin/python ]]; then
+page=frontend/dist/index.html
+if [[ ! -f "$page" || ! -x experiments/laptop-feasibility/.venv/bin/python ]]; then
   ./scripts/setup.sh
+# The watch modules are those frontend/src/watch-layout.ts builds into the page.
+elif [[ -n "$(find frontend/src frontend/index.html watch/{controls,preset-editor,alert-editor,configuration}.js -newer "$page")" ]]; then
+  npm run build --prefix frontend
 fi
 port="${EUCWATCH_PORT:-8765}"
 url="http://127.0.0.1:$port"

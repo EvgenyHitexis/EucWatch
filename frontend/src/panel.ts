@@ -140,15 +140,19 @@ let host: PanelHost;
 let loadingReplay = false;
 let replayLoadGeneration = 0;
 let discoveredDevices = '';
-// Alert fields whose change has not reached the draft: what was typed in them is not replaced.
-const unsent = new Set<string>();
+// Alert fields whose change has not reached the draft, each with its latest send: what was typed in them is not replaced.
+const unsent = new Map<string, Promise<unknown>>();
+// Alert changes waiting their turn or running. What the alert editor sends meanwhile queues behind them, so its
+// controls stay enabled: a disabled control loses the focus, and a disabled Save ignores Enter.
+let pendingChanges = 0;
 let updateScenarios: (enabled: boolean) => void;
 let updateBackup: (enabled: boolean) => void;
 
 function setControls(): void {
   const available = host.available(), current = host.view(), session = host.session(), submitting = host.submitting();
+  const alertsBusy = submitting && !pendingChanges;
   document.querySelectorAll<HTMLButtonElement>('[data-control]').forEach(button => {
-    button.disabled = !available || !session?.controller || submitting;
+    button.disabled = !available || !session?.controller || (button.dataset.alertTest ? alertsBusy : submitting);
   });
   document.querySelectorAll<HTMLButtonElement>('[data-simulator]').forEach(button => {
     button.disabled = !available || !session?.controller || submitting || current?.mode !== 'simulator';
@@ -157,7 +161,7 @@ function setControls(): void {
   document.querySelector<HTMLButtonElement>('#replay-load')!.disabled ||= loadingReplay;
   document.querySelector<HTMLButtonElement>('#replay-step')!.disabled = !available || !session?.controller || submitting || current?.mode !== 'replay' || !current.replay || current.replay.finished;
   document.querySelector<HTMLButtonElement>('#recording-download')!.disabled = !available || !session?.credential || !current?.recording;
-  const editable = available && !!session?.controller && !submitting && !!current?.alerts_draft;
+  const editable = available && !!session?.controller && !alertsBusy && !!current?.alerts_draft;
   document.querySelectorAll<HTMLInputElement>('#alerts-editor input').forEach(input => { input.disabled = !editable; });
   document.querySelector<HTMLButtonElement>('#alerts-save')!.disabled = !editable;
   document.querySelector<HTMLButtonElement>('#alerts-cancel')!.disabled = !editable;
@@ -246,18 +250,27 @@ function number(id: string): number { return Number(document.querySelector<HTMLI
 
 function listen(): void {
   document.querySelector('#alerts-edit')!.addEventListener('click', () => void host.action('alerts_begin', {}, 'alerts-edit'));
-  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); host.enqueue('alerts_save', {}, 'alerts-save'); });
-  document.querySelector('#alerts-cancel')!.addEventListener('click', () => { host.enqueue('alerts_cancel', {}, 'alerts-cancel'); });
-  document.querySelectorAll<HTMLButtonElement>('[data-alert-test]').forEach(button => { button.addEventListener('click', () => void host.action('alert_test', { alert: button.dataset.alertTest }, button.id)); });
+  // Save or Cancel is sent once, though its button stays enabled while a change is still on its way.
+  let closing = false;
+  const close = (send: () => Promise<unknown>): void => {
+    if (closing) return;
+    closing = true;
+    void send().finally(() => { closing = false; });
+  };
+  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); close(() => host.enqueue('alerts_save', {}, 'alerts-save')); });
+  document.querySelector('#alerts-cancel')!.addEventListener('click', () => close(() => host.enqueue('alerts_cancel', {}, 'alerts-cancel')));
+  document.querySelectorAll<HTMLButtonElement>('[data-alert-test]').forEach(button => { button.addEventListener('click', () => void host.enqueue('alert_test', { alert: button.dataset.alertTest }, button.id)); });
   for (const name of alertNames) {
     const update = (event: Event): void => {
       const control = (event.target as HTMLInputElement).id;
       const enabled = document.querySelector<HTMLInputElement>(`#alert-${name}-enabled`)!.checked;
       const threshold = name === 'lost' ? undefined : document.querySelector<HTMLInputElement>(`#alert-${name}-threshold`)!.value;
-      unsent.add(control);
-      void host.enqueue('alerts_update', { alert: name, enabled, ...(threshold === undefined ? {} : { threshold: threshold === '' ? null : Number(threshold) }) }, control)
-        // Dropped unsent, with no refusal to show, the field returns to the draft.
-        .then(taken => { if (taken || !errorSlot(control).textContent) unsent.delete(control); });
+      pendingChanges++;
+      const sent = host.enqueue('alerts_update', { alert: name, enabled, ...(threshold === undefined ? {} : { threshold: threshold === '' ? null : Number(threshold) }) }, control)
+        .finally(() => { pendingChanges--; });
+      unsent.set(control, sent);
+      // Dropped unsent, with no refusal to show, the field returns to the draft.
+      void sent.then(taken => { if (unsent.get(control) === sent && (taken || !errorSlot(control).textContent)) unsent.delete(control); });
     };
     document.querySelector(`#alert-${name}-enabled`)!.addEventListener('change', update);
     if (name !== 'lost') document.querySelector(`#alert-${name}-threshold`)!.addEventListener('change', update);
@@ -333,7 +346,7 @@ export function mountPanel(panelHost: PanelHost) {
   host = panelHost;
   const status = document.querySelector<HTMLElement>('#backend-status')!;
   listen();
-  updateScenarios = mountScenarios(host.action, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
+  updateScenarios = mountScenarios(host.action, host.submitAction, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
   updateBackup = mountBackup(host.submitAction, host.view, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.view()?.config.revision, host.session()?.credential]), showError);
   return {
     render,

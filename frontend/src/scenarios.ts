@@ -11,6 +11,7 @@ export interface ScenarioView {
 
 export function mountScenarios(
   action: (name: string, payload: Record<string, unknown>, control: string) => Promise<boolean>,
+  submitAction: (name: string, payload: Record<string, unknown>, control: string) => Promise<{scenario: ScenarioView} | null>,
   getView: () => ScenarioView | null | undefined,
   epoch: () => string,
   showError: (control: string, text: string) => void,
@@ -49,7 +50,7 @@ export function mountScenarios(
   button('save').addEventListener('click', async () => {
     generation++;
     const name = section.querySelector<HTMLInputElement>('#scenario-name')!.value;
-    if (await action('scenario_save', {name}, 'scenario-save')) message = getView()?.persistence_error ?? 'Complete simulator inputs saved locally.';
+    message = await action('scenario_save', {name}, 'scenario-save') ? getView()?.persistence_error ?? 'Complete simulator inputs saved locally.' : 'Scenario save refused.';
     update(enabled);
   });
   button('review').addEventListener('click', async () => {
@@ -79,8 +80,9 @@ export function mountScenarios(
     update(enabled);
   });
   button('export').addEventListener('click', async () => {
-    if (!await action('scenario_export', {}, 'scenario-export')) return;
-    const content = getView()?.preview ?? getView()?.definition;
+    // The export comes from the action's own answer: a later state read can fail or show another definition.
+    const answered = (await submitAction('scenario_export', {}, 'scenario-export'))?.scenario;
+    const content = answered?.preview ?? answered?.definition;
     if (!content) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(content) + '\n'], {type: 'application/json'}));
     const link = document.createElement('a'); link.href = url; link.download = 'eucwatch-scenario.json'; link.click();

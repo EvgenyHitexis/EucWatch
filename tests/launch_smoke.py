@@ -75,9 +75,12 @@ def run():
                     pass
                 process.wait(timeout=5)
 
+        built, source = root / 'frontend/dist/index.html', root / 'watch/controls.js'
+        os.utime(source)  # An update since the page was built: the launcher builds it again (#116).
         with (directory / 'launch.log').open('w') as log:
             process, state = start(log)
             try:
+                assert built.stat().st_mtime_ns > source.stat().st_mtime_ns, 'the old page is served'
                 assert state['mode'] == 'idle' and not state['connected']
                 assert state['command_events'] == []
                 session = get('/api/session')
