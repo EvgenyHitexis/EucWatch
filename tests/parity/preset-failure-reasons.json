@@ -14,6 +14,10 @@
     {"at": 0.2, "tick": true, "action": "preset_apply", "payload": {"slot": 1}},
     {"at": 0.3, "tick": true, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
     {"at": 0.3, "tick": true, "action": "alerts_begin"},
-    {"at": 0.4, "tick": true, "action": "alerts_save"}
+    {"at": 0.4, "tick": true, "action": "alerts_save"},
+    {"at": 0.5, "tick": true, "action": "preset_apply", "payload": {"slot": 1}},
+    {"at": 0.6, "tick": true, "action": "preset_begin", "payload": {"slot": 1}},
+    {"at": 0.6, "tick": true, "action": "preset_include_dip", "payload": {"editor_id": 1, "included": true}},
+    {"at": 0.7, "tick": true, "action": "preset_save", "payload": {"editor_id": 1}}
   ]
 }
