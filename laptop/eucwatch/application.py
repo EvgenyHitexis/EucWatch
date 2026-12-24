@@ -342,7 +342,7 @@ class Application:
         if self.mode == "live" and payload.get("session") == self.session:
             self.wheel.connected = True
             self.wheel.established_connection = True
-            self.face.awake = True
+            self.face.wake()
             self._event("transport", transition="connected")
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
@@ -373,7 +373,7 @@ class Application:
         self.wheel.reset()
         self.wheel.connected = True
         self.wheel.established_connection = True
-        self.face.awake = True
+        self.face.wake()
         self.face.interacted(self.elapsed())
         self.face.restart_hold(self.elapsed())
         self.simulating = name == "simulator_start"
@@ -431,8 +431,8 @@ class Application:
         self.previous_clock = self.clock.read()
         self.replay = recording
         self.replay_source_session = None
-        self.face.screen = "dashboard"
-        self.face.awake = True
+        self.face.show_dashboard()
+        self.face.wake()
         self.face.interacted(initial_time)
         self.face.release()
 
@@ -462,7 +462,7 @@ class Application:
                 if row["transition"] == "connected":
                     self.alerts.reset(self.elapsed(), keep_signs=True)
                 if self.wheel.connected:
-                    self.face.awake = True
+                    self.face.wake()
                     self.face.interacted(self.elapsed())
             elif event == "notification":
                 if self.replay_source_session is None:
@@ -491,7 +491,7 @@ class Application:
             raise ValueError("A healthy fresh wheel connection is required")
         if self.mode == "live" and self._command_adapter() is None:
             raise ValueError("Live control transport is unavailable")
-        self.face.screen = "dashboard"
+        self.face.show_dashboard()
         self.wheel.restart_parser()
         self.control.start(
             preset, self.config["revision"], self.session, self.elapsed(), self.config["presets"]
@@ -568,7 +568,7 @@ class Application:
         if not self.face.awake or self.face.recovery:
             raise ValueError("Preset editing unavailable")
         self.editor.open(self.config, payload.get("slot"))
-        self.face.screen = "preset_editor"
+        self.face.show_preset_editor()
 
     def _preset_edit(self, name: str, payload: dict[str, Any]) -> None:
         edited = self.editor.action(
