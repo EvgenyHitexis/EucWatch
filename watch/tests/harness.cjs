@@ -101,8 +101,8 @@ function environment(){
   const timers={setTimeout:context.setTimeout,clearTimeout:context.clearTimeout};
   const callbacks={};let notification;
   context.NRF={setServices:()=>{},setAdvertising:()=>{},findDevices:(callback)=>{if(!scanHangs)callback(scanEmpty?[]:[{id:'11:22:33:44:55:66 public',name:'Sherman L'}]);},
-    connect:()=>{connectCalls++;if(connectFailures>0){connectFailures--;return Promise.reject(Error('wheel unavailable'));}server={device:{connected:true,on:(name,callback)=>callbacks[name]=callback},
-      disconnect(){if(disconnectFails)throw Error('radio cleanup failure');const device=this.device;return new Promise(resolve=>{context.setTimeout(()=>{device.connected=false;resolve();},disconnectDelay);});},getPrimaryService:uuid=>{assert.equal(uuid,'ffe0');return Promise.resolve({getCharacteristic:uuid=>{
+    connect:()=>{connectCalls++;if(connectFailures>0){connectFailures--;return Promise.reject(Error('wheel unavailable'));}server={connected:true,device:{connected:true,on:(name,callback)=>callbacks[name]=callback},
+      disconnect(){if(disconnectFails)throw Error('radio cleanup failure');if(!this.connected)throw Error('Not connected');const link=this;return new Promise(resolve=>{context.setTimeout(()=>{link.connected=link.device.connected=false;resolve();},disconnectDelay);});},getPrimaryService:uuid=>{assert.equal(uuid,'ffe0');return Promise.resolve({getCharacteristic:uuid=>{
         assert.equal(uuid,'ffe1');characteristic={properties:{notify:true,writeWithoutResponse:true},writeValue:bytes=>{bleWrites.push(Buffer.from(bytes).toString('hex'));if(bleWrites.length===writeFailure)return Promise.reject(Error('Controlled partial write failure'));return writeHangs?new Promise(resolve=>{settleWrite=resolve;}):Promise.resolve();},on:(name,callback)=>{assert.equal(name,'characteristicvaluechanged');notification=callback;},startNotifications:()=>subscribeFails?Promise.reject(Error('notification subscription failed')):Promise.resolve()};return Promise.resolve(characteristic);
       }});}};return Promise.resolve(server);}};
   return {context,timers,watches,registers,commands,bleWrites,storageEffects,
@@ -121,7 +121,7 @@ function environment(){
     button:down=>[...watches.values()].find(w=>w.pin===context.BTN1).callback({state:down}),
     touch:(gesture,x,y,fingers=1)=>{context.touchBytes=Uint8Array.from([0,gesture,fingers,x>>8,x&255,y>>8,y&255]);[...watches.values()].find(w=>w.pin===pins.D28).callback();},
     notification:bytes=>notification({target:{value:new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)}}),
-    loss:()=>callbacks.gattserverdisconnected(),
+    loss:()=>{server.connected=server.device.connected=false;callbacks.gattserverdisconnected();},
     boot:name=>vm.runInNewContext(name?storage[name]:fs.readFileSync(path.join(watch,'boot.js'),'utf8'),context)
   };
 }
