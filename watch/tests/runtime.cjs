@@ -99,6 +99,16 @@ const {environment,flush,fixture,evidence,tap}=require('./harness.cjs');
   const broken=environment();broken.context.storage['sw-active.json']=JSON.stringify({main:'sw-missing'});broken.boot();
   assert.ok(broken.context.global.ShermanRecovery.reason.includes('startup failed'));
   assert.deepEqual(broken.context.watchdog,[30,false]);
+  // AC16: a preset name from outside, here "Été" as its UTF-8 bytes, shows one ? for each run the font lacks.
+  const accented=environment(),saved=accented.require('sw-configuration').defaults();saved.presets[0].name=Buffer.from('Été').toString('latin1');
+  Object.assign(accented.context.storage,{'sw-active.json':'{"main":"sw-main"}','sw-config.json':JSON.stringify(saved)});
+  accented.boot();accented.advance(1000);
+  const accentedCore=accented.context.global.ShermanWatch.core;
+  const shows=value=>assert.ok(accented.context.graphics.ops.some(op=>op.kind==='text'&&op.value===value),'not drawn: '+value);
+  accented.touch(0,120,120);accented.touch(3,20,120);accented.advance(4000);shows('?t?');
+  accentedCore.action('preset_slots');shows('1 ?t?');
+  accentedCore.action('preset_begin',{slot:1});accentedCore.action('preset_input_begin',{editor_id:accentedCore.view().preset_editor.id});accented.advance(4500);shows('?t?');
+  accented.require('sw-render').draw(accented.context.graphics,Object.assign({},accentedCore.view(),{screen:'presets',preset_message:{text:'Été, Applying',reason:null}}));shows('?t?, Applying');
   evidence.json('watch/evidence/local-presets/regression-offline.json',{issue:32,provenance:'Node VM executes original ES5 application/hardware; fake radio/pins/clock; SVG replays Graphics operations, host fonts',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',observed:'240x240 1-bpp buffer7200; sourcebattery97/avg4.09; battery sampling/pinrelease; raw816 nav/wake; D16 startup0 inactive; failed reconnect retries up to3 and later recovery requires newtelemetry; independent recovery beforeimports',hardware_acceptance:'pending: no deployment, device memory, radio, fonts, timing or physical controls measured',paints});
   console.log('actual watch entry/hardware, battery, touch/button, fake direct BLE and recovery: passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
