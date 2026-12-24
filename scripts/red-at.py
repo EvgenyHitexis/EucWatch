@@ -9,6 +9,11 @@ way evidence-compare exports it: tracked files with their uncommitted changes,
 plus untracked files that are not ignored. Both copies run on this tree's
 ignored dependencies (the Python .venv and frontend/node_modules).
 
+When the fix is in shared test code (tests/support.py, watch/tests/harness.cjs),
+the copied helper brings the fix to the base and the test cannot go red. Name
+each such file with --keep-base: the base runs its own version of it, and the
+summary names it.
+
 The test runs as check.sh runs it:
   tests/test_*.py        python -m unittest, each extra argument a test name in the module
   tests/<other>.py       a browser flow or the launch smoke, after the copy's frontend is built;
@@ -24,7 +29,8 @@ for the reason the fix addresses.
 
 Exit 0: red, meaning every base run failed and every working-tree run passed.
 Exit 1: not red, meaning some base run passed or could not load the test, or some working-tree run failed.
-Exit 2: the run itself failed (an unknown ref, a missing test, a frontend build that fails).
+Exit 2: the run itself failed (an unknown ref, a missing test, a frontend build that fails,
+a --keep-base path that is not a file at the base, is absolute or leaves the repository).
 The repository is never written: git status and git worktree list are unchanged.
 """
 
@@ -74,6 +80,35 @@ def command_for(copy: Path, test: str, names: list[str]) -> list[str]:
     return [python, test, *names]
 
 
+def kept_path(path: str) -> str:
+    """A --keep-base path, normalized. It must be relative and stay inside the repository."""
+    normal = os.path.normpath(path)
+    if os.path.isabs(normal) or Path(normal).parts[:1] == ("..",):
+        raise compare.Failed(f"--keep-base {path}: not a relative path inside the repository")
+    return normal
+
+
+def copy_file(source: Path, destination: Path):
+    """Copy one file or link, replacing a link at the destination rather than writing through it."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.unlink(missing_ok=True)
+    shutil.copy2(source, destination, follow_symlinks=False)
+
+
+def overlay_test_code(base: Path, tree: Path, kept: list[str], aside: Path):
+    """Replace the base export's test code with the working tree's, leaving the kept files as the base has them."""
+    for relative in kept:
+        if not (base / relative).is_file():
+            raise compare.Failed(f"--keep-base {relative}: not a file at the base")
+        copy_file(base / relative, aside / relative)
+    for directory in TEST_DIRECTORIES:
+        shutil.rmtree(base / directory, ignore_errors=True)
+        if (tree / directory).is_dir():
+            shutil.copytree(tree / directory, base / directory, symlinks=True)
+    for relative in kept:
+        copy_file(aside / relative, base / relative)
+
+
 def prepare(copy: Path, test: str):
     """Link this tree's dependencies into the copy, and build its frontend if the test serves it."""
     if not (copy / test).is_file():
@@ -117,11 +152,15 @@ def main() -> int:
     parser.add_argument("names", nargs="*", help="test names in a unittest module, or the arguments a script takes")
     parser.add_argument("--runs", type=int, default=1, help="how many times each copy runs the test (default 1)")
     parser.add_argument("--keep", action="store_true", help="keep the temporary copies and print where they are")
+    parser.add_argument("--keep-base", action="append", default=[], metavar="PATH",
+                        help="a file the base runs as it has it, not the working tree's version: use it when the fix "
+                             "is in shared test code (repeatable, relative to the repository)")
     args = parser.parse_args()
     scratch = Path(tempfile.mkdtemp(prefix="eucwatch-red-at-"))
     try:
         if args.runs < 1:
             raise compare.Failed("--runs must be at least 1")
+        kept = list(dict.fromkeys(kept_path(path) for path in args.keep_base))
         compare.require_dependencies(kind(args.test) == "script")
         commit = compare.git("rev-parse", "--verify", "--quiet", f"{args.base}^{{commit}}", allow_failure=True).strip()
         if not commit:
@@ -131,10 +170,7 @@ def main() -> int:
         tree.mkdir()
         compare.export_base(commit, base)
         compare.export_working_tree(tree)
-        for directory in TEST_DIRECTORIES:
-            shutil.rmtree(base / directory, ignore_errors=True)
-            if (tree / directory).is_dir():
-                shutil.copytree(tree / directory, base / directory, symlinks=True)
+        overlay_test_code(base, tree, kept, scratch / "kept")
         outcomes = {}
         for copy in (base, tree):
             prepare(copy, args.test)
@@ -155,6 +191,8 @@ def main() -> int:
         summary = (f"{failed_at_base} of {args.runs} runs failed there"
                    f"{f' ({unloaded} could not load the test)' if unloaded else ''} and "
                    f"{passed_in_tree} of {args.runs} passed in the working tree")
+        if kept:
+            summary += f", with {', '.join(kept)} kept at the base"
         if failed_at_base == args.runs and passed_in_tree == args.runs:
             print(f"red at {args.base}: {summary}")
             return 0
