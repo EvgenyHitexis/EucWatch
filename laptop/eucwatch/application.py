@@ -16,7 +16,7 @@ from .configuration import (
 )
 from .control import PresetControl
 from .horn import HornRequests
-from .persistence import SAVE_FAILED, ConfigStore, MemoryStore
+from .persistence import SAVE_FAILED, ConfigStore, MemoryStore, plain_cause
 from .preset_message import PresetMessage
 from .protocol import CHARACTERISTIC, decode, decode_settings
 from .recording import Replay
@@ -317,7 +317,7 @@ class Application:
                     }
                 )
             except (OSError, ValueError) as exc:
-                self.recording_error = f"Recording failed: {type(exc).__name__}: {exc}"
+                self.recording_error = f"Recording failed: {plain_cause(exc)}"
 
     def elapsed(self) -> float:
         return self.clock.read()[0] + self.time_offset

@@ -100,6 +100,25 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await post({**request, 'id': 'page', 'action': 'alerts_page', 'page': 4, 'epoch': started['session']}),
             (400, 'application/json', {'error': 'Invalid alert page', 'refused_by': 'application'}))
 
+    async def test_a_failing_background_turn_stops_no_other_and_the_latest_failure_is_told(self):
+        app = Application(clock=ManualClock())
+        live = LiveSession(app)
+        with (patch.object(app, 'tick', side_effect=RuntimeError('first')),
+              patch.object(live, 'tick', side_effect=OSError(1, 2)) as transport,
+              patch('eucwatch.server.LiveControl.tick') as control,
+              self.assertLogs('eucwatch.server', 'ERROR') as logged):
+            client = TestClient(TestServer(create_app(app, live=live)))
+            await client.start_server()
+            try:
+                await asyncio.sleep(.1)
+                shown = (await (await client.get('/api/state')).json())['background_error']
+            finally:
+                await client.close()
+        self.assertEqual(shown, 'RuntimeError: first; latest: PermissionError')
+        self.assertGreater(transport.call_count, 1)
+        self.assertGreater(control.call_count, 1)
+        self.assertEqual(len(logged.records), 2)
+
 
 class GatedLive(LiveSession):
     """A live session whose disconnect waits for the test, holding the action lock meanwhile."""

@@ -3,7 +3,6 @@
 import argparse
 import asyncio
 import logging
-import re
 import secrets
 from contextlib import suppress
 from pathlib import Path
@@ -15,22 +14,16 @@ from eucwatch.clock import SystemClock
 from eucwatch.lease import Conflict, ControllerExpired, ControllerLease, Refused
 from eucwatch.live import LiveSession
 from eucwatch.live_control import LiveControl
-from eucwatch.persistence import FileStore
+from eucwatch.persistence import FileStore, plain_cause
 from eucwatch.recording import Recorder
 from eucwatch.scenarios import FileScenarioStore, ScenarioLibrary
 
 ROOT = Path(__file__).resolve().parents[2]
 log = logging.getLogger(__name__)
-# A file path in an error message: quoted whole, or a bare word that starts like one ("km/h" does not).
-FILE_PATH = re.compile(
-    r"""(['"])(?:~|\.{1,2}|[A-Za-z]:)?[\\/].*?\1|(?<![\w.])(?:~|\.{1,2}|[A-Za-z]:)?[\\/][^\s'",:;()]+"""
-)
-
-
 def cause(exc: Exception) -> str:
-    """A failure as the page tells it: the error's type and message, and no file path."""
-    message = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
-    return f"{type(exc).__name__}: {FILE_PATH.sub('a file', message)}"
+    """A failure as the page tells it: the error's type and plain cause."""
+    name, reason = type(exc).__name__, plain_cause(exc)
+    return name if reason == name else f"{name}: {reason}"
 
 
 def create_app(
@@ -62,10 +55,21 @@ def create_app(
         result_limit=result_limit,
     )
 
+    first = None
+    logged = set()
+
     def failed(exc):
-        """Keep and log the first failure of the work the app does on its own."""
-        if lease.background_error is None:
-            lease.background_error = cause(exc)
+        """Tell the first failure of the app's own work and the latest different one; log each once."""
+        nonlocal first
+        told = cause(exc)
+        first = first or told
+        if told != first:
+            lease.background_error = f"{first}; latest: {told}"
+        elif lease.background_error is None:
+            lease.background_error = first
+        # A turn that keeps failing comes many times a second.
+        if (kind := (type(exc), str(exc))) not in logged:
+            logged.add(kind)
             log.error("Background work failed", exc_info=exc)
 
     behavior.turn_failed = failed
@@ -128,8 +132,10 @@ def create_app(
             return web.json_response({"error": str(exc)}, status=409)
         except Refused as exc:
             return web.json_response({"error": str(exc), "refused_by": "application"}, status=400)
-        except (KeyError, TypeError, ValueError, OSError) as exc:
+        except (KeyError, TypeError, ValueError) as exc:
             return web.json_response({"error": str(exc)}, status=400)
+        except OSError as exc:
+            return web.json_response({"error": plain_cause(exc)}, status=400)
 
     async def index(request):
         local(request)
@@ -183,10 +189,12 @@ def create_app(
 
     async def lifetime(app):
         async def run():
-            lease.tick()
-            behavior.tick()
-            live.tick()
-            control.tick()
+            # One that keeps failing must not keep the ones after it from running.
+            for tick in (lease.tick, behavior.tick, live.tick, control.tick):
+                try:
+                    tick()
+                except Exception as exc:
+                    failed(exc)
 
         task = asyncio.create_task(repeat(run, 0.02))
         writer = (

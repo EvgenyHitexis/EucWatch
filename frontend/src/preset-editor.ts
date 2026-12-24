@@ -54,15 +54,14 @@ const watchReasons: Record<string, string> = {
   'Configured preset with explicit dip inclusion is required': 'Explicit dip inclusion required',
   'Configuration exceeds the supported size': 'Saved configuration exceeds supported size',
 };
-// The watch names the kind of error first. A JSON parser words a cut-off file its own way, so those words stay.
+// The watch names the kind of error first.
 function watchReason(reason: string): string {
-  if (/ \(char \d+\)$/.test(reason)) return `SyntaxError: ${reason}`;
+  if (reason === 'Configuration is not valid JSON') return `SyntaxError: ${reason}`;
   return `Error: ${/ must be a whole percentage /.test(reason) ? 'Invalid preset percentage' : watchReasons[reason] ?? reason}`;
 }
 // The Application words some reasons differently from the watch (a load or long save failure, an en dash in a
 // range): these are drawn as the watch draws them.
 export const drawn = (reason: string) => reason
-  .replace(/^Recovered last-known-good configuration: \[Errno 2\].*/, 'Recovered previous good configuration: active copy missing')
   .replace(/^Recovered last-known-good configuration: (.*)/, (_, why) => `Recovered previous good configuration: ${watchReason(why)}`)
   .replace(/^Saved configuration requires review: (.*)/, (_, why) => `Saved configuration requires review: ${watchReason(why)}`)
   .replace('Configuration save failed: ', 'Save failed: ').replace(/\u2013/g, '-');
