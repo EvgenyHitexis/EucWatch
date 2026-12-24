@@ -19,6 +19,10 @@ of the test against code without the fix: the base ref, the runs failed there, t
 and the line of the base's first failure that gives its reason. A later commit that reworks the test records a new run. For example, #75's reworked `overtaken_export` passed on the
 unfixed frontend too, and only a re-run against `a171e1e` showed it.
 
+`red-at.py` copies the working tree's test code over the base, so a fix in shared test code (`tests/support.py`,
+`watch/tests/harness.cjs`) reaches the base run and the test cannot go red. Name each file that holds the fix with
+`--keep-base <path>`; the summary names them, so the recorded run says how it was set up.
+
 ## Shared watch test helpers
 
 When two watch suites use a helper, it lives in `watch/tests/harness.cjs`. Suites keep only their scenarios and

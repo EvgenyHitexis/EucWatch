@@ -69,4 +69,29 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   assert.deepEqual(screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52).map(op=>op.value),['High PWM','1010 %'],'the next key clears the refusal');
   app.stop();
 }
+// One failing write to the motor pin, in a pulse's stop or at shutdown, still leaves the motor off.
+{
+  const env=environment(),pin=env.context.D16,write=pin.write.bind(pin);let failures=0;
+  pin.write=value=>{if(!value&&failures){failures--;throw Error('pin fault');}write(value);};
+  const app=env.start();env.advance(200);app.core.action('alert_test',{alert:'battery'});failures=1;env.advance(1200);
+  assert.equal(pin.state,0,'a later stop switches the motor off');assert.match(app.core.view().vibration.output_error,/pin fault/);
+  app.core.action('alert_test',{alert:'battery'});assert.equal(pin.state,1);failures=1;app.stop();
+  assert.equal(pin.state,0,'shutdown switches the motor off');
+  const written=[],motor=environment().require('sw-motor').create({write:value=>written.push(value),now:()=>0,
+    timers:{setTimeout:()=>{throw Error('no timer');},clearTimeout:()=>{}}});
+  assert.throws(()=>motor.output({phase:'start',duration_s:.5}),/no timer/);
+  assert.deepEqual([written.at(-1),motor.view().active],[0,false],'no pulse without a deadline');assert.match(motor.view().error,/no timer/);
+}
+// Storage too full for a startup marker stops neither the app nor recovery.
+for(const marker of ['sw-starting','sw-recovery']){
+  const full=environment(),load=full.context.require,advertised=[];
+  full.context.require=name=>{const module=load(name);return name!=='Storage'?module:
+    {...module,write:(key,value)=>{if(key===marker)throw Error('storage full');module.write(key,value);}};};
+  full.context.storage['sw-active.json']=JSON.stringify({main:'sw-main'});
+  full.context.NRF.setAdvertising=(data,options)=>advertised.push(options.name);
+  if(marker==='sw-recovery')full.context.BTN1.state=1;
+  full.boot();
+  if(marker==='sw-starting')assert.ok(full.context.global.ShermanWatch,'the app starts without the marker');
+  else{assert.deepEqual(advertised,['Sherman-recovery']);assert.ok(full.context.graphics.ops.some(op=>op.value==='RECOVERY'),'the recovery screen is drawn');}
+}
 console.log('watch physical editor and actual active-high motor adapter: passed');

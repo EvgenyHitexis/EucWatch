@@ -115,6 +115,8 @@ class Application:
         self.live_command_output: Callable[[dict[str, Any]], None] | None = None
         # The live transport's link_state and link_reason, set by the host that owns it.
         self.live_link: Callable[[], tuple[str, str | None]] | None = None
+        # The host's: told the failure of a turn that a request meets, so the request is still answered.
+        self.turn_failed: Callable[[Exception], None] | None = None
         self.command_events: list[dict[str, Any]] = []
         self.control = PresetControl(self._submit_control, self._control_event)
         self.preset_message = PresetMessage()
@@ -229,6 +231,7 @@ class Application:
             fresh=self.fresh(),
             session=self.session,
             revision=self.config["revision"],
+            presets=self.config["presets"],
         )
         due = [
             row
@@ -320,8 +323,7 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        # A reconnect goes on with the same ride; a change of source starts another.
-        self.alerts.reset(self.elapsed(), clear_trace=True, keep_signs=self.mode == "live")
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live", wheel=payload.get("wheel"))
         self.replay = None
         self.simulating = False
         self.controlled = False
@@ -338,7 +340,7 @@ class Application:
         if self.mode == "live" and payload.get("session") == self.session:
             self.wheel.connected = True
             self.wheel.established_connection = True
-            self.face.awake = True
+            self.face.wake()
             self._event("transport", transition="connected")
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
@@ -359,8 +361,7 @@ class Application:
         )
         if type(controlled) is not bool:
             raise ValueError("Controlled simulator time must be true or false")
-        reconnect = name == "connect" and self.mode == mode
-        self.alerts.reset(self.elapsed(), clear_trace=True, keep_signs=reconnect)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering=mode, by_connect=name == "connect")
         self.controlled = controlled
         self.clock = ManualClock() if controlled else self.host_clock
         self.time_offset = 0
@@ -369,7 +370,7 @@ class Application:
         self.wheel.reset()
         self.wheel.connected = True
         self.wheel.established_connection = True
-        self.face.awake = True
+        self.face.wake()
         self.face.interacted(self.elapsed())
         self.face.restart_hold(self.elapsed())
         self.simulating = name == "simulator_start"
@@ -415,7 +416,7 @@ class Application:
         recording = payload.get("recording")
         if not isinstance(recording, Replay):
             raise ValueError("A validated wheel recording is required")
-        self.alerts.reset(self.elapsed(), clear_trace=True)
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="replay")
         self.wheel.reset()
         self.wheel.mode = "replay"
         self.simulating = False
@@ -427,8 +428,8 @@ class Application:
         self.previous_clock = self.clock.read()
         self.replay = recording
         self.replay_source_session = None
-        self.face.screen = "dashboard"
-        self.face.awake = True
+        self.face.show_dashboard()
+        self.face.wake()
         self.face.interacted(initial_time)
         self.face.release()
 
@@ -444,7 +445,7 @@ class Application:
             self.clock.monotonic = stamp
             self.previous_clock = self.clock.read()
             if row["event"] == "transport" and row["transition"] == "resume":
-                self.alerts.reset(self.elapsed(), keep_signs=True)
+                self.wheel.reset_alerts(self.alerts, self.elapsed())
                 self.wheel.last_valid = None
             self.tick()
             event = row["event"]
@@ -456,9 +457,9 @@ class Application:
                 self.face.release()
                 self.wheel.established_connection |= self.wheel.connected
                 if row["transition"] == "connected":
-                    self.alerts.reset(self.elapsed(), keep_signs=True)
+                    self.wheel.reset_alerts(self.alerts, self.elapsed())
                 if self.wheel.connected:
-                    self.face.awake = True
+                    self.face.wake()
                     self.face.interacted(self.elapsed())
             elif event == "notification":
                 if self.replay_source_session is None:
@@ -487,10 +488,10 @@ class Application:
             raise ValueError("A healthy fresh wheel connection is required")
         if self.mode == "live" and self._command_adapter() is None:
             raise ValueError("Live control transport is unavailable")
-        self.face.screen = "dashboard"
+        self.face.show_dashboard()
         self.wheel.restart_parser()
         self.control.start(
-            preset, self.config["revision"], self.session, self.elapsed()
+            preset, self.config["revision"], self.session, self.elapsed(), self.config["presets"]
         )
 
     def _command_result(self, name: str, payload: dict[str, Any]) -> None:
@@ -564,14 +565,18 @@ class Application:
         if not self.face.awake or self.face.recovery:
             raise ValueError("Preset editing unavailable")
         self.editor.open(self.config, payload.get("slot"))
-        self.face.screen = "preset_editor"
+        self.face.show_preset_editor()
 
     def _preset_edit(self, name: str, payload: dict[str, Any]) -> None:
         edited = self.editor.action(
-            name, payload, self.face.awake and not self.face.recovery, self.config
+            name, payload, self.face.awake and not self.face.recovery, self.config, by_rider=True
         )
         if edited and (edited.get("leave") or self._save_editor(edited["save"])):
             self.face.show_preset_slots()
+
+    def _preset_discard(self, name: str, payload: dict[str, Any]) -> None:
+        # The host's cleanup of an abandoned draft, not the rider's Cancel: it is never refused.
+        self.face.close_preset_editor()
 
     def _preset_slots(self, name: str, payload: dict[str, Any]) -> None:
         self.alert_editor.close()
@@ -633,6 +638,7 @@ class Application:
         "configuration_import_commit": ActionDeclaration(_configuration_import_commit, replay=True),
         "preset_begin": ActionDeclaration(_preset_begin, replay=True),
         **dict.fromkeys(presets.ACTIONS, ActionDeclaration(_preset_edit, replay=True)),
+        "preset_discard": ActionDeclaration(_preset_discard, replay=True, internal=True),
         "preset_slots": ActionDeclaration(_preset_slots, replay=True),
         **dict.fromkeys(alert_editor.ACTIONS, ActionDeclaration(_alert_edit, replay=True)),
         "alert_test": ActionDeclaration(_alert_test, replay=True),
@@ -645,11 +651,12 @@ class Application:
 
     def action(self, action_name: str, **payload: Any) -> dict[str, Any]:
         name = action_name
-        self.tick()
+        self._tick_for_request()
         self._event(
             "intent",
             action=name,
-            payload={k: v for k, v in payload.items() if k != "recording"},
+            # A recording holds neither another recording nor the wheel's address.
+            payload={k: v for k, v in payload.items() if k not in ("recording", "wheel")},
         )
         declared = self.ACTIONS.get(name)
         if self.mode == "replay" and (declared is None or not declared.replay):
@@ -665,9 +672,18 @@ class Application:
         return self.view()
 
     def transport_callback(self, action_name: str, **payload: Any) -> dict[str, Any]:
-        """The transport adapters' entry: it takes only the actions declared internal."""
+        """The entry of the transport adapters and the host: it takes only the actions declared internal."""
         assert self.ACTIONS[action_name].internal, action_name
         return self.action(action_name, **payload)
+
+    def _tick_for_request(self) -> None:
+        """The turn a request takes first; with a host to tell, its failure does not stop the answer."""
+        try:
+            self.tick()
+        except Exception as exc:
+            if self.turn_failed is None:
+                raise
+            self.turn_failed(exc)
 
     def tick(self) -> None:
         self._check_resume()
@@ -715,7 +731,7 @@ class Application:
             # No missed synthetic notifications are delivered after resume.
             self.last_emission = self.elapsed()
             self.face.release()
-            self.alerts.reset(self.elapsed(), keep_signs=True)
+            self.wheel.reset_alerts(self.alerts, self.elapsed())
             self._event("transport", transition="resume")
 
     def _emit(self) -> None:
@@ -775,7 +791,7 @@ class Application:
         }
 
     def view(self) -> dict[str, Any]:
-        self.tick()
+        self._tick_for_request()
         live = self.fresh()
         values = self.wheel.telemetry
         alert_view = self.alert_editor.view()

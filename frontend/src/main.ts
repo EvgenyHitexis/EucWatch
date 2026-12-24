@@ -122,7 +122,8 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
   if (control !== WATCH || actionName === 'interact' || actionName === 'button_down') panel.showError(control, '');
   if (alertEditorAction(actionName)) undeliveredAlertError = '';
   let delivered = false;
-  if (actionName.startsWith('preset_')) presetError = '';
+  // A swipe leaves the field the message is drawn over.
+  if (actionName.startsWith('preset_') || actionName === 'swipe') presetError = '';
   try {
     const response = await fetch('/api/action', {
       method: 'POST',
@@ -178,7 +179,7 @@ const panel = mountPanel({
   inputGeneration: () => inputGeneration,
   action,
   submitAction,
-  enqueue: (actionName, payload, control) => enqueueInput(() => ({ action: actionName, payload }), control),
+  enqueue: (actionName, payload, control, held) => enqueueInput(() => held?.() ? null : { action: actionName, payload }, control),
   setControls,
 });
 function enqueueWatch(actionName: string, payload: Record<string, unknown> = {}): Promise<unknown> {

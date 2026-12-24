@@ -79,7 +79,8 @@ class PresetEditor:
     - open(config, slot) / close(): start a fresh operation or end it.
     - is_open(): whether an operation is open.
     - action(name, payload, editable, config): one name from ACTIONS, checked against the
-      editor id, then the entry id, then `editable` (Cancel is allowed while not editable);
+      editor id, then the entry id, then `editable` (Cancel is allowed while not editable,
+      unless `by_rider`: the rider's own Cancel is refused then, as on the watch);
       it clears the reason first. Raises ValueError for a refused action. Returns None,
       {'leave': True}, or {'save': replacement} for the caller to persist; a refused Save
       sets the reason and returns None.
@@ -119,11 +120,11 @@ class PresetEditor:
         return self._request is not None
 
     def action(self, name: str, payload: dict[str, Any], editable: bool,
-               config: dict[str, Any]) -> dict[str, Any] | None:
+               config: dict[str, Any], by_rider: bool = False) -> dict[str, Any] | None:
         if name not in ACTIONS:
             raise ValueError(f'Unknown action: {name}')
         self._current(payload, name in ENTRY_ACTIONS)
-        if name != 'preset_cancel' and not editable:
+        if not editable and (by_rider or name != 'preset_cancel'):
             raise ValueError('Preset editing unavailable')
         self._set_reason('')
         if name == 'preset_update':

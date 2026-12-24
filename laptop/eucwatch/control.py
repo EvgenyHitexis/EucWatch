@@ -31,14 +31,17 @@ class PresetControl:
         self.confirmed: dict[str, Any] | None = None
         self.actual: dict[str, int | None] | None = None
         self.actual_session: int | None = None
+        self.presets: list[dict[str, Any]] = []  # the saved presets as the attempt started
         self.next_id = 1
 
     @property
     def pending(self) -> bool:
         return self.attempt is not None and self.attempt["pending"]
 
-    def start(self, preset: dict[str, Any], revision: int, session: int, now: float) -> None:
+    def start(self, preset: dict[str, Any], revision: int, session: int, now: float,
+              presets: list[dict[str, Any]]) -> None:
         self.confirmed = None
+        self.presets = deepcopy(presets)
         fields = {name: {"requested": preset[name], "actual": None, "state": "unknown",
                          "submitted_s": None, "matches": 0}
                   for name in FIELDS if name in preset and
@@ -85,7 +88,8 @@ class PresetControl:
         else:
             self._dispatch(now)
 
-    def tick(self, now: float, *, fresh: bool, session: int, revision: int) -> None:
+    def tick(self, now: float, *, fresh: bool, session: int, revision: int,
+             presets: list[dict[str, Any]]) -> None:
         if self.actual_session != session:
             self.actual = None
         if self.confirmed is not None and (not fresh or session != self.confirmed["session"] or revision != self.confirmed["revision"]):
@@ -96,8 +100,8 @@ class PresetControl:
         reason = None
         if session != attempt["session"]:
             reason = "Wheel session ended"
-        elif revision != attempt["revision"]:
-            reason = "Saved configuration changed"
+        elif revision != attempt["revision"]:  # every save raises it; the presets tell what changed
+            reason = "Saved configuration changed" if presets != self.presets else "Saved settings changed"
         elif not fresh:
             reason = "Telemetry is stale or disconnected"
         elif attempt["submitted_s"] is None and now - attempt["requested_s"] >= SUBMISSION_LIMIT - 1e-9:

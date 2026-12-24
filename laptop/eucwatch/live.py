@@ -7,7 +7,6 @@ from contextlib import suppress
 from typing import Any
 
 from bleak import BleakClient, BleakScanner
-from bleak.exc import BleakError
 
 from .application import Application
 
@@ -111,10 +110,14 @@ class LiveSession:
                 for device, advertisement in results.values()
             }
             self.link = "discovered"
-        except (BleakError, OSError, ValueError) as exc:
+        # Here and below: the library raises types of its own choosing, e.g. EOFError.
+        # Cancellation and KeyboardInterrupt are no Exception, so they pass through.
+        except Exception as exc:
             self.link = "failed"
-            self.error = f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
-            self.reason = plain_reason(exc)
+            self.error = self._without_address(
+                f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
+            )
+            self.reason = self._without_address(plain_reason(exc))
             self.unanswered = isinstance(exc, TimeoutError)
         return self.status()["devices"]
 
@@ -207,6 +210,14 @@ class LiveSession:
                 "Connection attempt belongs to an ended application session"
             )
 
+    def _without_address(self, text: str) -> str:
+        # Bleak's own errors can name the wheel, BlueZ's as dev_AA_BB_…; recordings,
+        # views and the status shown to the rider must not, however it is spelled.
+        if self.selected is None:
+            return text
+        spelled = "[:_-]?".join(map(re.escape, re.split("[:_-]", self.selected)))
+        return re.sub(f"(?:dev_)?{spelled}", "the wheel", text, flags=re.IGNORECASE)
+
     async def _cleanup_client(self, client: Any) -> bool:
         # Cancellation must not abandon a partially connected BlueZ client.
         cleanup = asyncio.create_task(self._disconnect_client(client))
@@ -236,10 +247,12 @@ class LiveSession:
                 await client.disconnect()
             if client.is_connected:
                 raise ValueError("Bluetooth client remains connected after disconnect")
-        except (BleakError, OSError, ValueError) as exc:
-            self.error = f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
+        except Exception as exc:
+            self.error = self._without_address(
+                f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
+            )
             self.link = "failed"
-            self.reason = plain_reason(exc)
+            self.reason = self._without_address(plain_reason(exc))
             self.desired = False
             return False
         return True
@@ -255,7 +268,9 @@ class LiveSession:
                 client = None
                 self.lost = asyncio.Event()
                 try:
-                    token = self.application.transport_callback("live_start")["session"]
+                    token = self.application.transport_callback(
+                        "live_start", wheel=self.selected
+                    )["session"]
                     self.session = token
                     self.firmware = None
                     self.link = "connecting"
@@ -301,12 +316,16 @@ class LiveSession:
                     else:
                         self.reconnections += 1
                     await self.lost.wait()
-                except (BleakError, OSError, ValueError) as exc:
-                    self.error = (
+                except Exception as exc:
+                    self.error = self._without_address(
                         f"Bluetooth connection failed: {type(exc).__name__}: {exc}"
                     )
                     self.link = "failed"
-                    self.reason = "Lost during connecting" if self.lost.is_set() else plain_reason(exc)
+                    self.reason = (
+                        "Lost during connecting"
+                        if self.lost.is_set()
+                        else self._without_address(plain_reason(exc))
+                    )
                     failures += 1
                     if not ready.done() or failures >= self.reconnect_attempts:
                         self.desired = False

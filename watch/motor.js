@@ -3,7 +3,11 @@ exports.create=function(options){
   var timer=null,on=false,events=[],eventCount=0,error=null,stopped=false;
   options.write(0);
   function record(value,source){eventCount++;events.push({phase:value?'start':'stop',at_s:options.now(),source:source});if(events.length>32)events.shift();}
-  function off(source){if(timer!==null){options.timers.clearTimeout(timer);timer=null;}if(on){on=false;options.write(0);record(false,source);}}
+  // A failed write leaves the motor marked on and its deadline pending, so that a later stop tries again.
+  function off(source){
+    if(on){try{options.write(0);}catch(exception){error=String(exception);throw exception;}on=false;record(false,source);}
+    if(timer!==null){options.timers.clearTimeout(timer);timer=null;}
+  }
   return {output:function(row){
       if(stopped)throw new Error('Watch vibration output unavailable after shutdown');
       if(row.phase==='stop'){off('scheduler');return;}
@@ -11,8 +15,11 @@ exports.create=function(options){
       if(on)throw new Error('Motor output already active');
       try{options.write(1);on=true;record(true,'scheduler');error=null;}
       catch(exception){error=String(exception);try{options.write(0);}catch(ignored){}throw exception;}
-      timer=options.timers.setTimeout(function(){timer=null;off('deadline');},row.duration_s*1000);
-    },stop:function(){stopped=true;off('shutdown');options.write(0);},
+      // A pulse never runs without its deadline.
+      try{timer=options.timers.setTimeout(function(){timer=null;off('deadline');},row.duration_s*1000);}
+      catch(exception){try{off('deadline');}catch(ignored){}error=String(exception);throw exception;}
+    // Nothing calls stop again after a shutdown, so a failed switch-off is tried once more here.
+    },stop:function(){stopped=true;try{off('shutdown');}catch(failed){off('shutdown');}options.write(0);},
     view:function(){return {active:on,error:error,event_count:eventCount,events:JSON.parse(JSON.stringify(events))};}
   };
 };

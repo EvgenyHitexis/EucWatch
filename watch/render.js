@@ -14,6 +14,12 @@ exports.draw = function (g, state) {
     while(size>1&&g.stringWidth(drawable(value))>width){size--;g.setFont('Vector',size);}
     return size;
   }
+  // value as drawn; one wider than width is cut and ends in ...
+  function cut(value,size,width){
+    var shown=drawable(value),end='';g.setFont('Vector',size);
+    while(shown&&g.stringWidth(shown+end)>width){shown=shown.slice(0,-1);end='...';}
+    return shown+end;
+  }
   function wrap(value,width,count){
     var lines=[],cut;
     while(value&&lines.length<count){
@@ -119,8 +125,8 @@ exports.draw = function (g, state) {
     }else{
       var targets=layout.targets(state);
       for(i=0;i<state.devices.length;i++){
-        var row=slots.devices[i];box(targets[i].rect);
-        put(drawable(state.devices[i].name||'Unnamed wheel').slice(0,row.name.chars),row.name);
+        var row=slots.devices[i],name=row.name;box(targets[i].rect);
+        put(cut(state.devices[i].name||'Unnamed wheel',name.size,name.rect[2]-name.rect[0]),name);
         put(state.devices[i].id,row.address);
       }
     }

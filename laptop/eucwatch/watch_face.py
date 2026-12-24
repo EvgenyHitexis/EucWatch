@@ -32,7 +32,12 @@ class WatchFace:
     def sleep(self) -> None:
         if not self.awake or self.screen != "settings":
             raise ValueError("Sleep screen is available inside Settings")
-        self.awake = False
+        # To the watch the open alert editor is not Settings: it ignores Sleep there.
+        if not self.alert_editor.is_open():
+            self.awake = False
+
+    def wake(self) -> None:
+        self.awake = True
 
     def sleep_if_idle(self, now: float, keep_awake: bool) -> None:
         if (
@@ -108,6 +113,12 @@ class WatchFace:
         if self.screen == "settings" and self.alert_editor.is_open():
             return "threshold" if self.alert_editor.entry_open() else "alerts"
         return self.screen
+
+    def show_dashboard(self) -> None:
+        self.screen = "dashboard"
+
+    def show_preset_editor(self) -> None:
+        self.screen = "preset_editor"
 
     def show_preset_slots(self) -> None:
         self.editor.close()

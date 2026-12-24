@@ -15,7 +15,7 @@ const actions={
     'preset_slots','preset_begin','preset_page','preset_include_dip','preset_save','preset_cancel',
     'preset_input_begin','preset_input_key','preset_input_page','preset_input_accept'].map(name=>[name,same(name)])),
   // The watch opens a wheel session in two transport callbacks and names the session it closes.
-  connect:{laptop:'connect',watch:app=>{const {session}=app.action('session_start');app.action('connected',{session});}},
+  connect:{laptop:'connect',watch:(app,{wheel})=>{const {session}=app.action('session_start',{wheel});app.action('connected',{session});}},
   disconnect:{laptop:'disconnect',watch:app=>app.action('disconnect',{session:app.view().session})},
   // write is the position of the submitted command that is being answered; each copy answers its own.
   command_result:{laptop:'command_result',watch:(app,{write,...result},writes)=>{const {attempt,session,index}=writes[write];app.action('command_result',{attempt,session,index,...result});}},

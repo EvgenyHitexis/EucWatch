@@ -366,6 +366,72 @@ asyncio.run(run())
             self.assertEqual(playback.view()["diagnostics"]["valid_frames"], 2)
             self.assertEqual(playback.view()["mode"], "replay")
 
+    async def test_a_recording_of_a_connection_does_not_name_the_wheel(self):
+        rows = []
+        app = Application(clock=ManualClock(), event_sink=rows.append)
+        live = LiveSession(app, scanner=Scanner(), client_factory=Clients())
+        await live.discover()
+        try:
+            self.assertEqual((await live.connect(ADDRESS))["link"], "subscribed")
+        finally:
+            await live.close()
+        self.assertIn("live_start", [row.get("action") for row in rows])
+        self.assertNotIn(ADDRESS, json.dumps(rows))
+
+    async def test_a_failed_connection_does_not_record_the_address_bleak_names(self):
+        rows = []
+        app = Application(clock=ManualClock(), event_sink=rows.append)
+        clients = Clients()
+
+        def factory(device, **options):
+            client = clients(device, **options)
+
+            async def fail():
+                raise OSError(f"Device with address {ADDRESS} was not found")
+
+            client.connect = fail
+            return client
+
+        live = LiveSession(app, scanner=Scanner(), client_factory=factory)
+        app.live_link = live.link_state
+        await live.discover()
+        try:
+            self.assertEqual((await live.connect(ADDRESS))["link"], "failed")
+            self.assertIn("was not found", app.view()["link_reason"])
+            self.assertNotIn(ADDRESS, json.dumps([rows, app.view()]))
+        finally:
+            await live.close()
+
+    async def test_a_failed_connection_names_the_wheel_in_no_spelling(self):
+        address = "AB:CD:EF:0A:0B:0C"
+        rows, clients, scanner = [], Clients(), Scanner()
+        scanner.device.address = address
+        spellings = [address.replace(":", mark) for mark in (":", "_", "-", "")]
+        spellings += [spelling.lower() for spelling in spellings]
+        text = f"device 'dev_{spellings[1]}' not found; " + " ".join(spellings)
+
+        def factory(device, **options):
+            client = clients(device, **options)
+
+            async def fail():
+                raise OSError(text)
+
+            client.connect = fail
+            return client
+
+        app = Application(clock=ManualClock(), event_sink=rows.append)
+        live = LiveSession(app, scanner=scanner, client_factory=factory)
+        app.live_link = live.link_state
+        await live.discover()
+        try:
+            await live.connect(address)
+            self.assertIn("device 'the wheel' not found", app.view()["link_reason"])
+            shown = json.dumps([rows, app.view(), live.status()["error"]])
+            for spelling in spellings:
+                self.assertNotIn(spelling, shown)
+        finally:
+            await live.close()
+
     async def test_missing_notification_support_and_connect_timeout_fail_visibly(self):
         for failure in ("no_notify", "timeout"):
             with self.subTest(failure=failure):
@@ -429,6 +495,9 @@ asyncio.run(run())
             self.assertEqual(app.view()["alert_signs"], ["lost", "battery"])
             clients.created[-1].emit(SOURCE_FRAME)
             self.assertEqual(app.view()["alert_signs"], ["battery"])
+            live.devices["another wheel"] = live.devices[ADDRESS]
+            await live.connect("another wheel")
+            self.assertEqual(app.view()["alert_signs"], [], "another wheel starts the alerts afresh")
         finally:
             await live.close()
 
@@ -479,6 +548,36 @@ asyncio.run(run())
         self.assertEqual(live.status()["link"], "failed")
         self.assertIn("PermissionError", live.status()["error"])
         self.assertEqual(app.view()["mode"], "idle")
+        await live.close()
+
+    async def test_an_unexpected_library_error_ends_the_attempt_and_the_next_one_works(self):
+        class FailsOnce(Scanner):
+            async def discover(self, **options):
+                found = await super().discover(**options)
+                if len(self.calls) == 1:
+                    raise EOFError
+                return found
+
+        clients = Clients()
+
+        def factory(device, **options):
+            client = clients(device, **options)
+            if len(clients.created) == 1:
+
+                async def fail():
+                    raise EOFError
+
+                client.connect = fail
+            return client
+
+        live = LiveSession(Application(clock=ManualClock()), scanner=FailsOnce(), client_factory=factory)
+        await live.discover()
+        self.assertEqual(live.link_state(), ("failed", "EOFError"))
+        await live.discover()
+        await live.connect(ADDRESS)
+        self.assertEqual(live.link_state(), ("failed", "EOFError"))
+        await live.disconnect()
+        self.assertEqual((await live.connect(ADDRESS))["link"], "subscribed")
         await live.close()
 
     async def test_selected_live_notifications_use_actual_decoder_freshness_and_capture(
