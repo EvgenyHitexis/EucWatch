@@ -129,8 +129,8 @@ const tests={
     const unmarked=async(fields)=>{await feed(fields,5400);assert.deepEqual(marks(),[],'no mark');assert.equal(view(env).confirmed_preset,null);};
     const confirm=async()=>{await apply();await feed(road,5400);assert.deepEqual(marks(),[3],'the menu marks Road alone');assert.equal(view(env).confirmed_preset,3);};
     // Part of Road on the wheel marks nothing, while the attempt is pending or after it has timed out.
-    // The swipe to the menu outlasts fresh readings: without a new one the attempt fails before the wheel answers.
-    await feed(before,200);await apply();await feed(partial,5400);assert.equal(view(env).preset_attempt.pending,true);sent();await feed(partial,5600);
+    // The swipe to the menu outlasts fresh readings, so the first apply ends Not confirmed; the next one needs a new reading first.
+    await apply();assert.equal(view(env).preset_attempt.status,'Not confirmed');await unmarked(before);await apply();await feed(partial,5400);assert.equal(view(env).preset_attempt.pending,true);sent();await feed(partial,5600);
     assert.equal(view(env).preset_attempt.status,'Partially applied','the wheel confirmed part of Road');await unmarked(partial);await unmarked(before);await confirm();wait(env,2000);await unmarked(road);await confirm();await feed(other);await unmarked(road);
     await confirm();env.loss();await flush(50);wait(env,1500);await flush(50);assert.equal(view(env).connected,true);await unmarked(road);
     const applied=(t,write)=>[at(t,'preset_apply',{slot:3}),at(t+.1,'command_result',{write,success:true}),at(t+.2,'command_result',{write:write+1,success:true})];
@@ -138,11 +138,13 @@ const tests={
     const operations=[at(0,'connect'),raw(0,before),...applied(0,0),raw(.3,partial),raw(.4,partial),tick(11),
       ...confirmed(12,2),tick(15),raw(15,road),
       ...confirmed(16,4),raw(17,other),raw(17.2,road),
-      ...confirmed(18,6),at(19,'disconnect'),at(19,'connect'),raw(19,road),raw(19.2,road)];
+      ...confirmed(18,6),at(19,'disconnect'),at(19,'connect'),raw(19,road),raw(19.2,road),
+      raw(20,before),...applied(20,8),tick(31),raw(31,before)];
     const views=laptop(operations);
     // Read on the step that loses it: a later apply or reading would hide a mark that outlived its loss.
     assert.deepEqual(views.filter((seen,index)=>[15,17,17.2].includes(operations[index].at_s)).map(seen=>seen.confirmed_preset),[null,null,null,null],
       'no mark once readings are lost or the wheel reports other values, nor when they return');
+    assert.equal(views.at(-1).preset_attempt.status,'Not confirmed','the last apply was never answered');
     const changes=views.map(seen=>seen.confirmed_preset).filter((mark,index,all)=>index===0||mark!==all[index-1]);
     assert.deepEqual(changes,[null,3,null,3,null,3,null],'marked after each full confirmation only, until it is lost');assert.equal(views.at(-1).confirmed_preset,null);
   },
