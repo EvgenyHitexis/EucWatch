@@ -142,8 +142,8 @@ const tests={
       raw(20,before),...applied(20,8),tick(31),raw(31,before)];
     const views=laptop(operations);
     // Read on the step that loses it: a later apply or reading would hide a mark that outlived its loss.
-    assert.deepEqual(views.filter((seen,index)=>[15,17,17.2].includes(operations[index].at_s)).map(seen=>seen.confirmed_preset),[null,null,null,null],
-      'no mark once readings are lost or the wheel reports other values, nor when they return');
+    assert.deepEqual(views.filter((seen,index)=>[15,17,17.2].includes(operations[index].at_s)||operations[index].at_s>=19).map(seen=>seen.confirmed_preset),Array(14).fill(null),
+      'no mark once the connection or readings are lost or the wheel reports other values, nor when they return');
     assert.equal(views.at(-1).preset_attempt.status,'Not confirmed','the last apply was never answered');
     const changes=views.map(seen=>seen.confirmed_preset).filter((mark,index,all)=>index===0||mark!==all[index-1]);
     assert.deepEqual(changes,[null,3,null,3,null,3,null],'marked after each full confirmation only, until it is lost');assert.equal(views.at(-1).confirmed_preset,null);
