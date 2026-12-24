@@ -74,7 +74,7 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   const env=environment(),pin=env.context.D16,write=pin.write.bind(pin);let failures=0;
   pin.write=value=>{if(!value&&failures){failures--;throw Error('pin fault');}write(value);};
   const app=env.start();env.advance(200);app.core.action('alert_test',{alert:'battery'});failures=1;env.advance(1200);
-  assert.equal(pin.state,0,'a later stop switches the motor off');assert.match(app.core.view().vibration.output_error,/pin fault/);
+  assert.equal(pin.state,0,'a later stop switches the motor off');assert.equal(app.core.view().vibration.output_error,null,'no message once it is off');
   app.core.action('alert_test',{alert:'battery'});assert.equal(pin.state,1);failures=1;app.stop();
   assert.equal(pin.state,0,'shutdown switches the motor off');
   const written=[],motor=environment().require('sw-motor').create({write:value=>written.push(value),now:()=>0,
@@ -93,6 +93,20 @@ for(const marker of ['sw-starting','sw-recovery']){
   full.boot();
   if(marker==='sw-starting')assert.ok(full.context.global.ShermanWatch,'the app starts without the marker');
   else{assert.deepEqual(advertised,['Sherman-recovery']);assert.ok(full.context.graphics.ops.some(op=>op.value==='RECOVERY'),'the recovery screen is drawn');}
+}
+// Shutdown and recovery go on past what fails.
+{
+  const stuck=environment(),pin=stuck.context.D16,write=pin.write.bind(pin),app=stuck.start();stuck.advance(200);
+  app.core.action('alert_test',{alert:'battery'});assert.equal(stuck.context.graphics.isOn,true);
+  pin.write=value=>{if(!value)throw Error('pin fault');write(value);};
+  assert.throws(()=>app.stop(),/pin fault/);
+  assert.equal(stuck.context.graphics.isOn,false,'the display is off though the motor is not');
+  const full=environment(),load=full.context.require;
+  full.context.require=name=>{const module=load(name);return name!=='Storage'?module:
+    {...module,write:(key,value)=>{if(key==='sw-restart')throw Error('storage full');module.write(key,value);}};};
+  full.context.storage['sw-recovery']='hold';full.boot();full.advance(200);
+  full.context.BTN1.state=1;full.advance(6000);
+  assert.equal(full.context.resets,1,'a held button restarts the watch though its storage is full');
 }
 // A wheel's alerts are remembered from its connection: an attempt that never connects forgets nothing.
 const swap=environment(),swapped=swap.start(),{core}=swapped;let at=0;
