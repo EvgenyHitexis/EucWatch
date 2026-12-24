@@ -481,6 +481,36 @@ asyncio.run(run())
         self.assertEqual(app.view()["mode"], "idle")
         await live.close()
 
+    async def test_an_unexpected_library_error_ends_the_attempt_and_the_next_one_works(self):
+        class FailsOnce(Scanner):
+            async def discover(self, **options):
+                found = await super().discover(**options)
+                if len(self.calls) == 1:
+                    raise EOFError
+                return found
+
+        clients = Clients()
+
+        def factory(device, **options):
+            client = clients(device, **options)
+            if len(clients.created) == 1:
+
+                async def fail():
+                    raise EOFError
+
+                client.connect = fail
+            return client
+
+        live = LiveSession(Application(clock=ManualClock()), scanner=FailsOnce(), client_factory=factory)
+        await live.discover()
+        self.assertEqual(live.link_state(), ("failed", "EOFError"))
+        await live.discover()
+        await live.connect(ADDRESS)
+        self.assertEqual(live.link_state(), ("failed", "EOFError"))
+        await live.disconnect()
+        self.assertEqual((await live.connect(ADDRESS))["link"], "subscribed")
+        await live.close()
+
     async def test_selected_live_notifications_use_actual_decoder_freshness_and_capture(
         self,
     ):
