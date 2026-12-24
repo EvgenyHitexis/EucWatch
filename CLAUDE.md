@@ -26,8 +26,8 @@ A new worktree has no `.venv` or `frontend/node_modules`: run `./scripts/setup.s
 
 ```bash
 ./scripts/setup.sh        # uv sync --locked + npm ci + frontend build
-./scripts/check.sh        # every Python unit test, frontend typecheck/build, check-watch.sh, parity.cjs, tests/acceptance
-./scripts/check-watch.sh  # the watch checks alone: ES5 parse of the watch modules, every watch suite
+./scripts/check.sh        # every Python unit test, frontend typecheck/build, check-watch.sh, tests/acceptance
+./scripts/check-watch.sh  # the watch checks alone: ES5 parse of the watch modules, every watch suite, the rides of tests/parity/
 EUCWATCH_BROWSER_CHECKS=1 ./scripts/check.sh   # adds launch smoke + Chrome CDP flows (Chrome required)
 ./scripts/launch.sh       # backend on 127.0.0.1:8765 + browser; EUCWATCH_NO_BROWSER=1, EUCWATCH_PORT=...
 uv run --offline --no-sync --project experiments/laptop-feasibility python scripts/evidence-compare.py <base-ref> [--browser]   # did behavior change since <base-ref>?
