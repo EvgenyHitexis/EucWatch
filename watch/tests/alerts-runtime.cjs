@@ -101,6 +101,12 @@ for(const marker of ['sw-starting','sw-recovery']){
   pin.write=value=>{if(!value)throw Error('pin fault');write(value);};
   assert.throws(()=>app.stop(),/pin fault/);
   assert.equal(stuck.context.graphics.isOn,false,'the display is off though the motor is not');
+  const full=environment(),load=full.context.require;
+  full.context.require=name=>{const module=load(name);return name!=='Storage'?module:
+    {...module,write:(key,value)=>{if(key==='sw-restart')throw Error('storage full');module.write(key,value);}};};
+  full.context.storage['sw-recovery']='hold';full.boot();full.advance(200);
+  full.context.BTN1.state=1;full.advance(6000);
+  assert.equal(full.context.resets,1,'a held button restarts the watch though its storage is full');
 }
 // A wheel's alerts are remembered from its connection: an attempt that never connects forgets nothing.
 const swap=environment(),swapped=swap.start(),{core}=swapped;let at=0;

@@ -8,7 +8,10 @@
     try{
       var screen=require('sw-recovery').create({reason:reason,now:getTime,button:function(){return BTN1.read();},
         // The button is still held when the watch starts again, so 'sw-restart' says that this is not a request.
-        restart:function(){storage.write('sw-restart','1');storage.erase('sw-recovery');storage.erase('sw-starting');reset();}});
+        restart:function(){
+          // Full storage must not keep the watch from restarting.
+          try{storage.write('sw-restart','1');}catch(error){print('Sherman restart mark not stored: '+String(error));}
+          storage.erase('sw-recovery');storage.erase('sw-starting');reset();}});
       screen.tick();
       var timer=setInterval(function(){try{screen.tick();}catch(error){clearInterval(timer);}},100);
     }catch(error){print('Sherman recovery without a screen: '+String(error));}
