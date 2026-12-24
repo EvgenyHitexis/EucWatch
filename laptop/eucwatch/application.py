@@ -323,8 +323,9 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        # A reconnect goes on with the same ride; a change of source starts another.
-        self.alerts.reset(self.elapsed(), clear_trace=True, keep_signs=self.mode == "live")
+        # A reconnect goes on with the same ride and leaves the alerts alone, as the watch does.
+        if self.mode != "live":
+            self.alerts.reset(self.elapsed(), clear_trace=True)
         self.replay = None
         self.simulating = False
         self.controlled = False
