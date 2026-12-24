@@ -11,6 +11,8 @@
     {"from": 0.05, "to": 0.8, "raw": "low"},
     {"at": 0.9, "action": "disconnect"},
     {"at": 0.9, "tick": true},
+    {"at": 0.91, "action": "attempt", "payload": {"wheel": "B"}},
+    {"at": 0.92, "action": "disconnect"},
     {"at": 0.95, "action": "connect", "payload": {"mode": "live", "wheel": "A"}},
     {"from": 1, "to": 1.4},
     {"from": 1.45, "to": 2.5, "raw": "low"},

@@ -4,7 +4,7 @@ exports.create=function(options){
   var generation=0,desired=false,busy=false,gatt=null,selected=null,devices=[],recovering=false;
   var error='',link='idle',retry=null,attempts=0,token=null,cleanupPending=false,cleanupGeneration=0,scanTimer=null;
   var wheelCharacteristic=null,write=null;
-  // A connection attempt that timed out or was cancelled and has not ended, a new one refused for it, and a search never answered.
+  // A connection attempt that timed out, was cancelled or lost its wheel and has not ended, a new one refused for it, and a search never answered.
   var abandoned=false,refused=false,unanswered=false,failing=false;
   function refuse(message){if(abandoned&&busy)refused=true;throw new Error(message);}
   function plainReason(text){
@@ -100,6 +100,7 @@ exports.create=function(options){
   function lost(value){
     if(!owned(value))return;
     app.action('disconnect',{session:token});generation++;token=null;
+    if(busy)abandoned=true;
     var first=link==='connecting'&&!recovering;
     settledDisconnect(gatt);wheelCharacteristic=null;error='Wheel disconnected';gatt=null;
     // Lost before the first subscription: that attempt failed, so there is nothing to reconnect.
@@ -185,7 +186,7 @@ exports.create=function(options){
     },
     disconnect:function(){
       cancelWrite('Wheel disconnect requested; no retry');
-      // The radio may never answer a cancelled attempt. One that ended with the wheel lost has no token and is not marked.
+      // The radio may never answer a cancelled attempt. lost() has already marked one whose wheel was lost.
       if(busy&&token!==null)abandoned=true;
       desired=false;recovering=false;generation++;
       if(scanTimer!==null){timers.clearTimeout(scanTimer);scanTimer=null;}

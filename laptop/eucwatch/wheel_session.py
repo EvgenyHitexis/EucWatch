@@ -13,7 +13,8 @@ class WheelSession:
 
     def __init__(self) -> None:
         self.mode = "idle"
-        self.wheel: str | None = None
+        self.wheel: str | None = None  # the last one connected, whose alerts are remembered
+        self.attempted_wheel: str | None = None
         self.number = 0
         self.connected = False
         self.established_connection = False
@@ -34,27 +35,26 @@ class WheelSession:
         now: float,
         entering: str | None = None,
         by_connect: bool = False,
-        wheel: str | None = None,
     ) -> None:
-        """The one place that decides when the alerts are reset, and how much of them.
+        """Decides when a new or resumed session resets the alerts, and how much of them.
 
         `entering` is the mode of the session about to start, told before `mode` changes. Without it the
-        same ride goes on after an interruption: a resume, or a replayed reconnection. `wheel` is the address
-        of the wheel a live session is for.
+        same ride goes on after an interruption: a resume, or a replayed reconnection.
         """
         if entering is None:
             alerts.reset(now, keep_signs=True)
         elif entering != "live":
             # Connect in the mode already used is a reconnect, which keeps the alert signs.
             alerts.reset(now, clear_trace=True, keep_signs=by_connect and self.mode == entering)
-        else:
-            # A live reconnect to the same wheel goes on with the same ride and leaves the alerts alone.
-            # Another wheel starts them afresh, as on the watch.
-            if self.mode != "live":
-                alerts.reset(now, clear_trace=True)
-            elif wheel != self.wheel:
-                alerts.reset(now)
-            self.wheel = wheel
+        elif self.mode != "live":
+            # A live attempt in live mode leaves the alerts alone: see remember_wheel().
+            alerts.reset(now, clear_trace=True)
+
+    def remember_wheel(self, alerts: AlertScheduler, now: float) -> None:
+        """The attempted wheel has connected: another one starts the alerts afresh, as on the watch."""
+        if self.wheel is not None and self.attempted_wheel != self.wheel:
+            alerts.reset(now)
+        self.wheel = self.attempted_wheel
 
     def restart_parser(self) -> None:
         """Drop a partly received frame, and the count of rejected ones with it."""
