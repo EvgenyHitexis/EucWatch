@@ -18,7 +18,7 @@ exports.create = function (options) {
   var saved=null,settingsFallback=null; // 'last_good' or 'standard' while saved settings are damaged, until a Save succeeds.
   if(options.store){try{saved=options.store.load();if(saved!==null&&saved!==undefined)config=configuration.validate(saved);persistenceError=options.store.warning||null;}catch(error){persistenceError='Saved configuration requires review: '+String(error);}
     if(options.store.damaged)settingsFallback=saved?'last_good':'standard';}
-  // The motor's last error, until a later pulse starts.
+  // The motor's last error, until a later pulse starts or a switch-off that failed once works.
   var motorError=null;
   function vibrate(row){
     try{options.vibration_output(row);}catch(error){motorError=String(error);throw error;}
@@ -241,6 +241,8 @@ exports.create = function (options) {
       if (now - lastBattery >= 30) { watchBattery = battery(); lastBattery = now; }
       if (buttonDown && buttonStarted !== null && now - buttonStarted >= 30) { recovery = true; awake = true; feedback = 'Recovery mode'; if (options.recover&&!recoveryCalled) {recoveryCalled=true;options.recover();} }
       if (!established && !buttonDown && !recovery && !alertEditor.editing() && !editor.view().request && now - lastInteraction >= 30) awake = false;
+      // The motor's own deadline may switch it off, and drop its error, between ticks.
+      if(motorError&&options.vibration_status){var motor=options.vibration_status();if(!motor.active&&!motor.error)motorError=null;}
       // A failed paint loses no input or event: a host that counts failing turns is told, and the input is applied.
       try{screenView.paint(now);}catch(error){if(!options.paint_failed)throw error;options.paint_failed(error);}
     }
