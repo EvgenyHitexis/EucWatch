@@ -247,8 +247,11 @@ function renderSettings(view: View): string[] {
     || (view.settings_damaged ? 'Settings damaged' : view.persistence_error ? 'Configuration needs review' : '');
   painter.put(message || 'SETTINGS', message ? slots.message : slots.title);
   watchTargets(view).forEach(target => painter.button(target));
-  canvas.setAttribute('aria-label', 'Settings. Sleep screen. Vibration alerts. Presets. Swipe up to return without saving.'+(message ? ` ${message}` : ''));
-  return [message];
+  // The wheel search, where the watch draws it on its Connect wheel row.
+  const search = view.link_state === 'searching' || view.link_state === 'none_found' ? view.dashboard.connection : '';
+  if (search) painter.put(search, slots.search);
+  canvas.setAttribute('aria-label', 'Settings. Sleep screen. Vibration alerts. Presets. Swipe up to return without saving.'+(search ? ` ${search}.` : '')+(message ? ` ${message}` : ''));
+  return [message, search];
 }
 
 function renderRiding(view: View | null, available: boolean): string[] {
@@ -267,11 +270,11 @@ function renderRiding(view: View | null, available: boolean): string[] {
   const speed = connected ? d!.speed : '-';
   const pwm = connected ? d!.pwm : '-';
   signed('speed', speed, slots.speed, slots.speed_sign);
-  const said = view?.horn_feedback ? null : view?.preset_message;
-  if (!said) painter.put('km/h', slots.speed_unit);
+  // A message takes the place of the speed's unit.
   if(view?.horn_feedback)painter.put(view.horn_feedback.message,slots.message);
-  else if(said) renderPresetMessage(said, slots);
+  else if(view?.preset_message) renderPresetMessage(view.preset_message, slots);
   else if(view?.settings_damaged) painter.put(`${view.settings_fallback==='standard' ? 'Standard' : 'Last good'} settings in use`,slots.message);
+  else painter.put('km/h', slots.speed_unit);
   painter.put('PWM', slots.pwm_label);
   signed('pwm', `${pwm}%`, slots.pwm, slots.pwm_sign);
   const [left, y, right] = slots.divider.rect;

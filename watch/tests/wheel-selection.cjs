@@ -84,6 +84,15 @@ const devices=[{id:'11:22:33:44:55:66 public',name:'Sherman L'},{id:'aa:bb:cc:dd
   app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'settings');assert.equal(app.view().wheel_link_error,'');
   app.gesture('swipe',{direction:'up'});assert.equal(app.view().screen,'dashboard');
 }
+{ // After a search that found nothing, Back and a swipe up both lead from Wheel selection to Settings.
+  const transport=fakeTransport(),{app,tap,settings}=scenario(transport);
+  settings();tap('Connect wheel');transport.status.state='none_found';
+  tap('Back');
+  assert.equal(app.view().screen,'settings','Back leads to Settings');
+  tap('Connect wheel');
+  app.gesture('swipe',{direction:'up'});
+  assert.equal(app.view().screen,'settings','a swipe up leads to Settings');
+}
 { // Without a transport, and in recovery mode, connecting is refused.
   const {app,tap,settings}=scenario(null);
   settings();assert.equal(app.view().transport,null);tap('Connect wheel');
