@@ -21,10 +21,10 @@ const {alertEditor,plain,replayAlertEditorTrace}=require('./harness.cjs');
   // action clears it. Cancel leaves the editor closed.
   let held=null;const reason={get:()=>held,set:value=>{held=value||null;}};
   const {editor,act}=alertEditor(null,reason);
-  act('threshold_begin',{alert:'pwm'});for(const key of '101')act('threshold_key',{key});
-  assert.throws(()=>act('threshold_done'),/Threshold outside supported range/);
-  assert.equal(held,'Threshold outside supported range');
-  act('threshold_cancel');assert.equal(held,null);
+  for(const [keys,message] of [['.','Enter a number'],['101','Threshold outside supported range']]){
+    act('threshold_begin',{alert:'pwm'});for(const key of keys)act('threshold_key',{key});
+    assert.throws(()=>act('threshold_done'),new RegExp(message));assert.equal(held,message);
+    act('threshold_cancel');assert.equal(held,null);}
   assert.equal(editor.editing(),true);
   assert.deepEqual(act('alerts_cancel'),{leave:true});assert.equal(plain(editor.view()).draft,null);assert.equal(editor.editing(),false);
   console.log('watch alert editor shared reason and Cancel: passed');
