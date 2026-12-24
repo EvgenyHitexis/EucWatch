@@ -40,7 +40,7 @@ export interface WatchPresetView {
   preset_entry_notice: string;
   preset_attempt: PresetOperation | null;
   config: { presets: Preset[] };
-  persistence_error: string | null;
+  watch_persistence_error: string | null;
 }
 type Field = 'name' | 'pedal_sensitivity' | 'dynamic_assist' | 'pedal_dip_compensation';
 
@@ -71,7 +71,7 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
   watchTargets(view).forEach(target => painter.button(target));
   const slots = watchSlots(view);
   if (view.screen === 'preset_slots') {
-    const notice = view.persistence_error || error;
+    const notice = view.watch_persistence_error || error;
     if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
     else painter.put('PRESETS', slots.title);
     canvas.setAttribute('aria-label', `Settings Presets. ${view.config.presets.map(slot => `Slot ${slot.id}: ${slot.name}, configured`).join('; ')}. Swipe up to Settings. ${notice}`);

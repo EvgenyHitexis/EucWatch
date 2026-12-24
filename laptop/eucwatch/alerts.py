@@ -57,15 +57,17 @@ class AlertScheduler:
                     self.battery_rearm_since = None
         self.settings = proposed
 
-    def reset(self, now: float, *, clear_trace: bool = False) -> None:
+    def reset(self, now: float, *, clear_trace: bool = False, keep_signs: bool = False) -> None:
+        """Drop the motor work. keep_signs, for the same ride going on: only a reading ends lost or battery."""
         self._cancel_pattern(now)
         self.queue.clear()
         self.active = {name: False for name in ALERTS}
         self.next_repeat.clear()
-        self.battery_armed = True
         self.battery_rearm_since = None
-        self.had_fresh = False
-        self.lost_reported = False
+        if not keep_signs:
+            self.battery_armed = True
+            self.had_fresh = False
+            self.lost_reported = False
         self.fresh = False
         if clear_trace:
             self.events.clear()

@@ -23,6 +23,7 @@ class WatchFace:
         self.wake_cycle = False
         self.button_started: float | None = None
         self.recovery = False
+        self.released_in_recovery = False
         self.last_interaction = now
 
     def interacted(self, now: float) -> None:
@@ -54,6 +55,7 @@ class WatchFace:
 
     def release(self) -> None:
         """No button is held any more, so no hold goes on being timed."""
+        self.released_in_recovery = self.recovery
         self.button_down = False
         self.wake_cycle = False
         self.button_started = None
@@ -74,6 +76,25 @@ class WatchFace:
             self.awake = True
             return True
         return False
+
+    def recovery_held(self, now: float) -> int | None:
+        """Whole seconds of a hold on the recovery screen; the hold that led there counts only once let go."""
+        if not (self.recovery and self.released_in_recovery) or self.button_started is None:
+            return None
+        return math.floor(now - self.button_started + 1e-9)
+
+    def restart_if_held(self, now: float) -> bool:
+        """Leave recovery for the Riding dashboard once the button has been held for 5 seconds."""
+        held = self.recovery_held(now)
+        if held is None or held < 5:
+            return False
+        self.recovery = False
+        self.release()
+        self.editor.close()
+        self.alert_editor.close()
+        self.screen = "dashboard"
+        self.interacted(now)
+        return True
 
     def recovery_in(self, now: float) -> int | None:
         """Whole seconds left of a hold that leads into recovery, told from its fifth second on; else None."""
