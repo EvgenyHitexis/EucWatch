@@ -74,10 +74,16 @@ class Broken(Client):
             raise self.error
         await super().start_notify(*args, **options)
 
+    async def disconnect(self):
+        await super().disconnect()  # The link does end; the library raises all the same.
+        if self.fails == 'disconnect':
+            raise self.error
+
 
 class Connection(unittest.IsolatedAsyncioTestCase):
     async def test_the_app_keeps_working_after_an_unexpected_error_from_the_bluetooth_library(self):
-        for fails, error in (('connect', EOFError()), ('start_notify', LibraryError('Controlled library fault'))):
+        fault = LibraryError('Controlled library fault')
+        for fails, error in (('connect', EOFError()), ('start_notify', fault), ('disconnect', fault)):
             with self.subTest(fails):
                 app, clients = Application(clock=ManualClock()), Clients(Broken)
                 wheel = live.LiveSession(app, scanner=Scanner(), client_factory=clients)
@@ -92,9 +98,12 @@ class Connection(unittest.IsolatedAsyncioTestCase):
                     await web.act('live_discover')
                     async with asyncio.timeout(2):
                         await web.act('live_select', address=ADDRESS)
-                    state = await web.state()
-                    self.assertEqual(state['link_state'], 'failed')
-                    self.assertTrue(state['link_reason'])
+                        if fails == 'disconnect':
+                            await web.act('live_disconnect')
+                    if fails != 'disconnect':
+                        state = await web.state()
+                        self.assertEqual(state['link_state'], 'failed')
+                        self.assertTrue(state['link_reason'])
                     Broken.fails = None
                     await answers('live_disconnect')
                     self.assertEqual((await answers('live_select', address=ADDRESS))['link_state'], 'connected')
