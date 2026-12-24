@@ -6,6 +6,7 @@ import asyncio
 import threading
 
 from aiohttp.test_utils import TestClient, TestServer
+from eucwatch import Application, ManualClock
 from eucwatch.server import create_app
 from eucwatch.recording import Recorder
 
@@ -64,3 +65,39 @@ class RecordingUIBoundary(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status,400)
             finally:
                 await client.close()
+
+    async def test_a_large_recording_loads_and_replays_each_new_ride_with_fresh_alert_signs(self):
+        rows, clock = [], ManualClock()
+        app = Application(clock=clock, event_sink=rows.append)
+        def connect(wheel):
+            session = app.transport_callback('live_start', wheel=wheel)['session']
+            app.transport_callback('live_connected', session=session)
+        fixture = Path('experiments/laptop-feasibility/evidence/fixture-recording.jsonl').read_text()
+        def lose_the_wheel():  # valid readings, then none: the lost alert sign shows
+            for line in fixture.splitlines():
+                app.receive(app.session, bytes.fromhex(json.loads(line)['raw_hex']))
+            clock.advance(2)
+            app.tick()
+        connect('A'); lose_the_wheel(); app.action('stop')
+        stopped = len(rows) - 1
+        connect('A')
+        again = len(rows) - 1
+        lose_the_wheel(); app.transport_callback('live_disconnected', session=app.session)
+        gone = len(rows) - 1
+        connect('B')
+        padding = {**rows[-1], 'event': 'intent', 'pad': '"' * 32000}
+        content = '\n'.join(json.dumps({**row, 'schema': 1, 'sequence': n}) for n, row in enumerate(rows + [padding] * 250))
+        client = TestClient(TestServer(create_app()))
+        await client.start_server()
+        try:
+            session = await (await client.get('/api/session')).json()
+            headers = {'Origin': str(client.make_url('/')).rstrip('/'), 'X-EucWatch-Key': session['credential']}
+            async def action(number, name, **payload):
+                epoch = (await (await client.get('/api/state')).json())['session']
+                return await (await client.post('/api/action', headers=headers, json={'action': name,
+                    'id': str(number), 'controller': session['controller'], 'epoch': epoch, **payload})).json()
+            self.assertEqual((await action(0, 'replay_start', recording=content)).get('mode'), 'replay')
+            signs = [(await action(n + 1, 'replay_step'))['alert_signs'] for n in range(len(rows))]
+            self.assertEqual([signs[at] for at in (stopped, again, gone, -1)], [['lost'], [], ['lost'], []])
+        finally:
+            await client.close()

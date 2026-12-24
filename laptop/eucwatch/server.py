@@ -20,6 +20,7 @@ from eucwatch.scenarios import FileScenarioStore, ScenarioLibrary
 
 ROOT = Path(__file__).resolve().parents[2]
 log = logging.getLogger(__name__)
+REQUEST_BYTES = 16 * 1024 * 1024 + 4096  # a recording's own limit and the fields around it
 def cause(exc: Exception) -> str:
     """A failure as the page tells it: the error's type and plain cause."""
     name, reason = type(exc).__name__, plain_cause(exc)
@@ -111,15 +112,21 @@ def create_app(
             request.headers.get("X-EucWatch-Key", ""), credential
         ):
             raise web.HTTPForbidden(text="Launch credential required")
+        # Only a chosen file makes a request this large; aiohttp's own refusal is plain text.
+        too_large = web.json_response(
+            {"error": "The file exceeds the size limit"}, status=413
+        )
         try:
+            body = await request.read()
             payload = await request.json()
         except web.HTTPRequestEntityTooLarge:
-            # Only a chosen file makes a request this large; aiohttp's own refusal is plain text.
-            return web.json_response(
-                {"error": "The file exceeds the size limit"}, status=413
-            )
+            return too_large
         except (ValueError, LookupError, RecursionError):
             payload = None
+        # A recording is sent as escaped text, up to six times its own bytes; nothing else gets that room.
+        replaying = isinstance(payload, dict) and payload.get("action") == "replay_start"
+        if len(body) > REQUEST_BYTES and not replaying:
+            return too_large
         if not isinstance(payload, dict):
             return web.json_response(
                 {"error": "The request body must be a JSON object"}, status=400
@@ -210,7 +217,7 @@ def create_app(
         if recorder is not None:
             await clean_up(recorder.close())
 
-    app = web.Application(client_max_size=16 * 1024 * 1024 + 4096)
+    app = web.Application(client_max_size=6 * REQUEST_BYTES)
     app.cleanup_ctx.append(lifetime)
     app.add_routes(
         [

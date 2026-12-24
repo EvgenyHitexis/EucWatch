@@ -127,7 +127,7 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
   try {
     const response = await fetch('/api/action', {
       method: 'POST',
-      signal: AbortSignal.timeout(actionName === 'live_discover' ? 10000 : actionName.startsWith('live_') ? 35000 : 1500),
+      signal: AbortSignal.timeout(actionName === 'live_discover' || actionName === 'replay_start' ? 10000 :actionName.startsWith('live_') ? 35000 : 1500),
       headers: { 'Content-Type': 'application/json', 'X-EucWatch-Key': session.credential },
       body: JSON.stringify({ id: crypto.randomUUID(), controller: session.controller, action: actionName, epoch:current?.session, ...payload }),
     });

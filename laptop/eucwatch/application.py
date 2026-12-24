@@ -91,6 +91,7 @@ class Application:
         self.recording_error: str | None = None
         self.replay: Replay | None = None
         self.replay_source_session: int | str | None = None
+        self.replay_source_mode: str | None = None  # the recorded ride's mode at its last transport row
         self.store = store or MemoryStore()
         self.persistence_error: str | None = None
         self.config = default_configuration()
@@ -339,11 +340,16 @@ class Application:
 
     def _live_connected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
+            previous = self.wheel.wheel
             self.wheel.remember_wheel(self.alerts, self.elapsed())
             self.wheel.connected = True
             self.wheel.established_connection = True
             self.face.wake()
-            self._event("transport", transition="connected")
+            # A recording never names the wheel; it only says that the rider changed it.
+            self._event(
+                "transport", transition="connected",
+                another_wheel=previous not in (None, self.wheel.wheel),
+            )
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
@@ -430,6 +436,7 @@ class Application:
         self.previous_clock = self.clock.read()
         self.replay = recording
         self.replay_source_session = None
+        self.replay_source_mode = None
         self.face.show_dashboard()
         self.face.wake()
         self.face.interacted(initial_time)
@@ -451,7 +458,16 @@ class Application:
                 self.wheel.last_valid = None
             self.tick()
             event = row["event"]
-            if event == "transport":
+            if event == "intent" and row.get("action") in ("simulator_start", "replay_start"):
+                # Either ends the recorded ride's session without a transport row saying so.
+                self.replay_source_mode = "idle"
+            elif event == "transport":
+                starting = row["transition"] in ("connecting", "connected")
+                if starting and self.replay_source_mode not in (None, row["source"]):
+                    self.alerts.reset(self.elapsed(), clear_trace=True)
+                elif row.get("another_wheel") is True:
+                    self.alerts.reset(self.elapsed())
+                self.replay_source_mode = row["source"]
                 self.wheel.reset()
                 self.replay_source_session = row["session"]
                 if row["transition"] != "resume":
