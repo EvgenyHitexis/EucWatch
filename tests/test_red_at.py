@@ -180,6 +180,19 @@ class RedAtTests(unittest.TestCase):
                                      "and 1 of 1 passed in the working tree"))
                 self.assertIn("base run 1: could not load the test", self.output)
 
+    def test_a_fix_in_a_shared_helper_is_red_only_with_the_helper_kept_at_the_base(self):
+        self.write("tests/helper.py", "FOUR = 5\n")
+        self.commit("a faulty helper")
+        self.write("tests/helper.py", "FOUR = 4\n")
+        self.write("tests/test_helper.py", "import unittest\nfrom helper import FOUR\n\n\n"
+                                           "class HelperTests(unittest.TestCase):\n"
+                                           "    def test_four(self):\n        self.assertEqual(FOUR, 4)\n")
+        self.assertEqual(self.main("HEAD", "tests/test_helper.py"),
+                         (1, "not red at HEAD: 0 of 1 runs failed there and 1 of 1 passed in the working tree"))
+        self.assertEqual(self.main("HEAD", "tests/test_helper.py", "--keep-base", "tests/helper.py"),
+                         (0, "red at HEAD: 1 of 1 runs failed there and 1 of 1 passed in the working tree, "
+                             "with tests/helper.py kept at the base"))
+
     def test_the_repository_is_left_as_it_was(self):
         self.write("laptop/arithmetic.py", FIXED + "\n")
         before = self.git("status", "--porcelain"), self.git("worktree", "list")
