@@ -1,0 +1,34 @@
+{
+  "fields": ["dashboard.speed", "dashboard.pwm", "dashboard.average_cell_voltage", "dashboard.wheel_battery_percent", "dashboard.wheel_battery_dimmed", "dashboard.connection", "fresh", "connected", "alert_signs", "recovery_in", "recovery", "awake", "screen"],
+  "frames": {
+    "cruising": {"voltage": 135, "speed": 25.6, "pwm": 44.6},
+    "backwards": {"voltage": 133.3, "speed": -18.4, "pwm": 12.4},
+    "hard": {"voltage": 100, "speed": 75.6, "pwm": 95.6}
+  },
+  "steps": [
+    {"at": 0, "tick": true},
+    {"at": 0, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
+    {"at": 0, "action": "alerts_begin"},
+    {"at": 0, "action": "alerts_update", "payload": {"alert": "pwm", "enabled": true, "threshold": 80}},
+    {"at": 0, "action": "alerts_update", "payload": {"alert": "speed", "enabled": true, "threshold": 50}},
+    {"at": 0, "action": "alerts_update", "payload": {"alert": "battery", "enabled": true, "threshold": 20}},
+    {"at": 0, "action": "alerts_save"},
+    {"at": 0, "action": "swipe", "payload": {"direction": "up"}},
+    {"at": 1, "action": "connect"},
+    {"at": 1.1, "raw": "cruising"},
+    {"at": 1.3, "raw": "backwards"},
+    {"at": 1.5, "raw": "hard"},
+    {"from": 1.55, "to": 2, "raw": "hard"},
+    {"from": 2.05, "to": 6},
+    {"at": 6.1, "raw": "cruising"},
+    {"from": 6.15, "to": 12, "raw": "cruising"},
+    {"at": 13, "action": "button_down"},
+    {"at": 17.9, "tick": true},
+    {"at": 18, "tick": true},
+    {"at": 25.5, "tick": true},
+    {"at": 42.9, "tick": true},
+    {"at": 43, "tick": true},
+    {"at": 44, "action": "button_up"},
+    {"at": 45, "action": "disconnect"}
+  ]
+}
