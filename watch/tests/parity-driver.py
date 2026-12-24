@@ -38,7 +38,13 @@ for operation in ride["operations"]:
             if "write" in payload:
                 row = writes[payload.pop("write")]
                 payload.update({key: row[key] for key in ("attempt", "request", "session", "index") if key in row})
-            app.action(operation["action"], **payload)
+            # A live link opens and drops through the transport's callbacks, not the rider's actions.
+            if operation["action"] == "connect" and payload.get("mode") == "live":
+                app.transport_callback("live_connected", session=app.transport_callback("live_start")["session"])
+            elif operation["action"] == "disconnect" and app.mode == "live":
+                app.transport_callback("live_disconnected", session=app.session)
+            else:
+                app.action(operation["action"], **payload)
     except ValueError:
         if not ride["refusals"]:
             raise
