@@ -74,7 +74,7 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   const env=environment(),pin=env.context.D16,write=pin.write.bind(pin);let failures=0;
   pin.write=value=>{if(!value&&failures){failures--;throw Error('pin fault');}write(value);};
   const app=env.start();env.advance(200);app.core.action('alert_test',{alert:'battery'});failures=1;env.advance(1200);
-  assert.equal(pin.state,0,'a later stop switches the motor off');assert.match(app.core.view().vibration.output_error,/pin fault/);
+  assert.equal(pin.state,0,'a later stop switches the motor off');assert.equal(app.core.view().vibration.output_error,null,'no message once it is off');
   app.core.action('alert_test',{alert:'battery'});assert.equal(pin.state,1);failures=1;app.stop();
   assert.equal(pin.state,0,'shutdown switches the motor off');
   const written=[],motor=environment().require('sw-motor').create({write:value=>written.push(value),now:()=>0,
