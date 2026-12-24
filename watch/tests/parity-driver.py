@@ -40,7 +40,8 @@ for operation in ride["operations"]:
                 payload.update({key: row[key] for key in ("attempt", "request", "session", "index") if key in row})
             # A live link opens and drops through the transport's callbacks, not the rider's actions.
             if operation["action"] == "connect" and payload.get("mode") == "live":
-                app.transport_callback("live_connected", session=app.transport_callback("live_start")["session"])
+                started = app.transport_callback("live_start", wheel=payload.get("wheel"))
+                app.transport_callback("live_connected", session=started["session"])
             elif operation["action"] == "disconnect" and app.mode == "live":
                 app.transport_callback("live_disconnected", session=app.session)
             else:

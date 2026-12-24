@@ -323,7 +323,7 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live")
+        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live", wheel=payload.get("wheel"))
         self.replay = None
         self.simulating = False
         self.controlled = False

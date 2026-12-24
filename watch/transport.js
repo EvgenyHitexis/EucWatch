@@ -110,7 +110,7 @@ exports.create=function(options){
     if(busy){error='Previous Bluetooth operation is still pending';publish();return;}
     busy=true;abandoned=false;refused=false;
     var value=++generation,candidate=null,timeout;
-    token=app.action('session_start').session;
+    token=app.action('session_start',{wheel:selected}).session;
     link='connecting';error='';publish();
     timeout=timers.setTimeout(function(){
       if(!owned(value))return;

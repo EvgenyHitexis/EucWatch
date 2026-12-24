@@ -256,7 +256,9 @@ class LiveSession:
                 client = None
                 self.lost = asyncio.Event()
                 try:
-                    token = self.application.transport_callback("live_start")["session"]
+                    token = self.application.transport_callback(
+                        "live_start", wheel=self.selected
+                    )["session"]
                     self.session = token
                     self.firmware = None
                     self.link = "connecting"
