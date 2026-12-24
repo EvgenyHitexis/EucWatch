@@ -16,7 +16,8 @@
   function recovery(reason){
     // Recovery has no riding loop to feed the watchdog.
     setInterval(function(){if(!BTN1.read())E.kickWatchdog();},3000);
-    storage.write('sw-recovery',reason);
+    // Full storage must not keep the console and the screen away.
+    try{storage.write('sw-recovery',reason);}catch(error){print('Sherman recovery reason not stored: '+String(error));}
     if(typeof Bluetooth!=='undefined')Bluetooth.setConsole(true);
     if(NRF.wake)NRF.wake();
     NRF.setServices({},{uart:true});NRF.setAdvertising({},{name:'Sherman-recovery'});
@@ -34,7 +35,8 @@
   if(process.env.VERSION!=='2v14'){recovery('Expected installed Espruino 2v14');return;}
   var active=storage.readJSON('sw-active.json',true);
   if(!active||typeof active.main!=='string'){recovery('No verified active application');return;}
-  storage.write('sw-starting','1');
+  // With full storage the app starts without the marker.
+  try{storage.write('sw-starting','1');}catch(error){print('Sherman start marker not stored: '+String(error));}
   // The app erases sw-starting itself once it has run well for 10 s.
   try{global.ShermanWatch=require(active.main).start();}
   catch(exception){recovery('Application startup failed: '+String(exception));}
