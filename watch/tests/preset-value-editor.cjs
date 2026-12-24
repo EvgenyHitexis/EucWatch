@@ -68,6 +68,15 @@ const value=wide.context.graphics.ops.find(op=>op.kind==='text'&&op.value==='101
 const reason=wide.context.graphics.ops.find(op=>op.kind==='text'&&op.value.includes('0-100'));
 assert.ok(reason,'the complete range remains visible beside invalid dip input');
 assert.ok(reason.y+reason.size<=value.y,'the reason and entered value do not overlap');
+// AC9: one Del removes a whole letter outside ASCII, held on the watch as its UTF-8 bytes.
+const bytes=text=>Buffer.from(text).toString('latin1');
+wideAction('preset_input_cancel');wideAction('preset_page',{page:0});
+wideAction('preset_update',{name:bytes('A€é')});wideAction('preset_input_begin');
+for(const left of ['A€','A']){wideAction('preset_input_key',{key:'Del'});assert.equal(wideApp.core.view().preset_input.text,bytes(left));}
+// AC9: a wheel name of 22 wide letters is cut by its drawn width, so it stays inside the screen.
+wide.require('sw-render').draw(wide.context.graphics,{...plain(wideApp.core.view()),screen:'connection',link_state:'idle',devices:[{id:'wheel',name:'W'.repeat(22)}]});
+const wheel=wide.context.graphics.ops.find(op=>op.kind==='text'&&/^W+\.\.\.$/.test(op.value));
+assert.ok(wheel&&wheel.width<=224,'the wide wheel name stays inside its row');
 wideApp.stop();
 // Replay the actual laptop pointer trace through CST816/main/Graphics/Storage.
 const tracePath=laptopTrace('touch-layout/value-editor-laptop.json');
