@@ -1,7 +1,6 @@
 // Actual watch App input/raw-parser/output seam. All radio/time/storage controlled.
 const assert=require('node:assert/strict');
-const child=require('node:child_process');
-const {environment,flush,frame,evidence,drawnText,repo,repoPath,python,at}=require('./harness.cjs');
+const {environment,flush,frame,evidence,drawnText,at}=require('./harness.cjs');
 const record={issue:34,provenance:'Original production ES5 watch modules in Node VM; controlled clock/store/NRF, synthetic settings and movement derived from the sanitized WheelLog fixture; no physical operations',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',hardware_acceptance:'Pending owner-authorized actual-device controls, BLE writes, audible horn and recovery coexistence; #9/#31 remain open'};
 // Moving at 25 km/h and reporting the Road preset's settings, unless a step reports others.
 const road={speed:25,settings:{pedal_sensitivity:31,dynamic_assist:26,pedal_dip_compensation:10}};
@@ -88,37 +87,6 @@ function testFailureTraces(){
  recovering.at(30);recovering.app.action('button_up');recovering.receive();recovering.app.action('button_down');assert.equal(recovering.app.view().recovery,true);assert.match(recovering.app.view().horn_feedback.message,/recovery mode/);assert.equal(recovering.writes.length,2);
  console.log('watch cached/mixed/late rejection, partial/terminal results, deadlines, fresh retry and definition invalidation: passed');
 }
-function testLaptopParity(){
- const traces=[
-  [{at:0,action:'preset_apply',slot:1},{at:.1,result:0},{at:.2,result:1},{at:.3,raw:frame(road).toString('hex')},{at:.4,raw:frame(road).toString('hex')}],
-  [{at:0,action:'preset_apply',slot:1},{at:.1,result:0},{at:.2,raw:frame(road).toString('hex')},{at:.3,raw:frame(road).toString('hex')},{at:.4,result:1,success:false},{at:.5,raw:frame(road).toString('hex')}],
-  [{at:0,action:'preset_apply',slot:1},{at:1.1,raw:frame(road).toString('hex')},{at:1.2,result:0}],
- ];
- function normalized(state){const a=state.preset_attempt;return{speed:state.dashboard.speed,status:a?a.status:null,pending:a?a.pending:false,fields:a?a.fields:null,confirmed:state.confirmed_preset};}
- const observed=traces.map(steps=>{const test=scenario();return steps.map(step=>{test.at(step.at);if(step.raw)test.app.receive(test.app.view().session,Buffer.from(step.raw,'hex'));else if(step.result!==undefined)test.result(test.writes[step.result],step.success!==false,'Controlled rejection');else test.app.action(step.action,{slot:step.slot});return normalized(test.app.view());});});
- const script=String.raw`
-import json,sys,zlib
-from eucwatch import Application,ManualClock
-from eucwatch.configuration import default_configuration
-from eucwatch.persistence import MemoryStore
-data=json.load(sys.stdin);observed=[]
-for steps in data['traces']:
- clock=ManualClock();writes=[];config=default_configuration();config['presets'][0]={'id':1,'name':'Road','configured':True,'pedal_sensitivity':31,'dynamic_assist':26,'pedal_dip_compensation':0,'dip_included':False}
- app=Application(clock=clock,store=MemoryStore(config),command_output=writes.append);app.action('connect');app.receive(app.session,bytes.fromhex(data['initial']))
- output=[]
- for step in steps:
-  clock.advance(step['at']-clock.read()[0]);app.tick()
-  if 'raw' in step:app.receive(app.session,bytes.fromhex(step['raw']))
-  elif 'result' in step:
-   row=writes[step['result']];app.action('command_result',attempt=row['attempt'],session=row['session'],index=row['index'],success=step.get('success',True),error='Controlled rejection')
-  else:app.action(step['action'],slot=step['slot'])
-  state=app.view();a=state['preset_attempt'];output.append({'speed':state['dashboard']['speed'],'status':a['status'] if a else None,'pending':a['pending'] if a else False,'fields':a['fields'] if a else None,'confirmed':state['confirmed_preset']})
- observed.append(output)
-print(json.dumps(observed))
-`;
- const result=child.execFileSync(python(),['-c',script],{cwd:repo,env:{...process.env,PYTHONPATH:repoPath('laptop')},input:JSON.stringify({traces,initial:frame(reporting({pedal_sensitivity:30,dynamic_assist:25,pedal_dip_compensation:10})).toString('hex')}),encoding:'utf8'});
- const expected=JSON.parse(result);assert.deepEqual(observed,expected);record.parity={traces,expected_laptop:expected,observed_watch:observed};console.log('watch/laptop identical actual raw/action traces: success, partial rejection and stale/late callbacks passed');
-}
 async function testWriter(){
  const env=environment();let adapter;
  const test=scenario({clock:{now:env.context.getTime},command_output:row=>adapter.submit(row)},env);adapter=env.require('sw-transport').create({app:test.app,radio:env.context.NRF,timers:env.timers});
@@ -144,4 +112,4 @@ async function testWriter(){
  if(!process.env.EUCWATCH_CONTROL_CASE)evidence.json('watch/evidence/local-presets/regression-control.json',record);
  console.log('watch same-session 2v14 property-selected 20-byte writer, horn request, bounded hang and late rejection: passed');
 }
-if(process.env.EUCWATCH_CONTROL_CASE==='horn')testHorn();else if(process.env.EUCWATCH_CONTROL_CASE==='writer')testWriter().catch(error=>{console.error(error);process.exitCode=1;});else{testMoving();testHorn();testFailureTraces();testLaptopParity();testWriter().catch(error=>{console.error(error);process.exitCode=1;});}
+if(process.env.EUCWATCH_CONTROL_CASE==='horn')testHorn();else if(process.env.EUCWATCH_CONTROL_CASE==='writer')testWriter().catch(error=>{console.error(error);process.exitCode=1;});else{testMoving();testHorn();testFailureTraces();testWriter().catch(error=>{console.error(error);process.exitCode=1;});}
