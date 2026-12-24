@@ -114,8 +114,10 @@ class LiveSession:
         # Cancellation and KeyboardInterrupt are no Exception, so they pass through.
         except Exception as exc:
             self.link = "failed"
-            self.error = f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
-            self.reason = plain_reason(exc)
+            self.error = self._without_address(
+                f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
+            )
+            self.reason = self._without_address(plain_reason(exc))
             self.unanswered = isinstance(exc, TimeoutError)
         return self.status()["devices"]
 
@@ -209,8 +211,12 @@ class LiveSession:
             )
 
     def _without_address(self, text: str) -> str:
-        # Bleak's own errors can name the wheel; recordings and the application's views must not.
-        return text.replace(self.selected, "the wheel")
+        # Bleak's own errors can name the wheel, BlueZ's as dev_AA_BB_…; recordings,
+        # views and the status shown to the rider must not, however it is spelled.
+        if self.selected is None:
+            return text
+        spelled = "[:_-]?".join(map(re.escape, re.split("[:_-]", self.selected)))
+        return re.sub(f"(?:dev_)?{spelled}", "the wheel", text, flags=re.IGNORECASE)
 
     async def _cleanup_client(self, client: Any) -> bool:
         # Cancellation must not abandon a partially connected BlueZ client.
@@ -242,7 +248,9 @@ class LiveSession:
             if client.is_connected:
                 raise ValueError("Bluetooth client remains connected after disconnect")
         except Exception as exc:
-            self.error = f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
+            self.error = self._without_address(
+                f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
+            )
             self.link = "failed"
             self.reason = self._without_address(plain_reason(exc))
             self.desired = False
@@ -309,7 +317,7 @@ class LiveSession:
                         self.reconnections += 1
                     await self.lost.wait()
                 except Exception as exc:
-                    self.error = (
+                    self.error = self._without_address(
                         f"Bluetooth connection failed: {type(exc).__name__}: {exc}"
                     )
                     self.link = "failed"
@@ -333,7 +341,7 @@ class LiveSession:
                             self.application.transport_callback(
                                 "live_disconnected",
                                 session=self.session,
-                                reason=self._without_address(self.error or "Live session stopped"),
+                                reason=self.error or "Live session stopped",
                             )
                     finally:
                         self.session = None
