@@ -122,7 +122,8 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
   if (control !== WATCH || actionName === 'interact' || actionName === 'button_down') panel.showError(control, '');
   if (alertEditorAction(actionName)) undeliveredAlertError = '';
   let delivered = false;
-  if (actionName.startsWith('preset_')) presetError = '';
+  // A swipe leaves the field the message is drawn over.
+  if (actionName.startsWith('preset_') || actionName === 'swipe') presetError = '';
   try {
     const response = await fetch('/api/action', {
       method: 'POST',

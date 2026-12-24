@@ -204,8 +204,10 @@ function renderPresetMenu(view: View, available: boolean): string[] {
   watchTargets(view).forEach((target, index) => {
     const disabled = target.disabled || !available, color = disabled ? muted : white;
     painter.button(target, color);
-    // Only the laptop can lose its application; the watch's layout has no word for that.
-    const reason = target.disabled ? view.presets_menu[index].reason : disabled ? 'No app' : null;
+    // Only the laptop can lose its application; the watch's layout has no word for that. The last view's reason
+    // is stale then, except that a preset not set up stays so.
+    const slot = view.presets_menu[index];
+    const reason = !available && slot.configured ? 'No app' : target.disabled ? slot.reason : null;
     if (reason) painter.put(reason, slots.unavailable[index], color);
     // The preset the wheel confirmed: black on a filled band.
     if (available && target.payload.slot === view.confirmed_preset) {

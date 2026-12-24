@@ -1,8 +1,8 @@
 """Literal gesture expectations through real pointer events and production backend."""
 import asyncio
 from unittest.mock import patch
-from eucwatch import Application
-from support import main, record_flow
+from eucwatch import Application, ManualClock
+from support import main, record_flow, start_simulator, watch_page
 
 async def exercise(page,app,output):
     timeline=[];states=[];now=0
@@ -62,5 +62,35 @@ async def exercise(page,app,output):
 async def navigation_laptop():
     await record_flow(exercise,'navigation-laptop','touch-layout')
 
+async def picture(page):
+    await asyncio.sleep(.5) # the Canvas redraws on its own 200 ms timer
+    return await page.evaluate("document.querySelector('#watch').toDataURL()")
+
+async def preset_menu_without_app(connected):
+    async with watch_page(Application(clock=ManualClock())) as page:
+        await page.wait("document.querySelector('#backend-status')?.textContent==='Application ready'")
+        if connected:await start_simulator(page)
+        await page.pointer((215,220),(20,220));await page.screen('presets')
+        await page.evaluate("window.fetch=()=>Promise.reject(new Error())")
+        await page.wait("document.querySelector('#backend-status').textContent.startsWith('Application unavailable')")
+        return await picture(page)
+
+async def unreachable_and_refused():
+    # With no wheel the menu reads as it does with one: No app under every preset.
+    assert await preset_menu_without_app(False)==await preset_menu_without_app(True)
+    async with watch_page(Application(clock=ManualClock())) as page:
+        await page.wait("document.querySelector('#backend-status')?.textContent==='Application ready'")
+        await page.pointer((120,10),(120,110));await page.screen('settings')
+        await page.tap(120,196);await page.screen('preset_slots')
+        await page.tap(80,55);await page.screen('preset_editor')
+        first=await picture(page)
+        await page.pointer((215,220),(20,220));second=await picture(page)
+        await page.pointer((20,220),(215,220));assert await picture(page)==first
+        await page.evaluate("""const reach=window.fetch;window.fetch=(url,options)=>String(options?.body).includes('"action":"preset_')
+          ?Promise.resolve(new Response('{"error":"Refused","refused_by":"application"}',{status:400})):reach(url,options)""")
+        await page.tap(120,80);assert await picture(page)!=first # the message, over the field's name
+        await page.pointer((215,220),(20,220));assert await picture(page)==second
+    print('unreachable-and-refused: passed')
+
 if __name__=='__main__':
-    main(navigation_laptop)
+    main(navigation_laptop,unreachable_and_refused)
