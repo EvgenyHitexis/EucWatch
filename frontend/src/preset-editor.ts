@@ -44,9 +44,28 @@ export interface WatchPresetView {
 }
 type Field = 'name' | 'pedal_sensitivity' | 'dynamic_assist' | 'pedal_dip_compensation';
 
-// The Application words some reasons differently from the watch (a long save failure, an en dash in a range):
-// these are drawn as the watch draws them.
-export const drawn = (reason: string) => reason.replace('Configuration save failed: ', 'Save failed: ').replace(/\u2013/g, '-');
+// Why saved settings could not be read, where watch/configuration.js and watch/store.js word it differently.
+const watchReasons: Record<string, string> = {
+  'A complete configuration is required': 'Invalid or unsupported configuration',
+  'Unsupported configuration version; review required': 'Invalid or unsupported configuration',
+  'Invalid configuration revision': 'Invalid or unsupported configuration',
+  'Preset slot identity must be 1 through 4 in order': 'Invalid fixed preset slot',
+  'Preset configured state must be explicit': 'Invalid fixed preset slot',
+  'Configured preset with explicit dip inclusion is required': 'Explicit dip inclusion required',
+  'Configuration exceeds the supported size': 'Saved configuration exceeds supported size',
+};
+// The watch names the kind of error first. A JSON parser words a cut-off file its own way, so those words stay.
+function watchReason(reason: string): string {
+  if (/ \(char \d+\)$/.test(reason)) return `SyntaxError: ${reason}`;
+  return `Error: ${/ must be a whole percentage /.test(reason) ? 'Invalid preset percentage' : watchReasons[reason] ?? reason}`;
+}
+// The Application words some reasons differently from the watch (a load or long save failure, an en dash in a
+// range): these are drawn as the watch draws them.
+export const drawn = (reason: string) => reason
+  .replace(/^Recovered last-known-good configuration: \[Errno 2\].*/, 'Recovered previous good configuration: active copy missing')
+  .replace(/^Recovered last-known-good configuration: (.*)/, (_, why) => `Recovered previous good configuration: ${watchReason(why)}`)
+  .replace(/^Saved configuration requires review: (.*)/, (_, why) => `Saved configuration requires review: ${watchReason(why)}`)
+  .replace('Configuration save failed: ', 'Save failed: ').replace(/\u2013/g, '-');
 
 // Wrapped at spaces into at most count lines of at most width characters, as watch/render.js does.
 export function wrapLines(value: string, width: number, count: number): string[] {
