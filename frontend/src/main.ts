@@ -179,7 +179,7 @@ const panel = mountPanel({
   inputGeneration: () => inputGeneration,
   action,
   submitAction,
-  enqueue: (actionName, payload, control) => enqueueInput(() => ({ action: actionName, payload }), control),
+  enqueue: (actionName, payload, control, held) => enqueueInput(() => held?.() ? null : { action: actionName, payload }, control),
   setControls,
 });
 function enqueueWatch(actionName: string, payload: Record<string, unknown> = {}): Promise<unknown> {
