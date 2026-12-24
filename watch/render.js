@@ -1,6 +1,6 @@
 /* Original 240x240, 1-bpp presentation; Canvas layout carried to Espruino Graphics.
    Both editors wrap a refusal's reason at spaces. The alert editor keeps its title above it, and the
-   threshold keypad keeps the alert's name above "Invalid threshold", as the laptop Canvas does (frontend/src/watch-screen.ts). */
+   threshold keypad keeps the alert's name above "Invalid threshold" or "Enter a number", as the laptop Canvas does (frontend/src/watch-screen.ts). */
 exports.draw = function (g, state) {
   var d = state.dashboard, i, x, y, layout = require('sw-controls'), slots;
   // The font has only plain ASCII: each run of anything else, in a name or a message, shows as one ?.
@@ -114,7 +114,7 @@ exports.draw = function (g, state) {
     if(name==='lost')put('1 short pulse',slots.lost_note);
   }else if(state.screen==='threshold'){
     var entry=state.threshold_entry,definition=require('sw-configuration').alertDefinitions[entry.alert],refused=!!state.validation_error;
-    put(definition.label,refused?slots.title_over_notice:slots.title);if(refused)put('Invalid threshold',slots.notice);
+    put(definition.label,refused?slots.title_over_notice:slots.title);if(refused)put(state.validation_error==='Enter a number'?state.validation_error:'Invalid threshold',slots.notice);
     put((entry.text||'-')+' '+definition.unit,refused?slots.value_under_notice:slots.value);controls();
   } else if(state.screen==='connection'){
     put('SELECT WHEEL',slots.title);

@@ -67,6 +67,9 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   heading.forEach((op,index)=>{assert.ok(op.y+op.size<=52,`${op.value} above the keys`);if(index)assert.ok(op.y>=heading[index-1].y+heading[index-1].size,`${op.value} below the line before`);});
   tap(screen,app.core,'0');screen.advance(800);
   assert.deepEqual(screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52).map(op=>op.value),['High PWM','1010 %'],'the next key clears the refusal');
+  for(let count=0;count<4;count++)tap(screen,app.core,'Del');
+  tap(screen,app.core,'.');tap(screen,app.core,'Set value');screen.advance(1200);
+  assert.deepEqual(screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52).map(op=>op.value),['High PWM','Enter a number','. %']);
   app.stop();
 }
 // One failing write to the motor pin, in a pulse's stop or at shutdown, still leaves the motor off.
