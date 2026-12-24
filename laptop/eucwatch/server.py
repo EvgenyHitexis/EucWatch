@@ -90,6 +90,11 @@ def create_app(
             raise web.HTTPForbidden(text="Launch credential required")
         try:
             payload = await request.json()
+        except web.HTTPRequestEntityTooLarge:
+            # Only a chosen file makes a request this large; aiohttp's own refusal is plain text.
+            return web.json_response(
+                {"error": "The file exceeds the size limit"}, status=413
+            )
         except (ValueError, LookupError, RecursionError):
             payload = None
         if not isinstance(payload, dict):

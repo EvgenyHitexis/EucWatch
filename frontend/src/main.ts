@@ -135,7 +135,10 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
         session = null;
         available = false;
       }
-      const result = await response.json() as { error?: string; refused_by?: string };
+      // The origin, credential and controller checks refuse in plain text, not JSON.
+      const body = await response.text();
+      let result: { error?: string; refused_by?: string };
+      try { result = JSON.parse(body); } catch { result = { error: body || undefined }; }
       delivered = result.refused_by === 'application';
       // The Application's refusal may have set the editor's reason: show it now, not at the next poll.
       if (delivered) await refresh();
