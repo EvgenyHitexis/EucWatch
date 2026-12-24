@@ -15,9 +15,20 @@ MAX_CONFIG_BYTES = 32 * 1024
 SAVE_FAILED = "Configuration save failed: "
 
 
+def plain_cause(exc: Exception) -> str:
+    """Why something failed, from the error's own parts and with no file path; else its kind."""
+    reason = str(exc)
+    if isinstance(exc, OSError) and exc.strerror is not None:
+        reason = exc.strerror if isinstance(exc.strerror, str) else ""
+    # Text that holds a path is left out whole: where a path with a space ends cannot be told.
+    if "/" in reason.replace("km/h", "") or "\\" in reason:
+        reason = ""
+    return reason or type(exc).__name__
+
+
 def _without_path(exc: OSError) -> OSError:
     """The same kind of error in plain words, without its code and file path."""
-    reason = exc.strerror or str(exc)
+    reason = plain_cause(exc)
     if isinstance(exc, IsADirectoryError):
         reason = "A folder is where a settings file belongs"
     return type(exc)(reason)
@@ -69,6 +80,9 @@ class FileStore:
             content = json.loads(data)
         except RecursionError as exc:
             raise ValueError("Configuration is nested too deeply") from exc
+        except ValueError as exc:
+            # The parser's own words name a column or an interpreter setting.
+            raise ValueError("Configuration is not valid JSON") from exc
         return validate_configuration(content)
 
     def load(self) -> dict[str, Any] | None:

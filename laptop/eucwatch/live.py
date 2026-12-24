@@ -1,21 +1,42 @@
 """Explicit ordinary-user Bleak telemetry; no wheel-writing capability."""
 
 import asyncio
+import logging
 import math
 import re
 from contextlib import suppress
 from typing import Any
 
 from bleak import BleakClient, BleakScanner
+from bleak.exc import BleakError
 
 from .application import Application
+from .persistence import plain_cause
 
 SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
 CHARACTERISTIC = "0000ffe1-0000-1000-8000-00805f9b34fb"
+log = logging.getLogger(__name__)
+
+
+class LinkFault(ValueError):
+    """What this module itself finds wrong with a connection, worded for the rider."""
+
+
+# What a transport is known to fail with; anything else is unexpected.
+EXPECTED = (OSError, BleakError, LinkFault)
+
+
+def _failure(exc: Exception) -> str:
+    """The error's type with its plain cause, or with no more than that it was unexpected."""
+    name = type(exc).__name__
+    if not isinstance(exc, EXPECTED):
+        return f"{name}: unexpected error"
+    reason = str(exc) if isinstance(exc, LinkFault) else plain_cause(exc)
+    return name if reason in ("", name) else f"{name}: {reason}"
 
 
 def plain_reason(exc: Exception) -> str:
-    """A connection failure in a few plain words, or its own text when none fits."""
+    """A connection failure in a few plain words, or the error's plain cause when none fits."""
     text = str(exc)
     if isinstance(exc, TimeoutError):
         return "No answer"
@@ -23,7 +44,15 @@ def plain_reason(exc: Exception) -> str:
         return "Lost during connecting"
     if re.search("powered|turned off|not ?ready|not enabled|bluetooth is off", text, re.IGNORECASE):
         return "Bluetooth is off"
-    return re.sub("[^ -~]+", "?", text) or type(exc).__name__
+    if not isinstance(exc, EXPECTED):
+        return _failure(exc)
+    reason = text if isinstance(exc, LinkFault) else plain_cause(exc)
+    return re.sub("[^ -~]+", "?", reason) or type(exc).__name__
+
+
+def _log_unexpected(exc: Exception) -> None:
+    if not isinstance(exc, EXPECTED):
+        log.error("Unexpected Bluetooth error", exc_info=exc)
 
 
 class LiveSession:
@@ -113,9 +142,10 @@ class LiveSession:
         # Here and below: the library raises types of its own choosing, e.g. EOFError.
         # Cancellation and KeyboardInterrupt are no Exception, so they pass through.
         except Exception as exc:
+            _log_unexpected(exc)
             self.link = "failed"
             self.error = self._without_address(
-                f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
+                f"Bluetooth discovery failed: {_failure(exc)}"
             )
             self.reason = self._without_address(plain_reason(exc))
             self.unanswered = isinstance(exc, TimeoutError)
@@ -206,7 +236,7 @@ class LiveSession:
             or state["mode"] != "live"
             or state["session"] != session
         ):
-            raise ValueError(
+            raise LinkFault(
                 "Connection attempt belongs to an ended application session"
             )
 
@@ -246,10 +276,11 @@ class LiveSession:
             async with asyncio.timeout(self.transport_timeout):
                 await client.disconnect()
             if client.is_connected:
-                raise ValueError("Bluetooth client remains connected after disconnect")
+                raise LinkFault("Bluetooth client remains connected after disconnect")
         except Exception as exc:
+            _log_unexpected(exc)
             self.error = self._without_address(
-                f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
+                f"Bluetooth cleanup failed: {_failure(exc)}"
             )
             self.link = "failed"
             self.reason = self._without_address(plain_reason(exc))
@@ -293,7 +324,7 @@ class LiveSession:
                         or characteristic.service_uuid.lower() != SERVICE
                         or "notify" not in characteristic.properties
                     ):
-                        raise ValueError(
+                        raise LinkFault(
                             "Selected device lacks FFE0/FFE1 notification support"
                         )
                     self.application.transport_callback("live_connected", session=token)
@@ -317,8 +348,9 @@ class LiveSession:
                         self.reconnections += 1
                     await self.lost.wait()
                 except Exception as exc:
+                    _log_unexpected(exc)
                     self.error = self._without_address(
-                        f"Bluetooth connection failed: {type(exc).__name__}: {exc}"
+                        f"Bluetooth connection failed: {_failure(exc)}"
                     )
                     self.link = "failed"
                     self.reason = (

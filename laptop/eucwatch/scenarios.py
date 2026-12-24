@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .application import Application
+from .persistence import plain_cause
 from .simulator import Simulator
 
 MAX_BYTES = 32 * 1024
@@ -59,18 +60,28 @@ def validate(content: Any) -> dict[str, Any]:
 
 
 def decode(text: str) -> dict[str, Any]:
-    if not isinstance(text, str) or len(text.encode()) > MAX_BYTES:
+    if not isinstance(text, str) or len(text.encode(errors="replace")) > MAX_BYTES:
         raise ValueError("Scenario exceeds 32 KiB or is not text")
+    repeated = False
     def object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        result = {}
-        for name, value in pairs:
-            if name in result:
-                raise ValueError("Duplicate scenario field")
-            result[name] = value
+        nonlocal repeated
+        result = dict(pairs)
+        repeated = repeated or len(result) != len(pairs)
         return result
+    # The parser's and the codec's own words are a developer's; only the checks' words are shown.
     try:
-        return validate(json.loads(text, object_pairs_hook=object_pairs))
-    except (ValueError, UnicodeError, RecursionError) as exc:
+        content = json.loads(text, object_pairs_hook=object_pairs)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("Invalid scenario: not valid JSON") from exc
+    try:
+        if repeated:
+            raise ValueError("Duplicate scenario field")
+        return validate(content)
+    except UnicodeError as exc:
+        raise ValueError("Invalid scenario: not readable text") from exc
+    except RecursionError as exc:
+        raise ValueError("Invalid scenario: nested too deeply") from exc
+    except ValueError as exc:
         raise ValueError(f"Invalid scenario: {exc}") from exc
 
 
@@ -102,7 +113,11 @@ class FileScenarioStore:
             data = handle.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             raise ValueError("Scenario exceeds 32 KiB")
-        return decode(data.decode())
+        try:
+            text = data.decode()
+        except UnicodeError as exc:
+            raise ValueError("Invalid scenario: not readable text") from exc
+        return decode(text)
 
     def save(self, definition: dict[str, Any]) -> None:
         content = json.dumps(validate(definition), ensure_ascii=False, allow_nan=False).encode()
@@ -172,7 +187,7 @@ class ScenarioLibrary:
             if content is not None:
                 self.definition = validate(content)
         except (OSError, ValueError, UnicodeError) as exc:
-            self.persistence_error = f"Saved scenario could not be loaded: {exc}"
+            self.persistence_error = f"Saved scenario could not be loaded: {plain_cause(exc)}"
 
     def review(self, text: str) -> dict[str, Any]:
         try:
@@ -189,7 +204,7 @@ class ScenarioLibrary:
         try:
             self.store.save(definition)
         except (OSError, ValueError) as exc:
-            self.persistence_error = f"Scenario save failed; read saved content before retry: {exc}"
+            self.persistence_error = f"Scenario could not be saved: {plain_cause(exc)}"
             return
         self.definition = definition
         self.preview = None
