@@ -320,7 +320,8 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        self.alerts.reset(self.elapsed(), clear_trace=True)
+        # A reconnect goes on with the same ride; a change of source starts another.
+        self.alerts.reset(self.elapsed(), clear_trace=True, keep_signs=self.mode == "live")
         self.replay = None
         self.simulating = False
         self.controlled = False
@@ -358,7 +359,8 @@ class Application:
         )
         if type(controlled) is not bool:
             raise ValueError("Controlled simulator time must be true or false")
-        self.alerts.reset(self.elapsed(), clear_trace=True)
+        reconnect = name == "connect" and self.mode == mode
+        self.alerts.reset(self.elapsed(), clear_trace=True, keep_signs=reconnect)
         self.controlled = controlled
         self.clock = ManualClock() if controlled else self.host_clock
         self.time_offset = 0
@@ -442,9 +444,7 @@ class Application:
             self.clock.monotonic = stamp
             self.previous_clock = self.clock.read()
             if row["event"] == "transport" and row["transition"] == "resume":
-                had_fresh = self.alerts.had_fresh
-                self.alerts.reset(self.elapsed())
-                self.alerts.had_fresh = had_fresh
+                self.alerts.reset(self.elapsed(), keep_signs=True)
                 self.wheel.last_valid = None
             self.tick()
             event = row["event"]
@@ -456,7 +456,7 @@ class Application:
                 self.face.release()
                 self.wheel.established_connection |= self.wheel.connected
                 if row["transition"] == "connected":
-                    self.alerts.reset(self.elapsed())
+                    self.alerts.reset(self.elapsed(), keep_signs=True)
                 if self.wheel.connected:
                     self.face.awake = True
                     self.face.interacted(self.elapsed())
@@ -713,9 +713,7 @@ class Application:
             # No missed synthetic notifications are delivered after resume.
             self.last_emission = self.elapsed()
             self.face.release()
-            had_fresh = self.alerts.had_fresh
-            self.alerts.reset(self.elapsed())
-            self.alerts.had_fresh = had_fresh
+            self.alerts.reset(self.elapsed(), keep_signs=True)
             self._event("transport", transition="resume")
 
     def _emit(self) -> None:
