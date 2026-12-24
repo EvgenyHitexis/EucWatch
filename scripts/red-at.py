@@ -30,7 +30,8 @@ for the reason the fix addresses.
 Exit 0: red, meaning every base run failed and every working-tree run passed.
 Exit 1: not red, meaning some base run passed or could not load the test, or some working-tree run failed.
 Exit 2: the run itself failed (an unknown ref, a missing test, a frontend build that fails,
-a --keep-base path that is not a file at the base, is absolute or leaves the repository).
+a --keep-base path that is not a file at the base, is absolute or leaves the repository, a linked
+folder that would lead a write out of a temporary copy).
 The repository is never written: git status and git worktree list are unchanged.
 """
 
@@ -88,8 +89,16 @@ def kept_path(path: str) -> str:
     return normal
 
 
-def copy_file(source: Path, destination: Path):
-    """Copy one file or link, replacing a link at the destination rather than writing through it."""
+def require_inside(copy: Path, relative: str):
+    """Fail before a write at copy/relative that a linked folder would lead out of the copy."""
+    if not (copy / relative).parent.resolve().is_relative_to(copy.resolve()):
+        raise compare.Failed(f"{relative}: a linked folder leads it out of the temporary copy")
+
+
+def copy_file(source: Path, copy: Path, relative: str):
+    """Copy one file or link into a copy, replacing a link at the destination rather than writing through it."""
+    require_inside(copy, relative)
+    destination = copy / relative
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.unlink(missing_ok=True)
     shutil.copy2(source, destination, follow_symlinks=False)
@@ -100,13 +109,14 @@ def overlay_test_code(base: Path, tree: Path, kept: list[str], aside: Path):
     for relative in kept:
         if not (base / relative).is_file():
             raise compare.Failed(f"--keep-base {relative}: not a file at the base")
-        copy_file(base / relative, aside / relative)
+        copy_file(base / relative, aside, relative)
     for directory in TEST_DIRECTORIES:
+        require_inside(base, directory)
         shutil.rmtree(base / directory, ignore_errors=True)
         if (tree / directory).is_dir():
             shutil.copytree(tree / directory, base / directory, symlinks=True)
     for relative in kept:
-        copy_file(aside / relative, base / relative)
+        copy_file(aside / relative, base, relative)
 
 
 def prepare(copy: Path, test: str):

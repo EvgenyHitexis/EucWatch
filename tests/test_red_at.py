@@ -193,6 +193,18 @@ class RedAtTests(unittest.TestCase):
                          (0, "red at HEAD: 1 of 1 runs failed there and 1 of 1 passed in the working tree, "
                              "with tests/helper.py kept at the base"))
 
+    def test_a_kept_file_is_never_written_through_a_linked_folder(self):
+        self.write("tests/data/f.txt", "content at the base\n")
+        self.commit("a data file")
+        outside = self.repository.parent / "shared"
+        (self.repository / "tests/data").rename(outside)
+        (outside / "f.txt").write_text("the only copy\n")
+        (self.repository / "tests/data").symlink_to(outside, target_is_directory=True)
+        self.git("add", "-A")
+        self.assertEqual(self.main("HEAD", "tests/test_arithmetic.py", "--keep-base", "tests/data/f.txt"),
+                         (2, "red-at: tests/data/f.txt: a linked folder leads it out of the temporary copy"))
+        self.assertEqual((outside / "f.txt").read_text(), "the only copy\n")
+
     def test_the_repository_is_left_as_it_was(self):
         self.write("laptop/arithmetic.py", FIXED + "\n")
         before = self.git("status", "--porcelain"), self.git("worktree", "list")
