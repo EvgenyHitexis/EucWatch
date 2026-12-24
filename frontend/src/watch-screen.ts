@@ -56,6 +56,7 @@ export interface View extends WatchPresetView {
   button: { down: boolean; wake_cycle: boolean };
   recovery: boolean;
   recovery_in: number | null;
+  recovery_held: number | null;
   horn_feedback: null | {message:string};
   established_connection: boolean;
   link_state: string;
@@ -78,6 +79,7 @@ export interface View extends WatchPresetView {
   preset_message: PresetMessage | null;
   live: LiveStatus | null;
   persistence_error: string | null;
+  watch_persistence_error: string | null;
   settings_damaged: boolean;
   settings_fallback: 'last_good' | 'standard' | null;
   actual_settings: Record<string, number | null> | null;
@@ -173,17 +175,21 @@ function draw(view: View | null, available: boolean, alertError: string, presetE
     return [];
   }
   if (view?.recovery) {
-    const slots = watchSlots(view);
-    painter.put('RECOVERY', slots.title);
-    painter.put('Wheel controls unavailable', slots.notice);
-    canvas.setAttribute('aria-label', 'Recovery mode. Wheel controls unavailable.');
-    return ['Wheel controls unavailable'];
+    // As watch/recovery.js draws it, outside the shared layout: each line centred, its top and size given.
+    const line = (value: string, top: number, size: number) => painter.put(value, { rect: [0, top, 240, top + size], size, align: 0 });
+    line('RECOVERY', 30, 28);
+    line('Button was held', 80, 18);
+    line('Hold the button', 130, 18);
+    line('5 seconds to restart', 155, 18);
+    if (view.recovery_held !== null) line(`Held ${view.recovery_held} s`, 195, 22);
+    canvas.setAttribute('aria-label', 'Recovery mode. Button was held. Hold the button 5 seconds to restart.');
+    return ['Button was held', 'Hold the button 5 seconds to restart'];
   }
   if (view && (screen === 'preset_slots' || screen === 'preset_editor')) return renderPresets(painter, canvas, view, presetError, available);
   if (view && screen === 'presets') return renderPresetMenu(view, available);
   if (view?.threshold_entry && screen === 'threshold') return renderThreshold(view, view.threshold_entry);
   if (view?.alerts_draft && screen === 'alerts') {
-    return renderAlerts(view, view.alerts_draft, alertError || view.validation_error || view.persistence_error || view.horn_feedback?.message || '');
+    return renderAlerts(view, view.alerts_draft, alertError || view.validation_error || view.watch_persistence_error || view.horn_feedback?.message || '');
   }
   if (view && screen === 'settings') return renderSettings(view);
   return renderRiding(view, available);
