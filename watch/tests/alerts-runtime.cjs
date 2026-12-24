@@ -94,6 +94,14 @@ for(const marker of ['sw-starting','sw-recovery']){
   if(marker==='sw-starting')assert.ok(full.context.global.ShermanWatch,'the app starts without the marker');
   else{assert.deepEqual(advertised,['Sherman-recovery']);assert.ok(full.context.graphics.ops.some(op=>op.value==='RECOVERY'),'the recovery screen is drawn');}
 }
+// Shutdown and recovery go on past what fails.
+{
+  const stuck=environment(),pin=stuck.context.D16,write=pin.write.bind(pin),app=stuck.start();stuck.advance(200);
+  app.core.action('alert_test',{alert:'battery'});assert.equal(stuck.context.graphics.isOn,true);
+  pin.write=value=>{if(!value)throw Error('pin fault');write(value);};
+  assert.throws(()=>app.stop(),/pin fault/);
+  assert.equal(stuck.context.graphics.isOn,false,'the display is off though the motor is not');
+}
 // A wheel's alerts are remembered from its connection: an attempt that never connects forgets nothing.
 const swap=environment(),swapped=swap.start(),{core}=swapped;let at=0;
 begin(swapped);core.action('alerts_update',{alert:'battery',enabled:true,threshold:60});core.action('alerts_save');
