@@ -15,6 +15,14 @@ MAX_CONFIG_BYTES = 32 * 1024
 SAVE_FAILED = "Configuration save failed: "
 
 
+def _without_path(exc: OSError) -> OSError:
+    """The same kind of error in plain words, without its code and file path."""
+    reason = exc.strerror or str(exc)
+    if isinstance(exc, IsADirectoryError):
+        reason = "A folder is where a settings file belongs"
+    return type(exc)(reason)
+
+
 class ConfigStore(Protocol):
     warning: str | None
     # Whether the last load found saved settings it could not read; a successful save ends it.
@@ -50,29 +58,49 @@ class FileStore:
         self.current: dict[str, Any] | None = None
 
     def _read(self, path: Path) -> dict[str, Any]:
-        with path.open("rb") as handle:
-            data = handle.read(MAX_CONFIG_BYTES + 1)
+        try:
+            with path.open("rb") as handle:
+                data = handle.read(MAX_CONFIG_BYTES + 1)
+        except OSError as exc:
+            raise _without_path(exc) from exc
         if len(data) > MAX_CONFIG_BYTES:
             raise ValueError("Configuration exceeds the supported size")
-        return validate_configuration(json.loads(data))
+        try:
+            content = json.loads(data)
+        except RecursionError as exc:
+            raise ValueError("Configuration is nested too deeply") from exc
+        return validate_configuration(content)
 
     def load(self) -> dict[str, Any] | None:
         self.warning = None
         self.damaged = False
-        if not self.path.exists() and not self.backup.exists():
+        try:
+            nothing_saved = not self.path.exists() and not self.backup.exists()
+        except OSError as exc:
+            # The Application words a failed load by its cause, so the path must not stay one.
+            raise _without_path(exc) from None
+        if nothing_saved:
             self.current = None
             return None
         try:
             self.current = self._read(self.path)
         except (OSError, ValueError, UnicodeError) as exc:
+            missing = isinstance(exc, FileNotFoundError)
             try:
                 self.current = self._read(self.backup)
-            except (OSError, ValueError, UnicodeError):
+            except (OSError, ValueError, UnicodeError) as backup_exc:
                 self.damaged = True
+                # With no active copy, the backup is what cannot be read, as on the watch.
+                cause = backup_exc if missing else exc
                 raise ValueError(
-                    f"Saved configuration cannot be loaded; review required: {exc}"
-                ) from exc
-            self.warning = f"Recovered last-known-good configuration: {exc}"
+                    f"Saved configuration cannot be loaded; review required: {cause}"
+                ) from cause
+            # The watch's words for a missing active copy.
+            self.warning = (
+                "Recovered previous good configuration: active copy missing"
+                if missing
+                else f"Recovered last-known-good configuration: {exc}"
+            )
             # A missing active copy leaves nothing damaged behind.
             self.damaged = self.path.exists()
         return deepcopy(self.current)
@@ -127,6 +155,15 @@ class FileStore:
         ).encode()
         if len(data) > MAX_CONFIG_BYTES:
             raise ValueError("Configuration exceeds the supported size")
+        try:
+            self._write(validated, data)
+        except OSError as exc:
+            raise _without_path(exc) from exc
+        self.current = validated
+        self.warning = None
+        self.damaged = False
+
+    def _write(self, validated: dict[str, Any], data: bytes) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._keep_damaged()
         if self.current is not None:
@@ -150,6 +187,3 @@ class FileStore:
             # Restart must recover the previous good copy after a failed Save.
             self.path.unlink(missing_ok=True)
             raise
-        self.current = validated
-        self.warning = None
-        self.damaged = False

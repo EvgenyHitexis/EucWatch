@@ -7,7 +7,6 @@ from contextlib import suppress
 from typing import Any
 
 from bleak import BleakClient, BleakScanner
-from bleak.exc import BleakError
 
 from .application import Application
 
@@ -111,7 +110,9 @@ class LiveSession:
                 for device, advertisement in results.values()
             }
             self.link = "discovered"
-        except (BleakError, OSError, ValueError) as exc:
+        # Here and below: the library raises types of its own choosing, e.g. EOFError.
+        # Cancellation and KeyboardInterrupt are no Exception, so they pass through.
+        except Exception as exc:
             self.link = "failed"
             self.error = f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
             self.reason = plain_reason(exc)
@@ -236,7 +237,7 @@ class LiveSession:
                 await client.disconnect()
             if client.is_connected:
                 raise ValueError("Bluetooth client remains connected after disconnect")
-        except (BleakError, OSError, ValueError) as exc:
+        except Exception as exc:
             self.error = f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
             self.link = "failed"
             self.reason = plain_reason(exc)
@@ -301,7 +302,7 @@ class LiveSession:
                     else:
                         self.reconnections += 1
                     await self.lost.wait()
-                except (BleakError, OSError, ValueError) as exc:
+                except Exception as exc:
                     self.error = (
                         f"Bluetooth connection failed: {type(exc).__name__}: {exc}"
                     )
