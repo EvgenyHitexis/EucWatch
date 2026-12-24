@@ -3,13 +3,15 @@
    threshold keypad keeps the alert's name above "Invalid threshold", as the laptop Canvas does (frontend/src/watch-screen.ts). */
 exports.draw = function (g, state) {
   var d = state.dashboard, i, x, y, layout = require('sw-controls'), slots;
+  // The font has only plain ASCII: each run of anything else, in a name or a message, shows as one ?.
+  function drawable(value){return String(value).replace(/[^ -~]+/g,'?');}
   function text(value, x, y, size, align, ink) {
     g.setColor(ink===0?0:1); g.setFont('Vector', size); g.setFontAlign(align || 0, -1);
-    g.drawString(String(value), x, y);
+    g.drawString(drawable(value), x, y);
   }
   function fittedSize(value,size,width){
     g.setFont('Vector',size);
-    while(size>1&&g.stringWidth(String(value))>width){size--;g.setFont('Vector',size);}
+    while(size>1&&g.stringWidth(drawable(value))>width){size--;g.setFont('Vector',size);}
     return size;
   }
   function wrap(value,width,count){
@@ -118,7 +120,7 @@ exports.draw = function (g, state) {
       var targets=layout.targets(state);
       for(i=0;i<state.devices.length;i++){
         var row=slots.devices[i];box(targets[i].rect);
-        put((state.devices[i].name||'Unnamed wheel').replace(/[^ -~]+/g,'?').slice(0,row.name.chars),row.name);
+        put(drawable(state.devices[i].name||'Unnamed wheel').slice(0,row.name.chars),row.name);
         put(state.devices[i].id,row.address);
       }
     }
