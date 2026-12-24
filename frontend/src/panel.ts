@@ -252,13 +252,13 @@ function listen(): void {
   document.querySelector('#alerts-edit')!.addEventListener('click', () => void host.action('alerts_begin', {}, 'alerts-edit'));
   // Save or Cancel is sent once, though its button stays enabled while a change is still on its way.
   let closing = false;
-  const close = (name: string, control: string): void => {
+  const close = (send: () => Promise<unknown>): void => {
     if (closing) return;
     closing = true;
-    void host.enqueue(name, {}, control).finally(() => { closing = false; });
+    void send().finally(() => { closing = false; });
   };
-  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); close('alerts_save', 'alerts-save'); });
-  document.querySelector('#alerts-cancel')!.addEventListener('click', () => close('alerts_cancel', 'alerts-cancel'));
+  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); close(() => host.enqueue('alerts_save', {}, 'alerts-save')); });
+  document.querySelector('#alerts-cancel')!.addEventListener('click', () => close(() => host.enqueue('alerts_cancel', {}, 'alerts-cancel')));
   document.querySelectorAll<HTMLButtonElement>('[data-alert-test]').forEach(button => { button.addEventListener('click', () => void host.enqueue('alert_test', { alert: button.dataset.alertTest }, button.id)); });
   for (const name of alertNames) {
     const update = (event: Event): void => {
