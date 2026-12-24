@@ -115,6 +115,8 @@ class Application:
         self.live_command_output: Callable[[dict[str, Any]], None] | None = None
         # The live transport's link_state and link_reason, set by the host that owns it.
         self.live_link: Callable[[], tuple[str, str | None]] | None = None
+        # The host's: told the failure of a turn that a request meets, so the request is still answered.
+        self.turn_failed: Callable[[Exception], None] | None = None
         self.command_events: list[dict[str, Any]] = []
         self.control = PresetControl(self._submit_control, self._control_event)
         self.preset_message = PresetMessage()
@@ -568,10 +570,14 @@ class Application:
 
     def _preset_edit(self, name: str, payload: dict[str, Any]) -> None:
         edited = self.editor.action(
-            name, payload, self.face.awake and not self.face.recovery, self.config
+            name, payload, self.face.awake and not self.face.recovery, self.config, by_rider=True
         )
         if edited and (edited.get("leave") or self._save_editor(edited["save"])):
             self.face.show_preset_slots()
+
+    def _preset_discard(self, name: str, payload: dict[str, Any]) -> None:
+        # The host's cleanup of an abandoned draft, not the rider's Cancel: it is never refused.
+        self.face.close_preset_editor()
 
     def _preset_slots(self, name: str, payload: dict[str, Any]) -> None:
         self.alert_editor.close()
@@ -633,6 +639,7 @@ class Application:
         "configuration_import_commit": ActionDeclaration(_configuration_import_commit, replay=True),
         "preset_begin": ActionDeclaration(_preset_begin, replay=True),
         **dict.fromkeys(presets.ACTIONS, ActionDeclaration(_preset_edit, replay=True)),
+        "preset_discard": ActionDeclaration(_preset_discard, replay=True, internal=True),
         "preset_slots": ActionDeclaration(_preset_slots, replay=True),
         **dict.fromkeys(alert_editor.ACTIONS, ActionDeclaration(_alert_edit, replay=True)),
         "alert_test": ActionDeclaration(_alert_test, replay=True),
@@ -645,7 +652,7 @@ class Application:
 
     def action(self, action_name: str, **payload: Any) -> dict[str, Any]:
         name = action_name
-        self.tick()
+        self._tick_for_request()
         self._event(
             "intent",
             action=name,
@@ -665,9 +672,18 @@ class Application:
         return self.view()
 
     def transport_callback(self, action_name: str, **payload: Any) -> dict[str, Any]:
-        """The transport adapters' entry: it takes only the actions declared internal."""
+        """The entry of the transport adapters and the host: it takes only the actions declared internal."""
         assert self.ACTIONS[action_name].internal, action_name
         return self.action(action_name, **payload)
+
+    def _tick_for_request(self) -> None:
+        """The turn a request takes first; with a host to tell, its failure does not stop the answer."""
+        try:
+            self.tick()
+        except Exception as exc:
+            if self.turn_failed is None:
+                raise
+            self.turn_failed(exc)
 
     def tick(self) -> None:
         self._check_resume()
@@ -775,7 +791,7 @@ class Application:
         }
 
     def view(self) -> dict[str, Any]:
-        self.tick()
+        self._tick_for_request()
         live = self.fresh()
         values = self.wheel.telemetry
         alert_view = self.alert_editor.view()

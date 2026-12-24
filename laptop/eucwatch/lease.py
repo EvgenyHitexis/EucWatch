@@ -93,7 +93,7 @@ class ControllerLease:
     def _cancel_preset_draft(self) -> None:
         editor = self.behavior.view()["preset_editor"]
         if editor is not None:
-            self.behavior.action("preset_cancel", editor_id=editor["id"])
+            self.behavior.transport_callback("preset_discard")
 
     def observe(self, controller) -> None:
         """A state poll; it keeps the owner's lease alive and refuses an expired controller."""
@@ -155,12 +155,13 @@ class ControllerLease:
                 return self._results[key]
             if key in self._seen:
                 raise Conflict("Duplicate action was already processed; its response expired")
-            epoch = payload.pop("epoch", None)
             # The release of a held button is safe in any session; refusing it would leave the button held.
-            if name != "button_up" and (
-                type(epoch) is not int or epoch != self.behavior.session
-            ):
-                raise Conflict("Application session changed; refresh before acting")
+            if name == "button_up":
+                payload.pop("epoch", None)
+            else:
+                epoch = _part(payload, "epoch")
+                if type(epoch) is not int or epoch != self.behavior.session:
+                    raise Conflict("Application session changed; refresh before acting")
             await self._route(name, payload)
             result = self.snapshot()
             self._results[key] = result

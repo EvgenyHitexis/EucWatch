@@ -319,12 +319,12 @@ class AlertEditorTests(unittest.TestCase):
             with self.subTest(state=state):
                 clock = ManualClock()
                 app = settings(Application(clock=clock))
-                app.action("alerts_begin")
                 if state == "asleep":
                     app.action("sleep")
                 else:
                     app.action("button_down")
                     clock.advance(30)
+                app.action("alerts_begin")
                 view = app.view()
                 self.assertEqual((view["awake"], view["recovery"]), (state == "recovery", state == "recovery"))
                 app.action("alerts_update", alert="lost", enabled=False)

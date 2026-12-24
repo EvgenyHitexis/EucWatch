@@ -12,6 +12,9 @@
     {"at": 33, "action": "swipe", "payload": {"direction": "up"}},
     {"at": 34, "action": "button_down"},
     {"at": 34, "action": "button_up"},
-    {"at": 35, "action": "swipe", "payload": {"direction": "up"}}
+    {"at": 35, "action": "swipe", "payload": {"direction": "up"}},
+    {"at": 36, "action": "swipe", "payload": {"direction": "down", "from_top": true}},
+    {"at": 36, "action": "alerts_begin"},
+    {"at": 36, "action": "sleep"}
   ]
 }
