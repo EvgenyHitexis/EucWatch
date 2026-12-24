@@ -366,6 +366,42 @@ asyncio.run(run())
             self.assertEqual(playback.view()["diagnostics"]["valid_frames"], 2)
             self.assertEqual(playback.view()["mode"], "replay")
 
+    async def test_a_recording_of_a_connection_does_not_name_the_wheel(self):
+        rows = []
+        app = Application(clock=ManualClock(), event_sink=rows.append)
+        live = LiveSession(app, scanner=Scanner(), client_factory=Clients())
+        await live.discover()
+        try:
+            self.assertEqual((await live.connect(ADDRESS))["link"], "subscribed")
+        finally:
+            await live.close()
+        self.assertIn("live_start", [row.get("action") for row in rows])
+        self.assertNotIn(ADDRESS, json.dumps(rows))
+
+    async def test_a_failed_connection_does_not_record_the_address_bleak_names(self):
+        rows = []
+        app = Application(clock=ManualClock(), event_sink=rows.append)
+        clients = Clients()
+
+        def factory(device, **options):
+            client = clients(device, **options)
+
+            async def fail():
+                raise OSError(f"Device with address {ADDRESS} was not found")
+
+            client.connect = fail
+            return client
+
+        live = LiveSession(app, scanner=Scanner(), client_factory=factory)
+        app.live_link = live.link_state
+        await live.discover()
+        try:
+            self.assertEqual((await live.connect(ADDRESS))["link"], "failed")
+            self.assertIn("was not found", app.view()["link_reason"])
+            self.assertNotIn(ADDRESS, json.dumps([rows, app.view()]))
+        finally:
+            await live.close()
+
     async def test_missing_notification_support_and_connect_timeout_fail_visibly(self):
         for failure in ("no_notify", "timeout"):
             with self.subTest(failure=failure):

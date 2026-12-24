@@ -655,7 +655,8 @@ class Application:
         self._event(
             "intent",
             action=name,
-            payload={k: v for k, v in payload.items() if k != "recording"},
+            # A recording holds neither another recording nor the wheel's address.
+            payload={k: v for k, v in payload.items() if k not in ("recording", "wheel")},
         )
         declared = self.ACTIONS.get(name)
         if self.mode == "replay" and (declared is None or not declared.replay):

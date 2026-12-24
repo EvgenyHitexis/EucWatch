@@ -208,6 +208,10 @@ class LiveSession:
                 "Connection attempt belongs to an ended application session"
             )
 
+    def _without_address(self, text: str) -> str:
+        # Bleak's own errors can name the wheel; recordings and the application's views must not.
+        return text.replace(self.selected, "the wheel")
+
     async def _cleanup_client(self, client: Any) -> bool:
         # Cancellation must not abandon a partially connected BlueZ client.
         cleanup = asyncio.create_task(self._disconnect_client(client))
@@ -240,7 +244,7 @@ class LiveSession:
         except Exception as exc:
             self.error = f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
             self.link = "failed"
-            self.reason = plain_reason(exc)
+            self.reason = self._without_address(plain_reason(exc))
             self.desired = False
             return False
         return True
@@ -309,7 +313,11 @@ class LiveSession:
                         f"Bluetooth connection failed: {type(exc).__name__}: {exc}"
                     )
                     self.link = "failed"
-                    self.reason = "Lost during connecting" if self.lost.is_set() else plain_reason(exc)
+                    self.reason = (
+                        "Lost during connecting"
+                        if self.lost.is_set()
+                        else self._without_address(plain_reason(exc))
+                    )
                     failures += 1
                     if not ready.done() or failures >= self.reconnect_attempts:
                         self.desired = False
@@ -325,7 +333,7 @@ class LiveSession:
                             self.application.transport_callback(
                                 "live_disconnected",
                                 session=self.session,
-                                reason=self.error or "Live session stopped",
+                                reason=self._without_address(self.error or "Live session stopped"),
                             )
                     finally:
                         self.session = None
