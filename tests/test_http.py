@@ -52,6 +52,20 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((response.status, await response.json()),
             (413, {'error': 'The file exceeds the size limit'}))
 
+    async def test_an_incomplete_request_is_told_what_is_wrong(self):
+        session = await (await self.client.get('/api/session')).json()
+        headers = {'Origin': self.origin, 'X-EucWatch-Key': session['credential']}
+        whole = {'controller': session['controller'], 'id': 'x', 'epoch': 0, 'action': 'live_select', 'address': 'a'}
+        cases = [({name: None}, f"The request is missing '{name}'") for name in ('controller', 'id', 'action', 'address')]
+        cases += [({'action': 'replay_start'}, "The request is missing 'recording'"),
+            ({'address': []}, 'The device address must be text'),
+            ({'controller': []}, 'Valid controller and request identity required'),
+            ({'action': 'stop', 'action_name': 1}, "Unexpected request field 'action_name'")]
+        for number, (change, error) in enumerate(cases):
+            body = {key: value for key, value in {**whole, 'id': str(number), **change}.items() if value is not None}
+            response = await self.client.post('/api/action', headers=headers, json=body)
+            self.assertEqual((response.status, await response.json()), (400, {'error': error}), change)
+
     async def test_lease_refusals_keep_their_status_codes_bodies_and_headers(self):
         response = await self.client.get('/api/session')
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
@@ -79,7 +93,7 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await post({**request, 'id': 'internal', 'action': 'horn_result'}), (400, 'application/json',
             {'error': 'Transport callbacks are internal application inputs'}))
         self.assertEqual(await post({'controller': session['controller'], 'action': 'stop'}), (400, 'application/json',
-            {'error': "'id'"}))
+            {'error': "The request is missing 'id'"}))
         self.assertEqual(await post({**request, 'id': 'intruder', 'controller': 'intruder'}), (400, 'application/json',
             {'error': 'Valid controller and request identity required'}))
         # The Application's own refusal says so, so the browser can tell it from a request that never reached it.
