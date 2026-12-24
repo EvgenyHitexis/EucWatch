@@ -37,8 +37,11 @@ script on the watch's fake radio, not by a kept test.
 
 ## Differences left between the copies
 
-Neither is reached by a ride.
+None is reached by a ride.
 
+- With the Preset editor left open behind the alert editor, the watch drops the
+  preset's refusal when the alert editor acts; the laptop application keeps it.
+  Only the watch has a way there (its Connect wheel row).
 - With the alert editor open, the watch ignores the `sleep` action; the laptop
   application would accept it. The alert editor has no Sleep screen button.
 - The laptop's refusal of a preset name keeps a long dash in "1–24" in its view
