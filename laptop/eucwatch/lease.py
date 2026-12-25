@@ -2,6 +2,7 @@
 
 import asyncio
 import secrets
+from collections.abc import Callable
 
 from .application import Application
 from .clock import Clock
@@ -45,6 +46,7 @@ class ControllerLease:
         clock: Clock,
         *,
         recorder=None,
+        background_error: Callable[[], str | None] = lambda: None,
         timeout=10.0,
         result_limit=2048,
     ):
@@ -55,8 +57,8 @@ class ControllerLease:
         self.recorder = recorder
         self.timeout = timeout
         self.result_limit = result_limit
-        # The first failure of the background work, set by the host that runs it.
-        self.background_error: str | None = None
+        # What the host that runs the background work has to tell of its failures.
+        self.background_error = background_error
         self._results = {}
         self._seen = set()
         self._intent_lock = asyncio.Lock()
@@ -120,7 +122,7 @@ class ControllerLease:
             "recording": None if self.recorder is None else self.recorder.status(),
             "live": self.live.status(),
             "scenario": self.scenarios.view(),
-            "background_error": self.background_error,
+            "background_error": self.background_error(),
         }
 
     async def act(self, payload):
