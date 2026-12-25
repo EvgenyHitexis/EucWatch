@@ -97,5 +97,53 @@ async def run():
     print('navigation: passed')
 
 
+async def key(page, name, code=0):
+    """Press and release a key in the focused element; Enter activates a button only with its text."""
+    for kind in ('keyDown', 'keyUp'):
+        text = '\r' if name == 'Enter' and kind == 'keyDown' else ''
+        await page.call('Input.dispatchKeyEvent', {'type': kind, 'key': name, 'windowsVirtualKeyCode': code, 'text': text})
+
+
+async def tab_to(page, selector):
+    for _ in range(150):
+        await key(page, 'Tab', 9)
+        if await page.evaluate(f"document.activeElement.matches({json.dumps(selector)})"):
+            return
+    raise AssertionError(f'Tab never reaches {selector}')
+
+
+async def keyboard():
+    """Criterion 15 of #84: the watch works by keyboard, and its buttons and screens are named aloud."""
+    async with served_laptop() as laptop:
+        page = laptop.page
+
+        async def shows(screen, said, names):
+            await page.wait(f"document.querySelector('#watch-said[aria-live=polite]').textContent.includes({said!r})")
+            await page.wait("JSON.stringify([...document.querySelectorAll('.watch-targets button')]"
+                            f".map(button=>button.ariaLabel))==={json.dumps(json.dumps(names, separators=(',', ':')))}")
+            await page.screen(screen)
+
+        settings = ['Sleep screen', 'Vibration alerts', 'Presets']
+        await tab_to(page, '.watch')
+        await key(page, 'ArrowLeft', 37)
+        await shows('presets', 'Preset menu', ['Jump', 'Forest', 'Road', 'Drag'])
+        await key(page, 'ArrowRight', 39)
+        await shows('dashboard', 'Riding dashboard', [])
+        await key(page, 'ArrowDown', 40)
+        await shows('settings', 'Settings', settings)
+        await tab_to(page, '.watch-targets button[aria-label="Sleep screen"]')
+        await key(page, 'Enter', 13)
+        await page.wait("document.querySelector('#watch-said').textContent.includes('Screen asleep')")
+        await tab_to(page, '#watch-button[aria-label="Watch physical button"]')
+        # Space holds the side button for as long as the key is down.
+        await page.call('Input.dispatchKeyEvent', {'type': 'keyDown', 'key': ' ', 'windowsVirtualKeyCode': 32})
+        await page.wait("document.querySelector('#watch-button').classList.contains('pressed')")
+        await key(page, ' ', 32)
+        await shows('settings', 'Settings', settings)
+        await key(page, 'ArrowUp', 38)
+        await shows('dashboard', 'Riding dashboard', [])
+    print('navigation keyboard: passed')
+
+
 if __name__ == '__main__':
-    main(run, places)
+    main(run, places, keyboard)
