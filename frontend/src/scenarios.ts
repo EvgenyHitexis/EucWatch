@@ -1,3 +1,5 @@
+import { errorLine } from './error-line';
+
 interface ScenarioDefinition {
   name: string; version: number; seed: number; clock: string; input: string;
   simulator: Record<string, unknown>; steps: Record<string, unknown>[];
@@ -21,10 +23,10 @@ export function mountScenarios(
     <p class="intro">Save the complete simulator inputs. Seed 0 means fixed inputs; there is no random generator. Imported files need review and an explicit Start. Steps drive controlled time and protocol traffic, with no wheel commands.</p>
     <label>Scenario name<input id="scenario-name" maxlength="80" value="Dashboard and freshness"></label>
     <div class="actions"><button id="scenario-save">Save current inputs</button><button id="scenario-export">Export scenario</button></div>
-    <p class="messages" data-error-for="scenario-save" role="alert"></p><p class="messages" data-error-for="scenario-export" role="alert"></p>
+    ${errorLine('scenario-save')}${errorLine('scenario-export')}
     <label>Scenario file<input id="scenario-file" type="file" accept=".json,application/json"></label>
     <div class="actions"><button id="scenario-review">Review file</button><button id="scenario-start">Start reviewed or saved scenario</button><button id="scenario-step">Next scenario step</button></div>
-    <p class="messages" data-error-for="scenario-review" role="alert"></p><p class="messages" data-error-for="scenario-start" role="alert"></p><p class="messages" data-error-for="scenario-step" role="alert"></p>
+    ${errorLine('scenario-review')}${errorLine('scenario-start')}${errorLine('scenario-step')}
     <p id="scenario-status" role="status"></p><pre id="scenario-preview" class="metadata"></pre>`;
   document.querySelector('#scenarios')!.append(section);
   let reading = false, generation = 0, enabled = false, message = '';

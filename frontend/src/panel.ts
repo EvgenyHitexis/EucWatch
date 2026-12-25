@@ -1,13 +1,12 @@
 /** The panel beside the watch: what it shows of the view and what its controls ask for. */
 import { mountScenarios } from './scenarios';
 import { mountBackup } from './backup';
+import { errorLine } from './error-line';
 import { alertNames, type AlertName, type View } from './watch-screen';
 
 export interface Session { credential: string; controller: string | null }
 
-// An error stands beside the control that caused it, in the slot named after that control.
-const slot = (control: string): string => `<p class="messages" data-error-for="${control}" role="alert"></p>`;
-const slots = (...controls: string[]): string => controls.map(slot).join('');
+const errorLines = (...controls: string[]): string => controls.map(errorLine).join('');
 const errorSlot = (control: string): HTMLElement => document.querySelector<HTMLElement>(`[data-error-for="${control}"]`)!;
 
 export function showError(control: string, text: string): void { errorSlot(control).textContent = text; }
@@ -20,10 +19,10 @@ export const panelMarkup = `<div class="panel">
           <h2 id="part-live">Live wheel</h2>
           <p class="intro">Discover Bluetooth devices explicitly, then select your wheel. The backend uses ordinary-user BlueZ/Bleak; this panel does not use browser Bluetooth.</p>
           <button id="live-discover" data-action="live_discover" data-control>Discover devices</button>
-          ${slots('live-discover')}
+          ${errorLines('live-discover')}
           <label class="spaced">Discovered device<select id="live-device"><option value="">Discover devices first</option></select></label>
           <div class="actions"><button id="live-select" data-action="live_select" data-control>Connect selected wheel</button><button id="live-disconnect" data-action="live_disconnect" data-control>Disconnect live wheel</button></div>
-          ${slots('live-select', 'live-disconnect')}
+          ${errorLines('live-select', 'live-disconnect')}
           <p class="metadata" id="live-status">Live transport is not active.</p>
           <p class="messages" id="live-error" role="alert"></p>
           <p class="metadata" id="live-diagnostics"></p>
@@ -33,7 +32,7 @@ export const panelMarkup = `<div class="panel">
           <h2 id="part-simulator">Simulator</h2>
           <p class="intro">Protocol-shaped notifications pass through the application's real parser. Start a simulator session explicitly, then choose readings and failure scenarios.</p>
           <div class="actions"><button id="start" class="primary" data-action="simulator_start" data-control>Start simulator</button><button id="stop" data-action="stop" data-control>End session</button></div>
-          ${slots('start', 'stop')}
+          ${errorLines('start', 'stop')}
           <label class="check"><input type="checkbox" id="controlled" checked>Controlled time (advance explicitly)</label>
           <div class="divider"></div>
           <form id="scenario">
@@ -58,11 +57,11 @@ export const panelMarkup = `<div class="panel">
               <label>Readback delay (s)<input id="control-readback-delay" type="number" min="0" max="30" value="0" step="0.1"></label>
             </div>
             <div class="actions"><button type="submit" id="send" class="primary" data-action="simulator_configure" data-simulator>Send simulator readings</button><button type="button" id="emit" data-action="simulator_emit" data-simulator>Emit another frame</button></div>
-            ${slots('send', 'emit')}
+            ${errorLines('send', 'emit')}
           </form>
           <label>Advance elapsed time (s)<input id="advance-seconds" type="number" min="0" max="3600" step="0.1" value="1.1"></label>
           <div class="actions"><button id="advance" data-action="advance" data-simulator>Advance time</button><button id="disconnect" data-action="disconnect" data-simulator>Disconnect</button><button id="connect" data-action="connect" data-simulator>Reconnect</button></div>
-          ${slots('advance', 'disconnect', 'connect')}
+          ${errorLines('advance', 'disconnect', 'connect')}
           <p class="metadata">Simulator results establish software behavior. Physical wheel and watch acceptance remains separate.</p>
           <div id="scenarios"></div>
         </section>
@@ -77,11 +76,11 @@ export const panelMarkup = `<div class="panel">
           <h3>Vibration alerts</h3>
           <p class="intro">Edit the saved alert settings here or in watch Settings. Changes require Save; Cancel and watch back-navigation discard the draft.</p>
           <button id="alerts-edit" data-action="alerts_begin" data-control>Edit alerts</button>
-          ${slots('alerts-edit')}
+          ${errorLines('alerts-edit')}
           <form id="alerts-editor">
-            ${alertNames.map(name => `<div class="alert-row"><label class="check"><input id="alert-${name}-enabled" type="checkbox"><span id="alert-${name}-label"></span></label>${name === 'lost' ? '<span class="metadata">One weak pulse per interruption</span>' : `<label>Threshold (<span id="alert-${name}-unit"></span>)<input id="alert-${name}-threshold" type="number" min="0" step="any" placeholder="Not configured"></label>`}<button type="button" id="alert-${name}-test" data-alert-test="${name}" data-control>Test pattern</button></div>${slots(`alert-${name}-enabled`, ...(name === 'lost' ? [] : [`alert-${name}-threshold`]), `alert-${name}-test`)}`).join('')}
+            ${alertNames.map(name => `<div class="alert-row"><label class="check"><input id="alert-${name}-enabled" type="checkbox"><span id="alert-${name}-label"></span></label>${name === 'lost' ? '<span class="metadata">One weak pulse per interruption</span>' : `<label>Threshold (<span id="alert-${name}-unit"></span>)<input id="alert-${name}-threshold" type="number" min="0" step="any" placeholder="Not configured"></label>`}<button type="button" id="alert-${name}-test" data-alert-test="${name}" data-control>Test pattern</button></div>${errorLines(`alert-${name}-enabled`, ...(name === 'lost' ? [] : [`alert-${name}-threshold`]), `alert-${name}-test`)}`).join('')}
             <div class="actions"><button type="submit" id="alerts-save" data-action="alerts_save" class="primary">Save alerts</button><button type="button" id="alerts-cancel" data-action="alerts_cancel">Cancel</button></div>
-            ${slots('alerts-save', 'alerts-cancel')}
+            ${errorLines('alerts-save', 'alerts-cancel')}
           </form>
           <p class="messages" id="persistence-error" role="alert"></p>
           <p class="metadata" id="alerts-status">Loading saved settings…</p>
@@ -94,13 +93,13 @@ export const panelMarkup = `<div class="panel">
           <p class="metadata" id="recording-status">Recording status unavailable.</p>
           <p class="messages" id="recording-error" role="alert"></p>
           <button id="recording-download" data-action="recording_download" disabled>Download recording</button>
-          ${slots('recording-download')}
+          ${errorLines('recording-download')}
           <div class="divider"></div>
           <h3>Read-only replay</h3>
           <p class="intro">Load a versioned JSONL recording to reproduce its notification boundaries and time gaps. Replay cannot submit wheel commands.</p>
           <label>Recording file<input id="replay-file" type="file" accept=".jsonl,application/json,application/x-ndjson"></label>
           <div class="actions"><button id="replay-load" data-action="replay_start" data-control>Load replay</button><button id="replay-step" data-action="replay_step" disabled>Step one event</button></div>
-          ${slots('replay-load', 'replay-step')}
+          ${errorLines('replay-load', 'replay-step')}
           <p class="metadata" id="replay-progress">No replay loaded.</p>
           <p class="metadata replay-provenance" id="replay-provenance"></p>
           <div id="backup"></div>
