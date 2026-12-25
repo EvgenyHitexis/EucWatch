@@ -46,12 +46,14 @@ def create_app(
     behavior.live_command_output = control.submit
     behavior.live_link = live.link_state
     credential = secrets.token_urlsafe(32)
+    background_error = None  # what the page is told of the app's own failed work
     lease = ControllerLease(
         behavior,
         live,
         ScenarioLibrary(scenario_store),
         clock or SystemClock(),
         recorder=recorder,
+        background_error=lambda: background_error,
         timeout=controller_timeout,
         result_limit=result_limit,
     )
@@ -61,13 +63,13 @@ def create_app(
 
     def failed(exc):
         """Tell the first failure of the app's own work and the latest different one; log each once."""
-        nonlocal first
+        nonlocal first, background_error
         told = cause(exc)
         first = first or told
         if told != first:
-            lease.background_error = f"{first}; latest: {told}"
-        elif lease.background_error is None:
-            lease.background_error = first
+            background_error = f"{first}; latest: {told}"
+        elif background_error is None:
+            background_error = first
         # A turn that keeps failing comes many times a second.
         if (kind := (type(exc), str(exc))) not in logged:
             logged.add(kind)

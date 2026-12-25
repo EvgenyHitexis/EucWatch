@@ -66,16 +66,21 @@ class Recorder:
         except (TypeError, ValueError, RecursionError) as exc:
             stored = False
             line = self._line(self._note(row, kind=str(event)[:64], reason=str(exc)[:200]))
-        if len(self.queue) < self.max_queue:
-            self.queue.append(line)
-        else:
+        if not self._enqueue(row, line):
             stored = False
-            if self.overflow is None:
-                self.overflow = self._note(row, reason="Recording queue was full", count=0)
-            self.overflow["count"] += 1
         if not stored:
             self.left_out += 1
         return stored
+
+    def _enqueue(self, row: dict[str, Any], line: str) -> bool:
+        """Queue the line; a full queue leaves it out and notes how many it did."""
+        if len(self.queue) < self.max_queue:
+            self.queue.append(line)
+            return True
+        if self.overflow is None:
+            self.overflow = self._note(row, reason="Recording queue was full", count=0)
+        self.overflow["count"] += 1
+        return False
 
     @staticmethod
     def _line(row: dict[str, Any]) -> str:

@@ -10,6 +10,13 @@ FIELDS = {"pedal_sensitivity": (0x0F, 10, 50),
           "pedal_dip_compensation": (0x21, 28, 68)}
 SUBMISSION_LIMIT = 5.0
 CONFIRMATION_LIMIT = 10.0
+# Why an attempt ended; the Preset message words these for the rider.
+SESSION_ENDED = "Wheel session ended"
+PRESETS_CHANGED = "Saved configuration changed"
+SETTINGS_CHANGED = "Saved settings changed"
+TELEMETRY_LOST = "Telemetry is stale or disconnected"
+SUBMISSION_TIMED_OUT = "Submission timeout"
+CONFIRMATION_TIMED_OUT = "Confirmation timeout"
 
 
 def command(field: str, value: int) -> bytes:
@@ -38,16 +45,15 @@ class PresetControl:
     def pending(self) -> bool:
         return self.attempt is not None and self.attempt["pending"]
 
-    def start(self, preset: dict[str, Any], revision: int, session: int, now: float,
-              presets: list[dict[str, Any]]) -> None:
+    def start(self, preset: dict[str, Any], config: dict[str, Any], session: int, now: float) -> None:
         self.confirmed = None
-        self.presets = deepcopy(presets)
+        self.presets = deepcopy(config["presets"])
         fields = {name: {"requested": preset[name], "actual": None, "state": "unknown",
                          "submitted_s": None, "matches": 0}
                   for name in FIELDS if name in preset and
                   (name != "pedal_dip_compensation" or preset.get("dip_included", False))}
         self.attempt = {"kind": "preset", "id": self.next_id, "slot": preset["id"], "name": preset["name"],
-                        "revision": revision, "session": session, "status": "submitting",
+                        "revision": config["revision"], "session": session, "status": "submitting",
                         "pending": True, "requested_s": now, "submitted_s": None,
                         "finished_s": None, "reason": "", "fields": fields,
                         "readbacks": [], "matching_frames": 0, "next_index": 0,
@@ -99,15 +105,15 @@ class PresetControl:
             return
         reason = None
         if session != attempt["session"]:
-            reason = "Wheel session ended"
+            reason = SESSION_ENDED
         elif revision != attempt["revision"]:  # every save raises it; the presets tell what changed
-            reason = "Saved configuration changed" if presets != self.presets else "Saved settings changed"
+            reason = PRESETS_CHANGED if presets != self.presets else SETTINGS_CHANGED
         elif not fresh:
-            reason = "Telemetry is stale or disconnected"
+            reason = TELEMETRY_LOST
         elif attempt["submitted_s"] is None and now - attempt["requested_s"] >= SUBMISSION_LIMIT - 1e-9:
-            reason = "Submission timeout"
+            reason = SUBMISSION_TIMED_OUT
         elif attempt["submitted_s"] is not None and now - attempt["submitted_s"] >= CONFIRMATION_LIMIT - 1e-9:
-            reason = "Confirmation timeout"
+            reason = CONFIRMATION_TIMED_OUT
         if reason:
             self.finish(now, reason)
 

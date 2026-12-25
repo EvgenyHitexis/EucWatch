@@ -49,15 +49,18 @@ LINK_WORDS = {
     "stuck": "Restart the app",
 }
 
-# A handler returns this when it ignored the request, which then does not count as an interaction.
-IGNORED = True
+class Ignored:
+    """A handler's result when it ignored the request, which then does not count as an interaction."""
+
+
+IGNORED = Ignored()
 
 
 @dataclass(frozen=True)
 class ActionDeclaration:
     """One action of the Application: the handler that runs it and the rules that apply to it."""
 
-    handler: Callable[..., bool | None]
+    handler: Callable[..., Ignored | None]
     replay: bool = False  # allowed while a replay runs
     disconnect_first: bool = False  # the live session ends before the action runs
     internal: bool = False  # a transport callback, refused from outside
@@ -280,11 +283,15 @@ class Application:
         self.settings_fallback = None
         return True
 
+    def _forget_confirmed_preset(self) -> None:
+        """A replaced configuration leaves no preset confirmed, and that is not announced."""
+        self.control.confirmed = None
+        self.confirmed_preset = None
+
     def _save_editor(self, proposed: dict[str, Any]) -> bool:
         if not self._store(proposed):
             return False
-        self.control.confirmed = None
-        self.confirmed_preset = None
+        self._forget_confirmed_preset()
         return True
 
     def _update_alerts(self) -> None:
@@ -324,37 +331,32 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live")
-        self.wheel.attempted_wheel = payload.get("wheel")
+        self.wheel.enter_live(payload["wheel"], self.alerts, self.elapsed())
         self.replay = None
         self.simulating = False
         self.controlled = False
         self.clock = self.host_clock
         self.time_offset = 0
         self.previous_clock = self.clock.read()
-        self.wheel.mode = "live"
-        self.wheel.reset()
-        self.wheel.connected = False
+        self.wheel.disconnect()
         self.face.release()
         self._event("transport", transition="connecting")
 
     def _live_connected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
-            previous = self.wheel.wheel
+            previous = self.wheel.address
             self.wheel.remember_wheel(self.alerts, self.elapsed())
-            self.wheel.connected = True
-            self.wheel.established_connection = True
+            self.wheel.connect()
             self.face.wake()
             # A recording never names the wheel; it only says that the rider changed it.
             self._event(
                 "transport", transition="connected",
-                another_wheel=previous not in (None, self.wheel.wheel),
+                another_wheel=previous not in (None, self.wheel.address),
             )
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
-            self.wheel.reset()
-            self.wheel.connected = False
+            self.wheel.disconnect()
             self._event(
                 "transport", transition="disconnected", reason=payload.get("reason")
             )
@@ -369,15 +371,13 @@ class Application:
         )
         if type(controlled) is not bool:
             raise ValueError("Controlled simulator time must be true or false")
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering=mode, by_connect=name == "connect")
+        self.wheel.enter(mode, self.alerts, self.elapsed(), by_connect=name == "connect")
         self.controlled = controlled
         self.clock = ManualClock() if controlled else self.host_clock
         self.time_offset = 0
         self.previous_clock = self.clock.read()
-        self.wheel.mode = mode
         self.wheel.reset()
-        self.wheel.connected = True
-        self.wheel.established_connection = True
+        self.wheel.connect()
         self.face.wake()
         self.face.interacted(self.elapsed())
         self.face.restart_hold(self.elapsed())
@@ -387,8 +387,7 @@ class Application:
             self._emit()
 
     def _disconnect(self, name: str, payload: dict[str, Any]) -> None:
-        self.wheel.reset()
-        self.wheel.connected = False
+        self.wheel.disconnect()
         self.simulating = False
         if name == "stop":
             self.wheel.mode = "idle"
@@ -424,11 +423,9 @@ class Application:
         recording = payload.get("recording")
         if not isinstance(recording, Replay):
             raise ValueError("A validated wheel recording is required")
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="replay")
-        self.wheel.reset()
-        self.wheel.mode = "replay"
+        self.wheel.enter("replay", self.alerts, self.elapsed())
+        self.wheel.disconnect()
         self.simulating = False
-        self.wheel.connected = False
         first = recording.rows[0]
         initial_time = first.get("behavior_elapsed_s", first["receipt_elapsed_s"])
         self.clock = ManualClock(initial_time)
@@ -454,7 +451,7 @@ class Application:
             self.clock.monotonic = stamp
             self.previous_clock = self.clock.read()
             if row["event"] == "transport" and row["transition"] == "resume":
-                self.wheel.reset_alerts(self.alerts, self.elapsed())
+                self.wheel.resume_alerts(self.alerts, self.elapsed())
                 self.wheel.last_valid = None
             self.tick()
             event = row["event"]
@@ -468,27 +465,29 @@ class Application:
                 elif row.get("another_wheel") is True:
                     self.alerts.reset(self.elapsed())
                 self.replay_source_mode = row["source"]
-                self.wheel.reset()
                 self.replay_source_session = row["session"]
-                if row["transition"] != "resume":
-                    self.wheel.connected = row["transition"] == "connected"
+                if row["transition"] == "resume":
+                    self.wheel.reset()
+                elif row["transition"] == "connected":
+                    self.wheel.reset()
+                    self.wheel.connect()
+                else:
+                    self.wheel.disconnect()
                 self.face.release()
-                self.wheel.established_connection |= self.wheel.connected
                 if row["transition"] == "connected":
-                    self.wheel.reset_alerts(self.alerts, self.elapsed())
+                    self.wheel.resume_alerts(self.alerts, self.elapsed())
                 if self.wheel.connected:
                     self.face.wake()
                     self.face.interacted(self.elapsed())
             elif event == "notification":
                 if self.replay_source_session is None:
                     self.replay_source_session = row["session"]
-                    self.wheel.connected = True
-                    self.wheel.established_connection = True
+                    self.wheel.connect()
                 if row["session"] == self.replay_source_session:
                     self.receive(self.session, bytes.fromhex(row["raw_hex"]))
             # Recorded intents/submissions/results are evidence, never actions.
 
-    def _preset_apply(self, name: str, payload: dict[str, Any]) -> bool | None:
+    def _preset_apply(self, name: str, payload: dict[str, Any]) -> Ignored | None:
         slot = presets.validate_slot(payload.get("slot"))
         if self.control.pending:
             self.preset_message.refuse("Preset already applying")
@@ -508,9 +507,7 @@ class Application:
             raise ValueError("Live control transport is unavailable")
         self.face.show_dashboard()
         self.wheel.restart_parser()
-        self.control.start(
-            preset, self.config["revision"], self.session, self.elapsed(), self.config["presets"]
-        )
+        self.control.start(preset, self.config, self.session, self.elapsed())
 
     def _command_result(self, name: str, payload: dict[str, Any]) -> None:
         if (
@@ -549,7 +546,7 @@ class Application:
 
     def _swipe(self, name: str, payload: dict[str, Any]) -> None:
         self.preset_message.dismiss()
-        self.face.swipe(payload, self.config)
+        self.face.swipe(payload)
 
     def _alerts_begin(self, name: str, payload: dict[str, Any]) -> None:
         self.alert_editor.open(self.config["alerts"])
@@ -572,7 +569,7 @@ class Application:
             self.configuration_preview, self.config["revision"]
         )
         if self._store(proposed):
-            self.confirmed_preset = None
+            self._forget_confirmed_preset()
             self.configuration_preview = None
             self.alert_editor.close()
             self.face.close_preset_editor()
@@ -749,7 +746,7 @@ class Application:
             # No missed synthetic notifications are delivered after resume.
             self.last_emission = self.elapsed()
             self.face.release()
-            self.wheel.reset_alerts(self.alerts, self.elapsed())
+            self.wheel.resume_alerts(self.alerts, self.elapsed())
             self._event("transport", transition="resume")
 
     def _emit(self) -> None:
@@ -842,7 +839,7 @@ class Application:
             "confirmed_preset": None if self.confirmed_preset is None else self.confirmed_preset["slot"],
             "link_state": link_state,
             "link_reason": link_reason,
-            "alert_signs": self.alerts.signs(),
+            "alert_signs": self.alerts.active_alerts(),
             "preset_message": self.preset_message.view(),
             "settings_damaged": self.settings_fallback is not None,
             "settings_fallback": self.settings_fallback,
