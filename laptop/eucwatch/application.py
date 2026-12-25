@@ -280,11 +280,15 @@ class Application:
         self.settings_fallback = None
         return True
 
+    def _forget_confirmed_preset(self) -> None:
+        """A replaced configuration leaves no preset confirmed, and that is not announced."""
+        self.control.confirmed = None
+        self.confirmed_preset = None
+
     def _save_editor(self, proposed: dict[str, Any]) -> bool:
         if not self._store(proposed):
             return False
-        self.control.confirmed = None
-        self.confirmed_preset = None
+        self._forget_confirmed_preset()
         return True
 
     def _update_alerts(self) -> None:
@@ -562,7 +566,7 @@ class Application:
             self.configuration_preview, self.config["revision"]
         )
         if self._store(proposed):
-            self.confirmed_preset = None
+            self._forget_confirmed_preset()
             self.configuration_preview = None
             self.alert_editor.close()
             self.face.close_preset_editor()
