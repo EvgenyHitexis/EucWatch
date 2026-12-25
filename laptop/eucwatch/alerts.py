@@ -227,7 +227,7 @@ class AlertScheduler:
         if inclusive:
             self._start_next(now)
 
-    def signs(self) -> list[str]:
+    def active_alerts(self) -> list[str]:
         """The alerts active now, each from the reading that raises it to the one that ends it."""
         raised = {**self.active, "lost": self.lost_reported, "battery": not self.battery_armed}
         return [name for name in PRIORITY if raised[name] and self.settings[name]["enabled"]]

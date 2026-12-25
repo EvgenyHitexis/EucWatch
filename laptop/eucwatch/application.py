@@ -832,7 +832,7 @@ class Application:
             "confirmed_preset": None if self.confirmed_preset is None else self.confirmed_preset["slot"],
             "link_state": link_state,
             "link_reason": link_reason,
-            "alert_signs": self.alerts.signs(),
+            "alert_signs": self.alerts.active_alerts(),
             "preset_message": self.preset_message.view(),
             "settings_damaged": self.settings_fallback is not None,
             "settings_fallback": self.settings_fallback,
