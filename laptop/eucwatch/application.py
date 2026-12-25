@@ -500,9 +500,7 @@ class Application:
             raise ValueError("Live control transport is unavailable")
         self.face.show_dashboard()
         self.wheel.restart_parser()
-        self.control.start(
-            preset, self.config["revision"], self.session, self.elapsed(), self.config["presets"]
-        )
+        self.control.start(preset, self.config, self.session, self.elapsed())
 
     def _command_result(self, name: str, payload: dict[str, Any]) -> None:
         if (
