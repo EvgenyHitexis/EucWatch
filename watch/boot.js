@@ -28,12 +28,16 @@
     print('Sherman recovery: '+reason+'; use BLE console. Intact recovery startup required.');
     show(reason);
   }
+  // 'failed': the app kept failing before it had run for 10 s; an older stored error belongs to an earlier start.
+  function markerReason(marker){
+    if(marker!=='failed')return 'Requested or incomplete startup';
+    return storage.read('sw-last-error')||'App kept failing';
+  }
   var stored=storage.read('sw-recovery'),marker=storage.read('sw-starting'),restarted=storage.read('sw-restart');
   if(restarted)storage.erase('sw-restart');
   // A reason already stored outlasts every reset until the watch leaves recovery.
   if(stored){recovery(stored);return;}
-  // 'failed': the app kept failing before it had run for 10 s; an older stored error belongs to an earlier start.
-  if(marker){recovery(marker==='failed'?storage.read('sw-last-error')||'App kept failing':'Requested or incomplete startup');return;}
+  if(marker){recovery(markerReason(marker));return;}
   if(BTN1.read()&&!restarted){recovery('hold');return;}
   if(process.env.VERSION!=='2v14'){recovery('Expected installed Espruino 2v14');return;}
   var active=storage.readJSON('sw-active.json',true);
