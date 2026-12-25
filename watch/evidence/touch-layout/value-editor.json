@@ -2,7 +2,7 @@
   "spec": "docs/design/preset-value-editor.md",
   "provenance": "Actual laptop pointer trace through native CST816/main/Graphics/Storage; simulated hardware, clock, flash and BLE",
   "trace": "docs/acceptance/evidence/touch-layout/value-editor-laptop.json",
-  "trace_sha256": "18572c51fc902da5333ebcccc4e0d486a19167b96c80a1656acb774670138186",
+  "trace_sha256": "655e8a4fa9661449993074a972702309dbb33e8d48eb3400b9b8a38828cdd33c",
   "events": 100,
   "renderings": [
     {

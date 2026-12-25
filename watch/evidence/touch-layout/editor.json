@@ -3,7 +3,7 @@
   "provenance": "production main/CST816/Graphics/parser/GATT/native Storage; simulated physical inputs, time, BLE and flash; no hardware operations",
   "trace": {
     "trace": "docs/acceptance/evidence/touch-layout/editor-laptop.json",
-    "trace_sha256": "63512f2dded0b2b721455c80d88aac2a1bd21ea5b5c05c0ee957672c7563c7ee",
+    "trace_sha256": "df657831965998e10f69fa37f61f250da1acdd133747444f9c367d546733ff2e",
     "states": [
       {
         "input": {
@@ -22602,24 +22602,24 @@
     }
   ],
   "source_sha256": {
-    "watch/alert-editor.js": "eb66a7aa4e115437c68f15c63e1d7c9ccda815d0064529bbb7bc2c4b8b2606e9",
-    "watch/alerts.js": "3f54e76528dba7df7f90c38c675a91f397932fc36ede2d65bcb067119d8f6123",
-    "watch/app.js": "236c556be94eac4ea7e79830851303370f32484e9ab55295101df4893b963c39",
-    "watch/boot.js": "9327fe457d1681e60f5d93fee6428a2d8433938b5aeec4b73e7aa2637c134ef3",
+    "watch/alert-editor.js": "7da8672b1b1922a63c68ff194e81e65e7e5bc829b478c8572d1c4aa4cb00427a",
+    "watch/alerts.js": "6c3e494c659b7aaea528f496ec46800f59c05d2ec7f5a86cb8780918e4a3cf02",
+    "watch/app.js": "81c2194f92d7b093933616b935e7fcfc3ad87ffa6862955b38312977e5b022de",
+    "watch/boot.js": "c19cf84e971f9ecd33473bdf77dc473df89bf7714e74c3a7890525bec9d36b97",
     "watch/configuration.js": "e8cb0e57f65da71213b44000ee0e5a2d9e7172687f9d95a5d5b9a4417263acd2",
-    "watch/controls.js": "81e26bd35e9c0951599c355d4a7ecede74ee6d3911c528053e6a64f519b82279",
+    "watch/controls.js": "85aa37fdb584e770237e9dcf6cb7c9b2d9b14fb3a1a974245fb61639eaecdec7",
     "watch/display.js": "6471e8383ad163f9bae99a7e711bddd4a4a377deccf2e54191175d006de5f4ae",
-    "watch/hardware.js": "932d9d2a2c5599304b4f764e4344f72269b050c942f476c5928cebc876131f03",
+    "watch/hardware.js": "e557b3068a95b4e1f0e138afef7bda9745462de64cc1f7379e9bc1eae1b818e9",
     "watch/horn.js": "d03479b8306fe88289b4b4932375b3efb4e696f44e8cad8deea9a93b83bd756c",
-    "watch/main.js": "38476984057f6b86be064644ea6fafd75c1ba32ec4f84e7381ec8e2cc045804f",
-    "watch/motor.js": "eea64a5f0c303beb1dadaa427c7d9ae826ca95452a374f66bdad987b781e4002",
-    "watch/preset-control.js": "245c955784a7bbb8e3c830ba334e0e572909ba83feb6647558be093fceeb1f77",
-    "watch/preset-editor.js": "5e33328f1f3dc3bab1837503397b43f437c4513a41af70f370cb499c959e11b8",
+    "watch/main.js": "e209372e3c43e64353a6f10f13f024f8f8be9553bd3dbee1b5fa65bdca6db446",
+    "watch/motor.js": "357ea9a47d747add8a1b3efcf24db78aa46cb525e5f7f47a39ef21500f9070a7",
+    "watch/preset-control.js": "54ca5ebf6b9181a2ed393340666ef96620863062bbb9c361717f221449ceee80",
+    "watch/preset-editor.js": "3798c9661547f563f5a6c01c215a6ba8d9fe8ea58b60cdf46bc82bd3e4ad541b",
     "watch/protocol.js": "173c2d4d534747a7e251ae06fb0b28a0578af8e3db229afd676ac2f6a2ab11b8",
     "watch/recovery.js": "3193158e9f0e9ff050911b59e5e79d5e74dbbf6684d29714128fcc5652b57248",
-    "watch/render.js": "144277c6e7adb1bc8c63942eed4ed0878d06f145e4855ca1b8d6d49295355e2e",
-    "watch/store.js": "ae30448c6d00f1f2bfdabeae179e5ff10bc9f1a27b7c5642fbdbae85d662495d",
-    "watch/transport.js": "6178a1d422f57e765582fae2137013e535d74ec755cacebff98381866e99a1b2",
+    "watch/render.js": "2635a806421adfe1c4806e6382211cd0310c6f256734916fbda9b0eb9ca5bc0d",
+    "watch/store.js": "d35989f308f89a05c0f63653978efe3bba685ea3c0af25f013a70a6b8ff9ff4d",
+    "watch/transport.js": "41436f71e16e2fdf1fa6e942b776ad5b0f5729caee68c0f0d75cf3ec6015da9c",
     "watch/view.js": "fbc87f3fbe496f76f79411f7afcad4b1b8d02c65625b6f6566ab1f17541e38b3"
   }
 }

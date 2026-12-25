@@ -2,130 +2,130 @@
   "issue": 50,
   "manifest": {
     "schema": 1,
-    "version": "0f2484a0",
+    "version": "02073ed4",
     "runtime": {
       "BOARD": "P22",
       "VERSION": "2v14"
     },
-    "main": "sw-0f2484a0-main",
-    "recovery": "sw-0f2484a0-boot",
+    "main": "sw-02073ed4-main",
+    "recovery": "sw-02073ed4-boot",
     "files": [
       {
-        "name": "sw-0f2484a0-alert-editor",
-        "bytes": 5647,
-        "sha256": "2c89d15e7f2a351672a3c1c371e7cbd94aab1ff4a9c1cc5a667e6c1446858721",
-        "crc32": "65e08d90"
+        "name": "sw-02073ed4-alert-editor",
+        "bytes": 5717,
+        "sha256": "c51acccd4c3ba473574834ef1bba4c77e4d4a8955a9cd0f25ac1ac65da4ec254",
+        "crc32": "cb0e60bc"
       },
       {
-        "name": "sw-0f2484a0-alerts",
-        "bytes": 5001,
-        "sha256": "3f54e76528dba7df7f90c38c675a91f397932fc36ede2d65bcb067119d8f6123",
-        "crc32": "5220367c"
+        "name": "sw-02073ed4-alerts",
+        "bytes": 5209,
+        "sha256": "6c3e494c659b7aaea528f496ec46800f59c05d2ec7f5a86cb8780918e4a3cf02",
+        "crc32": "a6a1beb8"
       },
       {
-        "name": "sw-0f2484a0-app",
-        "bytes": 17478,
-        "sha256": "a1a59dddbc85c1c70870b08cdeabbd78acded3bd37663290fb3e4a519d764adf",
-        "crc32": "787f0384"
+        "name": "sw-02073ed4-app",
+        "bytes": 18471,
+        "sha256": "8bba823dee51be2a485ac6ac3851ee4bc1ea1ce3f2b50c60ca106198081b02da",
+        "crc32": "42c89039"
       },
       {
-        "name": "sw-0f2484a0-boot",
-        "bytes": 2584,
-        "sha256": "585cbf44ad69e643ca20499611386305fa7b19dbdb4db9ccd54bee59f331e1d4",
-        "crc32": "9ade8937"
+        "name": "sw-02073ed4-boot",
+        "bytes": 3029,
+        "sha256": "463ece3f89cf71be43eb9bf39873d4a28337ad1c96ff58f27b1dd14afb4c9a28",
+        "crc32": "1e1743c1"
       },
       {
-        "name": "sw-0f2484a0-configuration",
+        "name": "sw-02073ed4-configuration",
         "bytes": 6039,
         "sha256": "e8cb0e57f65da71213b44000ee0e5a2d9e7172687f9d95a5d5b9a4417263acd2",
         "crc32": "7a8e32b8"
       },
       {
-        "name": "sw-0f2484a0-controls",
-        "bytes": 9918,
-        "sha256": "0a307546006f04101bf471da11d45ca58b9303337aebd0ba531f68b70df198e0",
-        "crc32": "cc7944ea"
+        "name": "sw-02073ed4-controls",
+        "bytes": 9998,
+        "sha256": "8a12e87b508fd7e851face75240c322401ff5509a4b54ce283be750e53781147",
+        "crc32": "6aa68e2b"
       },
       {
-        "name": "sw-0f2484a0-display",
+        "name": "sw-02073ed4-display",
         "bytes": 6744,
         "sha256": "6471e8383ad163f9bae99a7e711bddd4a4a377deccf2e54191175d006de5f4ae",
         "crc32": "47b7ad9d"
       },
       {
-        "name": "sw-0f2484a0-hardware",
-        "bytes": 3135,
-        "sha256": "c8e8d9b6067e324db5fff3d9974fc3f444aafa84b01caa16dde053ac62bcb8ba",
-        "crc32": "b234ade6"
+        "name": "sw-02073ed4-hardware",
+        "bytes": 3286,
+        "sha256": "c96359fb382db7f1da3b4696b7142fa6a15e9794a1add78e63f49c482540c6e4",
+        "crc32": "3cc11359"
       },
       {
-        "name": "sw-0f2484a0-horn",
+        "name": "sw-02073ed4-horn",
         "bytes": 1358,
         "sha256": "d03479b8306fe88289b4b4932375b3efb4e696f44e8cad8deea9a93b83bd756c",
         "crc32": "7020dd6a"
       },
       {
-        "name": "sw-0f2484a0-main",
-        "bytes": 3386,
-        "sha256": "9474c344bf222854568301af42a2dd03a27eb123b8fef25bf3613cea5bbbe6cd",
-        "crc32": "25790f6d"
+        "name": "sw-02073ed4-main",
+        "bytes": 3870,
+        "sha256": "d09ce1d98e89916af34a43693dd41f9556905c585f5c027644098cee71be8f21",
+        "crc32": "617cbbb0"
       },
       {
-        "name": "sw-0f2484a0-motor",
-        "bytes": 1338,
-        "sha256": "eea64a5f0c303beb1dadaa427c7d9ae826ca95452a374f66bdad987b781e4002",
-        "crc32": "41e46b7e"
+        "name": "sw-02073ed4-motor",
+        "bytes": 1986,
+        "sha256": "357ea9a47d747add8a1b3efcf24db78aa46cb525e5f7f47a39ef21500f9070a7",
+        "crc32": "b1fd8275"
       },
       {
-        "name": "sw-0f2484a0-preset-control",
-        "bytes": 5361,
-        "sha256": "53e519a2d16520af091e594c02b45d8ebcc6a4cd162e4289264e4f5dfee8706c",
-        "crc32": "7ee4530a"
+        "name": "sw-02073ed4-preset-control",
+        "bytes": 5714,
+        "sha256": "366a23f81f3bf459bab86ff73ffd6185209c639ee206986cf12ba9fed54db367",
+        "crc32": "f024feb5"
       },
       {
-        "name": "sw-0f2484a0-preset-editor",
-        "bytes": 7592,
-        "sha256": "d02bc5a6a17087c1e9bd4a921d7744a51c6a0b657b8acbdfe325525cb8355463",
-        "crc32": "366891ac"
+        "name": "sw-02073ed4-preset-editor",
+        "bytes": 8136,
+        "sha256": "04c26f3ae37e6290df891df034b2fb81896486cd7156638c1921631f1d67231a",
+        "crc32": "8bcf2ed9"
       },
       {
-        "name": "sw-0f2484a0-protocol",
+        "name": "sw-02073ed4-protocol",
         "bytes": 2261,
         "sha256": "173c2d4d534747a7e251ae06fb0b28a0578af8e3db229afd676ac2f6a2ab11b8",
         "crc32": "c5ce248d"
       },
       {
-        "name": "sw-0f2484a0-recovery",
+        "name": "sw-02073ed4-recovery",
         "bytes": 1808,
-        "sha256": "662247e7fc6a605498f5344218e69da850fb3e4833408c7de41cb7e4416801a8",
-        "crc32": "a1e9961f"
+        "sha256": "bc43f9889dbd99bf08a4b17ae535dbcc0494810283c7db83526a8e36533f4448",
+        "crc32": "1ee80887"
       },
       {
-        "name": "sw-0f2484a0-render",
-        "bytes": 10024,
-        "sha256": "3277229872159bc22d9b346af4e9876f60a490a7f1990c15556f0367e16ed868",
-        "crc32": "3ec84079"
+        "name": "sw-02073ed4-render",
+        "bytes": 10560,
+        "sha256": "d485bd09711e4e465270c9645544e63e8411e36fc190dd2864df2c74f5a6b358",
+        "crc32": "6dc31d42"
       },
       {
-        "name": "sw-0f2484a0-store",
-        "bytes": 3691,
-        "sha256": "41139dfef40f7a05cdcad508192d35559b834e5e6e79ada34fbd5be2cc02a48e",
-        "crc32": "b4032e7c"
+        "name": "sw-02073ed4-store",
+        "bytes": 3829,
+        "sha256": "3a04b91f0acace2ff5a66ea78c41f625856e20bb37be731de05ce739f319446e",
+        "crc32": "d591230f"
       },
       {
-        "name": "sw-0f2484a0-transport",
-        "bytes": 12512,
-        "sha256": "6178a1d422f57e765582fae2137013e535d74ec755cacebff98381866e99a1b2",
-        "crc32": "e2e335fb"
+        "name": "sw-02073ed4-transport",
+        "bytes": 12964,
+        "sha256": "41436f71e16e2fdf1fa6e942b776ad5b0f5729caee68c0f0d75cf3ec6015da9c",
+        "crc32": "12c15f51"
       },
       {
-        "name": "sw-0f2484a0-view",
+        "name": "sw-02073ed4-view",
         "bytes": 7115,
-        "sha256": "137e53e3113e6655d225a114cfce07b2ef2bdba4fafc6ff4d8c41278212b9eb9",
-        "crc32": "4720c923"
+        "sha256": "2981ef1d0e322c0ad57c940f596c8ad150959531534aa634c0fe9365c5af6b79",
+        "crc32": "0124a3ad"
       },
       {
-        "name": "sw-0f2484a0-notice",
+        "name": "sw-02073ed4-notice",
         "bytes": 4958,
         "sha256": "6611699176860c4dd1527c3922743d435a7380123fc24fc05b47de62cc2511c5",
         "crc32": "76d7ef9b"
@@ -134,36 +134,36 @@
   },
   "rehearsal": {
     "status": "local-bundle-verified",
-    "version": "0f2484a0",
+    "version": "02073ed4",
     "files": 20,
-    "bytes": 117950,
+    "bytes": 123052,
     "deployment": "not performed; full application, laptop acceptance and separate authorization required",
     "provenance": "synthetic Storage/runtime/authorization only",
     "plan": {
-      "required_bytes": 122032,
+      "required_bytes": 127585,
       "available_bytes": 1000000,
       "first_install": true,
       "writes": [
-        "sw-0f2484a0-alert-editor",
-        "sw-0f2484a0-alerts",
-        "sw-0f2484a0-app",
-        "sw-0f2484a0-boot",
-        "sw-0f2484a0-configuration",
-        "sw-0f2484a0-controls",
-        "sw-0f2484a0-display",
-        "sw-0f2484a0-hardware",
-        "sw-0f2484a0-horn",
-        "sw-0f2484a0-main",
-        "sw-0f2484a0-motor",
-        "sw-0f2484a0-preset-control",
-        "sw-0f2484a0-preset-editor",
-        "sw-0f2484a0-protocol",
-        "sw-0f2484a0-recovery",
-        "sw-0f2484a0-render",
-        "sw-0f2484a0-store",
-        "sw-0f2484a0-transport",
-        "sw-0f2484a0-view",
-        "sw-0f2484a0-notice"
+        "sw-02073ed4-alert-editor",
+        "sw-02073ed4-alerts",
+        "sw-02073ed4-app",
+        "sw-02073ed4-boot",
+        "sw-02073ed4-configuration",
+        "sw-02073ed4-controls",
+        "sw-02073ed4-display",
+        "sw-02073ed4-hardware",
+        "sw-02073ed4-horn",
+        "sw-02073ed4-main",
+        "sw-02073ed4-motor",
+        "sw-02073ed4-preset-control",
+        "sw-02073ed4-preset-editor",
+        "sw-02073ed4-protocol",
+        "sw-02073ed4-recovery",
+        "sw-02073ed4-render",
+        "sw-02073ed4-store",
+        "sw-02073ed4-transport",
+        "sw-02073ed4-view",
+        "sw-02073ed4-notice"
       ],
       "activation_last": "sw-active.json",
       "deletions": []
@@ -172,26 +172,26 @@
       "status": "verified"
     },
     "writes": [
-      "sw-0f2484a0-alert-editor",
-      "sw-0f2484a0-alerts",
-      "sw-0f2484a0-app",
-      "sw-0f2484a0-boot",
-      "sw-0f2484a0-configuration",
-      "sw-0f2484a0-controls",
-      "sw-0f2484a0-display",
-      "sw-0f2484a0-hardware",
-      "sw-0f2484a0-horn",
-      "sw-0f2484a0-main",
-      "sw-0f2484a0-motor",
-      "sw-0f2484a0-preset-control",
-      "sw-0f2484a0-preset-editor",
-      "sw-0f2484a0-protocol",
-      "sw-0f2484a0-recovery",
-      "sw-0f2484a0-render",
-      "sw-0f2484a0-store",
-      "sw-0f2484a0-transport",
-      "sw-0f2484a0-view",
-      "sw-0f2484a0-notice",
+      "sw-02073ed4-alert-editor",
+      "sw-02073ed4-alerts",
+      "sw-02073ed4-app",
+      "sw-02073ed4-boot",
+      "sw-02073ed4-configuration",
+      "sw-02073ed4-controls",
+      "sw-02073ed4-display",
+      "sw-02073ed4-hardware",
+      "sw-02073ed4-horn",
+      "sw-02073ed4-main",
+      "sw-02073ed4-motor",
+      "sw-02073ed4-preset-control",
+      "sw-02073ed4-preset-editor",
+      "sw-02073ed4-protocol",
+      "sw-02073ed4-recovery",
+      "sw-02073ed4-render",
+      "sw-02073ed4-store",
+      "sw-02073ed4-transport",
+      "sw-02073ed4-view",
+      "sw-02073ed4-notice",
       ".bootrst",
       "sw-active.json"
     ],
@@ -633,33 +633,34 @@
   ],
   "versioned_runtime": "fresh/migrated/custom local configuration and Save survive compatible startup; no draft, command or confirmation replay",
   "native_imports": [
-    "sw-0f2484a0-main",
-    "sw-0f2484a0-hardware",
-    "sw-0f2484a0-display",
-    "sw-0f2484a0-motor",
-    "sw-0f2484a0-render",
-    "sw-0f2484a0-store",
-    "sw-0f2484a0-configuration",
-    "sw-0f2484a0-app",
-    "sw-0f2484a0-protocol",
-    "sw-0f2484a0-configuration",
-    "sw-0f2484a0-preset-editor",
-    "sw-0f2484a0-configuration",
-    "sw-0f2484a0-alert-editor",
-    "sw-0f2484a0-configuration",
-    "sw-0f2484a0-alerts",
-    "sw-0f2484a0-preset-control",
-    "sw-0f2484a0-protocol",
-    "sw-0f2484a0-horn",
-    "sw-0f2484a0-view",
-    "sw-0f2484a0-configuration",
-    "sw-0f2484a0-controls",
-    "sw-0f2484a0-transport",
-    "sw-0f2484a0-controls",
-    "sw-0f2484a0-controls",
-    "sw-0f2484a0-controls"
+    "sw-02073ed4-main",
+    "sw-02073ed4-hardware",
+    "sw-02073ed4-display",
+    "sw-02073ed4-motor",
+    "sw-02073ed4-render",
+    "sw-02073ed4-store",
+    "sw-02073ed4-configuration",
+    "sw-02073ed4-app",
+    "sw-02073ed4-protocol",
+    "sw-02073ed4-configuration",
+    "sw-02073ed4-preset-editor",
+    "sw-02073ed4-configuration",
+    "sw-02073ed4-alert-editor",
+    "sw-02073ed4-configuration",
+    "sw-02073ed4-alerts",
+    "sw-02073ed4-preset-control",
+    "sw-02073ed4-protocol",
+    "sw-02073ed4-configuration",
+    "sw-02073ed4-horn",
+    "sw-02073ed4-view",
+    "sw-02073ed4-configuration",
+    "sw-02073ed4-controls",
+    "sw-02073ed4-transport",
+    "sw-02073ed4-controls",
+    "sw-02073ed4-controls",
+    "sw-02073ed4-controls"
   ],
   "recovery": "held button bypasses imports; absent main retains recovery guard",
-  "artifact": ".test-output/watch-preset-editor/0f2484a0",
+  "artifact": ".test-output/watch-preset-editor/02073ed4",
   "hardware": "all hardware, flash capacity and authorization are simulated; display/input/vibration, memory fit, live controls and deployment pending"
 }
