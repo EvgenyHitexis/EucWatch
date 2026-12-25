@@ -121,11 +121,12 @@
       ]
     },
     "docs/acceptance/evidence/touch-layout/editor-laptop.json": {
-      "sha256": "828ed8d660dda9d74c66dd1f68c19345108adcfcd7cb4af8276548b5a22e7b23",
-      "commit": "0e6cb5ea8f23b2c9bfa50104e3c0fbd8b0089eac",
+      "sha256": "df657831965998e10f69fa37f61f250da1acdd133747444f9c367d546733ff2e",
+      "commit": "91575c5d0ac3ac8b13d14b434f92208c8afdc53e",
       "earlier_commits": [
         "6ddf5e546be94a4064ff0c409401e2651a035305",
-        "66cbc2145db9641798b548b05cab01ba95910d74"
+        "66cbc2145db9641798b548b05cab01ba95910d74",
+        "0e6cb5ea8f23b2c9bfa50104e3c0fbd8b0089eac"
       ]
     },
     "docs/acceptance/evidence/touch-layout/invalid-name-save.png": {

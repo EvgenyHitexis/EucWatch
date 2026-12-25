@@ -89,22 +89,25 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
   watchTargets(view).forEach(target => painter.button(target));
   const slots = watchSlots(view);
   if (view.screen === 'preset_slots') {
-    const notice = view.watch_persistence_error || error;
-    if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
+    const notice = drawn(view.watch_persistence_error || error);
+    if (notice) putWrapped(painter, notice, slots.notice as Slot[]);
     else painter.put('PRESETS', slots.title);
-    canvas.setAttribute('aria-label', `Settings Presets. ${view.config.presets.map(slot => `Slot ${slot.id}: ${slot.name}, configured`).join('; ')}. Swipe up to Settings. ${notice}`);
+    canvas.setAttribute('aria-label', `Settings Presets. ${watchTargets(view).map(target => target.label).join('; ')}. Swipe up to Settings. ${notice}`);
     return [notice];
   }
   const draft = view.preset_draft!, page = view.preset_page, field = view.preset_fields[page], input = view.preset_input, labels = view.preset_labels;
-  const notice = !available ? 'Application unavailable' : view.preset_notice || error;
+  const problem = !available ? 'Application unavailable' : view.preset_notice || error;
+  // The value entry's header is narrow and shows the short form.
+  const notice = problem && drawn(input && available ? view.preset_entry_notice || error : problem);
+  const heading = input && field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page];
   if (input) {
-    const used = notice ? putWrapped(painter, drawn(!available ? notice : view.preset_entry_notice || error), slots.notice as Slot[]) : 0;
-    if (!notice) painter.put(field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page], slots.label);
+    const used = notice ? putWrapped(painter, notice, slots.notice as Slot[]) : 0;
+    if (!notice) painter.put(heading, slots.label);
     const { value_below_notice: below } = slots as unknown as { value_below_notice: Slot };
     const value = used > 3 ? below : notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
     painter.put(typed, value, white, painter.fitted(typed, value.size, value.rect[2] - value.rect[0]));
   } else {
-    if (notice) putWrapped(painter, drawn(notice), slots.notice as Slot[]);
+    if (notice) putWrapped(painter, notice, slots.notice as Slot[]);
     else {
       const lines = slots.heading, split = lines[0].chars ?? labels[page].length;
       painter.put(labels[page].slice(0, split), lines[0]);
@@ -112,6 +115,6 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
     }
     painter.put(`SLOT ${draft.id} - ${page + 1}/4`, slots.position);
   }
-  canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${labels[page]}: ${draft[field]}. ${input ? `${field} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.` : 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.'} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);
+  canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${labels[page]}: ${draft[field]}. ${input ? `${heading.toLowerCase()} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.` : 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.'} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);
   return [labels[page], notice];
 }

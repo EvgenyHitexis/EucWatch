@@ -130,8 +130,8 @@ export interface PanelHost {
   // Each request names the control it came from, beside which a refusal is shown.
   action(name: string, payload: Record<string, unknown>, control: string): Promise<boolean>;
   submitAction(name: string, payload: Record<string, unknown>, control: string): Promise<View | null>;
-  // `held` is asked when the request's turn comes: true leaves it unsent. The promise settles before the next turn.
-  enqueue(name: string, payload: Record<string, unknown>, control: string, held?: () => boolean): Promise<unknown>;
+  // The request waits its turn. The promise settles before the next turn.
+  enqueue(name: string, payload: Record<string, unknown>, control: string): Promise<unknown>;
   /** Re-enables every control, the watch's button included. */
   setControls(): void;
 }
@@ -144,8 +144,8 @@ let discoveredDevices = '';
 // Alert fields whose change has not reached the draft, each with its latest send, or null once that send was refused
 // or lost: what was typed in them is not replaced.
 const unsent = new Map<string, Promise<unknown> | null>();
-// Alert changes waiting their turn or running. What the alert editor sends meanwhile queues behind them, so its
-// controls stay enabled: a disabled control loses the focus, and a disabled Save ignores Enter.
+// Alert changes, and a Save or Cancel, waiting their turn or running. What the alert editor sends meanwhile queues
+// behind them, so its controls stay enabled: a disabled control loses the focus, and a disabled Save ignores Enter.
 let pendingChanges = 0;
 let updateScenarios: (enabled: boolean) => void;
 let updateBackup: (enabled: boolean) => void;
@@ -257,14 +257,13 @@ function listen(): void {
   const close = (send: () => Promise<unknown>): void => {
     if (closing) return;
     closing = true;
-    void send().finally(() => { closing = false; });
+    pendingChanges++;
+    void send().finally(() => { closing = false; pendingChanges--; });
   };
-  // Save first sends a refused or lost change again, and stays unsent unless every change before it reached the draft.
+  // Save first sends a refused or lost change again. It stays unsent if a change queued before it fails.
   const save = (): Promise<unknown> => {
     for (const [id, sent] of unsent) if (!sent) document.querySelector(`#${id}`)!.dispatchEvent(new Event('change'));
-    let missing = false;
-    for (const [id, sent] of unsent) void sent!.then(taken => { missing ||= !taken && !!errorSlot(id).textContent; });
-    return host.enqueue('alerts_save', {}, 'alerts-save', () => missing);
+    return host.enqueue('alerts_save', {}, 'alerts-save');
   };
   document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); close(save); });
   document.querySelector('#alerts-cancel')!.addEventListener('click', () => close(() => host.enqueue('alerts_cancel', {}, 'alerts-cancel')));

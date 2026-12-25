@@ -31,7 +31,7 @@ async def run():
         definition=json.loads((download_dir/'eucwatch-scenario.json').read_text())
         assert definition['seed']==0 and definition['clock']=='controlled'
         assert definition['name']=='Reproducible dashboard', definition['name']
-        await page.evaluate("window.fetch=window.plainFetch")
+        await page.evaluate("window.fetch=(url,options)=>options?.method==='POST'?(window.fetch=window.plainFetch,Promise.reject(new Error())):window.plainFetch(url,options)");await page.click('#scenario-export');await page.wait("document.querySelector('#scenario-status').textContent.includes('Scenario export refused')")
         await page.choose_files('#scenario-file', download_dir/'eucwatch-scenario.json')
         before_review=behavior.view()['session']
         await page.click('#scenario-review')

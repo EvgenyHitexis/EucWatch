@@ -83,7 +83,7 @@ export function mountScenarios(
     // The export comes from the action's own answer: a later state read can fail or show another definition.
     const answered = (await submitAction('scenario_export', {}, 'scenario-export'))?.scenario;
     const content = answered?.preview ?? answered?.definition;
-    if (!content) return;
+    if (!content) { message = 'Scenario export refused.'; update(enabled); return; }
     const url = URL.createObjectURL(new Blob([JSON.stringify(content) + '\n'], {type: 'application/json'}));
     const link = document.createElement('a'); link.href = url; link.download = 'eucwatch-scenario.json'; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);

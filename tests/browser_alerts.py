@@ -55,7 +55,7 @@ async def exercise(page, app, clock):
     await tap(120, 140)
     await snapshot('alerts', 'Alert editor 1 of 4')
     await tap(120, 88)
-    await label('; enabled;')
+    await label('; Enabled;')
     await page.evaluate(FRAME_TEXT)
     await tap(176, 217)
     await label('Error:')
@@ -126,7 +126,7 @@ async def exercise(page, app, clock):
         await tap(220, 20)
     await label('Alert editor 1 of 4')
     await tap(120, 88)
-    await label('; disabled;')
+    await label('; Disabled;')
     await tap(64, 217)  # Whole alert editor Cancel preserves the saved PWM setting.
     await label('Settings.')
     assert app.view()['config'] == expected
@@ -144,7 +144,7 @@ async def exercise(page, app, clock):
         await page.tap_target(app.view(), '>')
         await label(f'Alert editor {number} of 4')
     await page.tap_target(app.view(), 'Disabled')
-    await label('; enabled;')
+    await label('; Enabled;')
     await page.tap_target(app.view(), 'Save')
     await label('Error:')
     await heading(page, ['Low wheel battery', 'A threshold is required', 'to enable Low wheel', 'battery'])
@@ -211,12 +211,41 @@ async def side_panel_keys(page, app):
     await page.click('#alerts-save')
     await page.wait("document.querySelector('#alerts-status').textContent.startsWith('Saved')")
     assert app.view()['config']['alerts']['speed']['threshold'] == 47
+    # A refused Save keeps the focus (#135).
+    await page.click('#alerts-edit');await page.click('#alert-battery-enabled')
+    await page.evaluate("(f => { const quick = window.fetch; window.fetch = async (url, options) => { if (String(options?.body).includes('alerts_save')) await new Promise(done => setTimeout(done, 200)); return quick(url, options); }; f.focus(); f.click(); })(document.querySelector('#alerts-save'))")
+    await page.wait("document.querySelector('[data-error-for=alerts-save]').textContent !== ''")
+    assert await page.evaluate("document.activeElement.id") == 'alerts-save';await page.click('#alerts-cancel')
+
+
+async def save_behind_a_lost_limit(page, app):
+    """A watch Save queued behind a side-panel limit that is lost on the way saves nothing (#135)."""
+    saved = app.view()['config']
+    await page.pointer((120, 10), (120, 110));await page.screen('settings')
+    await page.tap_target(app.view(), 'Vibration alerts');await page.screen('alerts')
+    await page.wait("!document.querySelector('#alert-pwm-threshold').disabled")
+    await page.evaluate("""(() => { const real = window.fetch.bind(window);
+        window.fetch = async (url, options) => {
+            if (!String(options?.body).includes('alerts_update')) return real(url, options);
+            await new Promise(done => setTimeout(done, 500));
+            throw new Error('network down');
+        };
+        window.scrollTo(0, 0);
+        document.querySelector('#alert-pwm-threshold').focus({preventScroll: true}); })()""")
+    await page.call('Input.insertText', {'text': '55'})
+    await page.tap_target(app.view(), 'Save')
+    await page.wait("document.querySelector('[data-error-for=alert-pwm-threshold]').textContent === 'network down'")
+    await asyncio.sleep(.6)
+    assert app.view()['alerts_draft'] and app.view()['config'] == saved
+    await page.tap_target(app.view(), 'Save')  # A further Save acts at once.
+    await page.screen('settings')
 
 
 async def run():
     async with served_laptop() as laptop:
         result = await exercise(laptop.page, laptop.app, laptop.clock)
         await side_panel_keys(laptop.page, laptop.app)
+        await save_behind_a_lost_limit(laptop.page, laptop.app)
     write_evidence(laptop.output / 'alerts.json', result)
     print('alerts: passed')
 
