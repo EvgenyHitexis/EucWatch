@@ -54,7 +54,8 @@ exports.create = function (options, parts) {
     state.vibration=vibration;
     state.mode='watch';state.session=held.session;state.connected=held.connected;state.established_connection=held.established;
     state.button={ down: held.button_down, wake_cycle: held.wake_cycle };
-    state.telemetry=held.telemetry;state.watch_battery=held.watch_battery;
+    state.telemetry=configuration.copy(held.telemetry);state.watch_battery=configuration.copy(held.watch_battery);
+    state.devices=configuration.copy(held.devices);
     state.preset_message=configuration.copy(held.preset_message);
     state.command_events=configuration.copy(held.command_events);
     state.config=configuration.copy(held.config);
