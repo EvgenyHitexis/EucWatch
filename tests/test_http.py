@@ -119,6 +119,15 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(control.call_count, 1)
         self.assertEqual(len(logged.records), 2)
 
+    async def test_an_unexpected_background_error_is_told_by_its_kind_alone(self):
+        app = Application(clock=ManualClock())
+        fault = AttributeError("'NoneType' object has no attribute 'encode'")
+        with patch.object(app, 'tick', side_effect=fault), self.assertLogs('eucwatch.server', 'ERROR'):
+            async with TestClient(TestServer(create_app(app))) as client:
+                await asyncio.sleep(.1)
+                shown = (await (await client.get('/api/state')).json())['background_error']
+        self.assertEqual(shown, 'AttributeError: unexpected error')
+
 
 class GatedLive(LiveSession):
     """A live session whose disconnect waits for the test, holding the action lock meanwhile."""
