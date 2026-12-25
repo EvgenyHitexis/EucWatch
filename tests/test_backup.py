@@ -104,6 +104,15 @@ class BackupTests(unittest.TestCase):
                 self.assertEqual(state["persistence_error"], standard + told)
                 folder.chmod(0o700)
 
+    def test_a_backup_that_cannot_be_parsed_is_refused_in_plain_words(self):
+        app = Application(clock=ManualClock())
+        for content, words in (('{"version": 2, "name": "cut', 'Configuration is not valid JSON'),
+                ('9' * 5000, 'Configuration is not valid JSON'),
+                ('[' * 20000, 'Configuration is nested too deeply')):
+            with self.subTest(content=content[:8]), self.assertRaises(ValueError) as refused:
+                app.action('configuration_import_prepare', content=content)
+            self.assertEqual(str(refused.exception), words)
+
     def test_import_review_is_an_ongoing_operation_until_explicit_cancel(self):
         clock = ManualClock()
         app = Application(clock=clock)
