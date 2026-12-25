@@ -37,6 +37,22 @@ def _without_path(exc: OSError) -> OSError:
     return type(exc)(reason)
 
 
+def _verdict(error: Exception, backup_error: Exception | None) -> tuple[Exception, str]:
+    """Which failure tells why the active copy was not used, and the words for it.
+
+    backup_error is None when the backup stood in for the active copy.
+    """
+    missing = isinstance(error, FileNotFoundError)
+    if backup_error is not None:
+        # With no active copy, the backup is what cannot be read, as on the watch.
+        cause = backup_error if missing else error
+        return cause, f"Saved configuration cannot be loaded; review required: {cause}"
+    # The watch's words for a missing active copy.
+    if missing:
+        return error, "Recovered previous good configuration: active copy missing"
+    return error, f"Recovered last-known-good configuration: {error}"
+
+
 class ConfigStore(Protocol):
     warning: str | None
     # Whether the last load found saved settings it could not read; a successful save ends it.
@@ -104,17 +120,9 @@ class FileStore:
                     self.current = None
                     return None
                 self.damaged = True
-                # With no active copy, the backup is what cannot be read, as on the watch.
-                cause = backup_exc if missing else exc
-                raise ValueError(
-                    f"Saved configuration cannot be loaded; review required: {cause}"
-                ) from cause
-            # The watch's words for a missing active copy.
-            self.warning = (
-                "Recovered previous good configuration: active copy missing"
-                if missing
-                else f"Recovered last-known-good configuration: {exc}"
-            )
+                cause, words = _verdict(exc, backup_exc)
+                raise ValueError(words) from cause
+            _, self.warning = _verdict(exc, None)
             # A missing active copy leaves nothing damaged behind.
             self.damaged = not missing
         return deepcopy(self.current)
