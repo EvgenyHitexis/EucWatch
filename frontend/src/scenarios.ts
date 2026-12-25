@@ -67,8 +67,8 @@ export function mountScenarios(
       const content = await file.text();
       if (started !== epoch() || ticket !== generation) return refuse('Session changed while reading; review again.');
       message = await submitAction('scenario_review', {content}, 'scenario-review') ? 'Review complete inputs and steps, then Start explicitly.' : 'Scenario validation failed; saved content preserved.';
-    } catch (error) {
-      refuse(error instanceof Error ? error.message : 'Scenario file could not be read.');
+    } catch {
+      refuse('Scenario file could not be read.');
     } finally { reading = false; update(enabled); }
   });
   button('start').addEventListener('click', async () => {

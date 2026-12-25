@@ -11,6 +11,12 @@ const errorSlot = (control: string): HTMLElement => document.querySelector<HTMLE
 
 export function showError(control: string, text: string): void { errorSlot(control).textContent = text; }
 
+// What a failed request says: this page's own errors are sentences; the browser's (a time limit, a lost
+// line, an answer that is no JSON) carry a developer's words.
+export function requestFailure(error: unknown): string {
+  return error instanceof Error && error.constructor === Error ? error.message : 'The application did not answer';
+}
+
 export const panelMarkup = `<div class="panel">
         <p class="status" id="backend-status" role="status">Connecting to application…</p>
         <p class="messages" id="background-error" role="alert"></p>
@@ -384,8 +390,9 @@ function listen(host: PanelHost, form: Mounted['form']): void {
       const recording = await file.text();
       if (generation !== replayLoadGeneration || wheelSession !== host.view()?.session || controller !== host.session()?.controller || credential !== host.session()?.credential) return;
       await host.action('replay_start', { recording, name: file.name }, 'replay-load');
-    } catch (error) {
-      showError('replay-load', error instanceof Error ? error.message : 'Could not read the selected recording.');
+    } catch {
+      // The action reports its own failure; only reading the file can end here, in the browser's words.
+      showError('replay-load', 'Could not read the selected recording.');
     } finally {
       loadingReplay = false;
       host.setControls();
@@ -405,7 +412,7 @@ function listen(host: PanelHost, form: Mounted['form']): void {
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      showError('recording-download', error instanceof Error ? error.message : 'Recording download failed.');
+      showError('recording-download', requestFailure(error));
     }
   });
 }
