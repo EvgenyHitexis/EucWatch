@@ -24,11 +24,6 @@ class LinkFault(ValueError):
 
 # What a transport is known to fail with; anything else is unexpected.
 EXPECTED = (OSError, BleakError, LinkFault)
-# Words in a failure's own message, the first that fits, and what the rider is told for them.
-PLAIN_REASONS = (
-    ("disconnected", "Lost during connecting"),
-    ("powered|turned off|not ?ready|not enabled|bluetooth is off", "Bluetooth is off"),
-)
 
 
 def _failure(exc: Exception) -> str:
@@ -45,9 +40,10 @@ def plain_reason(exc: Exception) -> str:
     text = str(exc)
     if isinstance(exc, TimeoutError):
         return "No answer"
-    for words, told in PLAIN_REASONS:
-        if re.search(words, text, re.IGNORECASE):
-            return told
+    if re.search("disconnected", text, re.IGNORECASE):
+        return "Lost during connecting"
+    if re.search("powered|turned off|not ?ready|not enabled|bluetooth is off", text, re.IGNORECASE):
+        return "Bluetooth is off"
     if not isinstance(exc, EXPECTED):
         return _failure(exc)
     reason = text if isinstance(exc, LinkFault) else plain_cause(exc)
