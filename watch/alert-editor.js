@@ -47,10 +47,12 @@ exports.create=function(reason){
     }else throw new Error('Invalid threshold key');
     untouched=false;
   }
+  function refuse(words){reason.set(words);throw new Error(words);}
   function done(){
     if(!entry||!draft)throw new Error('No threshold entry is open');
-    var point=entry.text==='.'||entry.text==='0.',number=entry.text===''?null:Number(entry.text);
-    if(point||number!==null&&(!isFinite(number)||number<0||number>definitions[entry.alert].limit)){reason.set(point?'Enter a number':'Threshold outside supported range');throw new Error(reason.get());}
+    if(entry.text==='.'||entry.text==='0.')refuse('Enter a number');
+    var number=entry.text===''?null:Number(entry.text);
+    if(number!==null&&(!isFinite(number)||number<0||number>definitions[entry.alert].limit))refuse('Threshold outside supported range');
     draft[entry.alert].threshold=number;entry=null;
   }
   function run(name,payload,config){
