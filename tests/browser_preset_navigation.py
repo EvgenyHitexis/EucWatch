@@ -89,6 +89,8 @@ async def unreachable_and_refused():
         await page.evaluate("""const reach=window.fetch;window.fetch=(url,options)=>String(options?.body).includes('"action":"preset_')
           ?Promise.resolve(new Response('{"error":"Refused","refused_by":"application"}',{status:400})):reach(url,options)""")
         await page.tap(120,80);shown=await picture(page);assert shown!=first # the message, over the field's name
+        await page.evaluate("const sent=window.fetch;window.fetch=(url,options)=>String(options?.body).includes('\"swipe\"')?(window.fetch=sent,Promise.reject(new Error())):sent(url,options)")
+        await page.pointer((215,220),(20,220));assert await picture(page)==shown # a failed swipe keeps the message
         await page.pointer((120,40),(120,220));assert await picture(page)==shown;await page.pointer((215,220),(20,220));assert await picture(page)==second
     print('unreachable-and-refused: passed')
 

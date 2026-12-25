@@ -211,15 +211,18 @@ async def side_panel_keys(page, app):
     await page.click('#alerts-save')
     await page.wait("document.querySelector('#alerts-status').textContent.startsWith('Saved')")
     assert app.view()['config']['alerts']['speed']['threshold'] == 47
+    # A refused Save keeps the focus (#135).
+    await page.click('#alerts-edit');await page.click('#alert-battery-enabled')
+    await page.evaluate("(f => { const quick = window.fetch; window.fetch = async (url, options) => { if (String(options?.body).includes('alerts_save')) await new Promise(done => setTimeout(done, 200)); return quick(url, options); }; f.focus(); f.click(); })(document.querySelector('#alerts-save'))")
+    await page.wait("document.querySelector('[data-error-for=alerts-save]').textContent !== ''")
+    assert await page.evaluate("document.activeElement.id") == 'alerts-save';await page.click('#alerts-cancel')
 
 
 async def save_behind_a_lost_limit(page, app):
     """A watch Save queued behind a side-panel limit that is lost on the way saves nothing (#135)."""
     saved = app.view()['config']
-    await page.pointer((120, 10), (120, 110))
-    await page.screen('settings')
-    await page.tap_target(app.view(), 'Vibration alerts')
-    await page.screen('alerts')
+    await page.pointer((120, 10), (120, 110));await page.screen('settings')
+    await page.tap_target(app.view(), 'Vibration alerts');await page.screen('alerts')
     await page.wait("!document.querySelector('#alert-pwm-threshold').disabled")
     await page.evaluate("""(() => { const real = window.fetch.bind(window);
         window.fetch = async (url, options) => {
