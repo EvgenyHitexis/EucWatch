@@ -2,19 +2,28 @@
 
 from typing import Any
 
+from .control import (
+    CONFIRMATION_TIMED_OUT,
+    PRESETS_CHANGED,
+    SESSION_ENDED,
+    SETTINGS_CHANGED,
+    SUBMISSION_TIMED_OUT,
+    TELEMETRY_LOST,
+)
+
 SHOWN_FOR = 5.0  # how long a confirmed message stays
 FAILURES = {
-    "Confirmation timeout": "Wheel did not confirm",
-    "Wheel session ended": "Wheel link ended",
-    "Saved configuration changed": "Presets were changed",
-    "Saved settings changed": "Settings were changed",
-    "Telemetry is stale or disconnected": "Lost the wheel",
+    CONFIRMATION_TIMED_OUT: "Wheel did not confirm",
+    SESSION_ENDED: "Wheel link ended",
+    PRESETS_CHANGED: "Presets were changed",
+    SETTINGS_CHANGED: "Settings were changed",
+    TELEMETRY_LOST: "Lost the wheel",
 }
 
 
 def failure_text(reason: str) -> str:
     """Why an attempt ended, in the rider's words. A write cut off at its limit reaches here as a TimeoutError."""
-    if "submission timeout" in reason.lower() or reason.startswith("Live command failed: TimeoutError:"):
+    if SUBMISSION_TIMED_OUT.lower() in reason.lower() or reason.startswith("Live command failed: TimeoutError:"):
         return "Sending timed out"
     return FAILURES.get(reason, "Could not send")
 
