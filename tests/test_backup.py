@@ -7,6 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from eucwatch import Application, ManualClock
+from eucwatch.configuration import default_configuration
 from eucwatch.persistence import FileStore, MemoryStore
 from eucwatch.recording import Replay
 from support import save_preset
@@ -77,6 +78,31 @@ class BackupTests(unittest.TestCase):
                     "Configuration save failed: A folder is where a settings file belongs",
                 )
                 self.assertEqual(store.backup.read_text(), backup)
+
+    def test_unusual_settings_files_are_refused_and_told_as_damaged(self):
+        surrogate, huge = default_configuration(), default_configuration()
+        surrogate["presets"][0]["name"] = "Half \ud800"
+        huge["revision"] = 10**400
+        standard = "Settings damaged. Standard settings in use. Saved configuration requires review: "
+        for content, told in (
+            (surrogate, "Preset name must contain 1–24 readable characters"),
+            (huge, "Invalid configuration revision"),
+            ("link to itself", "Too many levels of symbolic links"),
+            ("closed folder", "Permission denied"),
+        ):
+            with self.subTest(told), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory) / "settings"
+                folder.mkdir()
+                store = FileStore(folder / "configuration.json")
+                if content == "link to itself":
+                    store.path.symlink_to(store.path.name)
+                elif content == "closed folder":
+                    folder.chmod(0)
+                else:
+                    store.path.write_text(json.dumps(content))
+                state = Application(clock=ManualClock(), store=store).view()
+                self.assertEqual(state["persistence_error"], standard + told)
+                folder.chmod(0o700)
 
     def test_import_review_is_an_ongoing_operation_until_explicit_cancel(self):
         clock = ManualClock()
