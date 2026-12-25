@@ -308,79 +308,7 @@ class LiveSession:
                 if attempted and self.application.view()["mode"] != "live":
                     break
                 attempted = True
-                client = None
-                self.lost = asyncio.Event()
-                try:
-                    token = self.application.transport_callback(
-                        "live_start", wheel=self.selected
-                    )["session"]
-                    self.session = token
-                    self.firmware = None
-                    self.link = "connecting"
-                    client = self.client_factory(
-                        device,
-                        timeout=self.transport_timeout,
-                        disconnected_callback=lambda _client, session=token: (
-                            self._source_lost(session, "Bluetooth source disconnected")
-                        ),
-                    )
-                    self.client = client
-                    async with asyncio.timeout(self.transport_timeout):
-                        await client.connect()
-                    self._ensure_owned(token)
-                    service = client.services.get_service(SERVICE)
-                    characteristic = client.services.get_characteristic(CHARACTERISTIC)
-                    if (
-                        service is None
-                        or characteristic is None
-                        or characteristic.service_uuid.lower() != SERVICE
-                        or "notify" not in characteristic.properties
-                    ):
-                        raise LinkFault(
-                            "Selected device lacks FFE0/FFE1 notification support"
-                        )
-                    self.application.transport_callback("live_connected", session=token)
-                    self.link = "subscribing"
-                    async with asyncio.timeout(self.transport_timeout):
-                        await client.start_notify(
-                            characteristic,
-                            lambda _characteristic, data, session=token: self._receive(
-                                session, bytes(data)
-                            ),
-                            bluez={"use_start_notify": True},
-                        )
-                    self._ensure_owned(token)
-                    self.link = "subscribed"
-                    self.error = None
-                    self.recovering = False
-                    failures = 0
-                    if not ready.done():
-                        ready.set_result(self.status())
-                    else:
-                        self.reconnections += 1
-                    await self.lost.wait()
-                except Exception as exc:
-                    _log_unexpected(exc)
-                    self.error = self.without_address(
-                        f"Bluetooth connection failed: {_failure(exc)}"
-                    )
-                    self.link = "failed"
-                    self.reason = (
-                        "Lost during connecting"
-                        if self.lost.is_set()
-                        else self.without_address(plain_reason(exc))
-                    )
-                    failures += 1
-                    if not ready.done() or failures >= self.reconnect_attempts:
-                        self.desired = False
-                finally:
-                    # The client is released even when the application cannot be told.
-                    try:
-                        self._tell_ended(self.error or "Live session stopped")
-                    finally:
-                        self.session = None
-                        if client is not None and await self._cleanup_client(client):
-                            self.client = None
+                failures = await self._attempt(device, ready, failures)
                 if not ready.done():
                     ready.set_result(self.status())
                 if self.reconnect_attempts == 0:
@@ -393,6 +321,89 @@ class LiveSession:
                 self.link = "disconnected"
             if not ready.done():
                 ready.set_result(self.status())
+
+    async def _attempt(
+        self, device: Any, ready: asyncio.Future[dict[str, Any]], failures: int
+    ) -> int:
+        """One connection, kept until it fails or is lost; returns the failures in a row."""
+        client = None
+        self.lost = asyncio.Event()
+        try:
+            token = self.application.transport_callback(
+                "live_start", wheel=self.selected
+            )["session"]
+            self.session = token
+            self.firmware = None
+            self.link = "connecting"
+            client = self.client_factory(
+                device,
+                timeout=self.transport_timeout,
+                disconnected_callback=lambda _client, session=token: (
+                    self._source_lost(session, "Bluetooth source disconnected")
+                ),
+            )
+            self.client = client
+            async with asyncio.timeout(self.transport_timeout):
+                await client.connect()
+            self._ensure_owned(token)
+            service = client.services.get_service(SERVICE)
+            characteristic = client.services.get_characteristic(CHARACTERISTIC)
+            if (
+                service is None
+                or characteristic is None
+                or characteristic.service_uuid.lower() != SERVICE
+                or "notify" not in characteristic.properties
+            ):
+                raise LinkFault(
+                    "Selected device lacks FFE0/FFE1 notification support"
+                )
+            self.application.transport_callback("live_connected", session=token)
+            self.link = "subscribing"
+            async with asyncio.timeout(self.transport_timeout):
+                await client.start_notify(
+                    characteristic,
+                    lambda _characteristic, data, session=token: self._receive(
+                        session, bytes(data)
+                    ),
+                    bluez={"use_start_notify": True},
+                )
+            self._ensure_owned(token)
+            self.link = "subscribed"
+            self.error = None
+            self.recovering = False
+            failures = 0
+            if not ready.done():
+                ready.set_result(self.status())
+            else:
+                self.reconnections += 1
+            await self.lost.wait()
+        except Exception as exc:
+            _log_unexpected(exc)
+            self.error = self.without_address(
+                f"Bluetooth connection failed: {_failure(exc)}"
+            )
+            self.link = "failed"
+            self.reason = (
+                "Lost during connecting"
+                if self.lost.is_set()
+                else self.without_address(plain_reason(exc))
+            )
+            failures += 1
+            if not ready.done() or failures >= self.reconnect_attempts:
+                self.desired = False
+        finally:
+            await self._end_attempt(client)
+        return failures
+
+    async def _end_attempt(self, client: Any) -> None:
+        """Tell the application, forget the session and release the client, if one was made."""
+        # The client is released even when the application cannot be told.
+        try:
+            self._tell_ended(self.error or "Live session stopped")
+        finally:
+            self.session = None
+            if client is not None and await self._cleanup_client(client):
+                self.client = None
 
     def tick(self) -> None:
         """Called by the backend owner to notice mode changes and host resume."""
