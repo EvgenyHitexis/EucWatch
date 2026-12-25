@@ -121,6 +121,8 @@ exports.create=function(options){
       abandoned=true;desired=false;link='failed';error='Bluetooth operation timed out';close(candidate);publish();
       // An unresolved native connect retains ownership until its late result is cleaned.
     },10000);
+    // Either ending of this attempt: its time limit goes and a new attempt may start.
+    function attemptOver(){timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;}
     function ensure(){if(!owned(value))throw new Error('Ended Bluetooth session');}
     var operation;
     try{operation=radio.connect(selected);}catch(exception){operation=Promise.reject(exception);}
@@ -135,11 +137,11 @@ exports.create=function(options){
       characteristic.on('characteristicvaluechanged',function(event){if(owned(value))app.receive(currentToken,rawBytes(event.target?event.target.value:event.value));});
       return characteristic.startNotifications();
     }).then(function(){
-      timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;
+      attemptOver();
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       link='subscribed';attempts=0;recovering=false;publish();
     },function(exception){
-      timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;
+      attemptOver();
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       app.action('disconnect',{session:token});token=null;
       if(recovering){
