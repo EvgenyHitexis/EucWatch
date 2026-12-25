@@ -5,7 +5,7 @@ from .protocol import Assembler, Telemetry
 
 
 class WheelSession:
-    """One wheel session at a time; reset() starts the next one.
+    """One wheel session at a time; reset() starts the next one and disconnect() does so without a wheel.
 
     Times are the caller's elapsed seconds: the session owns no clock. The telemetry outlives its session,
     so that the last figures can still be shown dimmed; only a valid reading of this session is fresh.
@@ -28,6 +28,15 @@ class WheelSession:
         self.number += 1
         self.last_valid = None
         self.restart_parser()
+
+    def connect(self) -> None:
+        self.connected = True
+        self.established_connection = True  # there has been a connection, and it stays so
+
+    def disconnect(self) -> None:
+        """Start a new session with no wheel connected; reset() alone keeps the connection, as a resume does."""
+        self.reset()
+        self.connected = False
 
     def reset_alerts(
         self,

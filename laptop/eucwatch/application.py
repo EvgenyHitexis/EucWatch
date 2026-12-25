@@ -333,8 +333,7 @@ class Application:
         self.time_offset = 0
         self.previous_clock = self.clock.read()
         self.wheel.mode = "live"
-        self.wheel.reset()
-        self.wheel.connected = False
+        self.wheel.disconnect()
         self.face.release()
         self._event("transport", transition="connecting")
 
@@ -342,8 +341,7 @@ class Application:
         if self.mode == "live" and payload.get("session") == self.session:
             previous = self.wheel.address
             self.wheel.remember_wheel(self.alerts, self.elapsed())
-            self.wheel.connected = True
-            self.wheel.established_connection = True
+            self.wheel.connect()
             self.face.wake()
             # A recording never names the wheel; it only says that the rider changed it.
             self._event(
@@ -353,8 +351,7 @@ class Application:
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
-            self.wheel.reset()
-            self.wheel.connected = False
+            self.wheel.disconnect()
             self._event(
                 "transport", transition="disconnected", reason=payload.get("reason")
             )
@@ -376,8 +373,7 @@ class Application:
         self.previous_clock = self.clock.read()
         self.wheel.mode = mode
         self.wheel.reset()
-        self.wheel.connected = True
-        self.wheel.established_connection = True
+        self.wheel.connect()
         self.face.wake()
         self.face.interacted(self.elapsed())
         self.face.restart_hold(self.elapsed())
@@ -387,8 +383,7 @@ class Application:
             self._emit()
 
     def _disconnect(self, name: str, payload: dict[str, Any]) -> None:
-        self.wheel.reset()
-        self.wheel.connected = False
+        self.wheel.disconnect()
         self.simulating = False
         if name == "stop":
             self.wheel.mode = "idle"
@@ -425,10 +420,9 @@ class Application:
         if not isinstance(recording, Replay):
             raise ValueError("A validated wheel recording is required")
         self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="replay")
-        self.wheel.reset()
+        self.wheel.disconnect()
         self.wheel.mode = "replay"
         self.simulating = False
-        self.wheel.connected = False
         first = recording.rows[0]
         initial_time = first.get("behavior_elapsed_s", first["receipt_elapsed_s"])
         self.clock = ManualClock(initial_time)
@@ -468,12 +462,15 @@ class Application:
                 elif row.get("another_wheel") is True:
                     self.alerts.reset(self.elapsed())
                 self.replay_source_mode = row["source"]
-                self.wheel.reset()
                 self.replay_source_session = row["session"]
-                if row["transition"] != "resume":
-                    self.wheel.connected = row["transition"] == "connected"
+                if row["transition"] == "resume":
+                    self.wheel.reset()
+                elif row["transition"] == "connected":
+                    self.wheel.reset()
+                    self.wheel.connect()
+                else:
+                    self.wheel.disconnect()
                 self.face.release()
-                self.wheel.established_connection |= self.wheel.connected
                 if row["transition"] == "connected":
                     self.wheel.reset_alerts(self.alerts, self.elapsed())
                 if self.wheel.connected:
@@ -482,8 +479,7 @@ class Application:
             elif event == "notification":
                 if self.replay_source_session is None:
                     self.replay_source_session = row["session"]
-                    self.wheel.connected = True
-                    self.wheel.established_connection = True
+                    self.wheel.connect()
                 if row["session"] == self.replay_source_session:
                     self.receive(self.session, bytes.fromhex(row["raw_hex"]))
             # Recorded intents/submissions/results are evidence, never actions.
