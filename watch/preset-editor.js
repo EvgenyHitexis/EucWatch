@@ -4,6 +4,8 @@ exports.fields=['name','pedal_sensitivity','dynamic_assist','pedal_dip_compensat
 exports.labels=['Name','Pedal sensitivity','Dynamic assist','Pedal dip compensation'];
 /* The actions that act on the open Preset value entry, so they need its entry id. */
 var entryActions=['preset_input_key','preset_input_page','preset_input_accept','preset_input_cancel'];
+/* The most letters of a name, and the most digits of a percentage (laptop: presets.NAME_LENGTH, PERCENTAGE_LENGTH). */
+var nameLength=24,percentageLength=3;
 /* Every editor-scoped action. */
 exports.actions=['preset_update','preset_cancel','preset_save','preset_include_dip','preset_page','preset_input_begin'].concat(entryActions);
 exports.validateValue=function(field,value){
@@ -59,7 +61,10 @@ exports.create=function(reason){
     if(value==='Clear')input.text='';
     else if(value==='Del')input.text=withoutLastLetter(input.text);
     else if(value==='a/A'&&input.field==='name')input.lowercase=!input.lowercase;
-    else if(typeof value==='string'&&(keys(input).indexOf(value)>=0||(value===' '&&input.field==='name'))){if(untouched)input.text='';if(letterCount(input.text)<(input.field==='name'?24:3))input.text+=value;}
+    else if(typeof value==='string'&&(keys(input).indexOf(value)>=0||(value===' '&&input.field==='name'))){
+      if(untouched)input.text='';
+      if(letterCount(input.text)<(input.field==='name'?nameLength:percentageLength))input.text+=value;
+    }
     else throw new Error('Invalid preset input key');
     untouched=false;
   }
