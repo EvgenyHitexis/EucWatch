@@ -15,5 +15,12 @@ fi
 ./scripts/check-watch.sh
 # The acceptance tests; they do not need Chrome.
 env PYTHONPATH=laptop:tests uv run --offline --no-sync --project experiments/laptop-feasibility python -m unittest discover -s tests/acceptance -p 'test_*.py'
-node tests/acceptance/accept_watch.cjs
-node tests/acceptance/accept_watch_followup.cjs
+# A test whose promise never settles lets Node exit 0 in silence, so each name a runner lists needs its passed line.
+for runner in tests/acceptance/accept_watch.cjs tests/acceptance/accept_watch_followup.cjs; do
+  names=$(node "$runner" --list)
+  output=$(node "$runner") || { echo "$output"; exit 1; }
+  echo "$output"
+  for name in $names; do
+    grep -qxF "$name: passed" <<<"$output" || { echo "$runner: $name did not finish" >&2; exit 1; }
+  done
+done

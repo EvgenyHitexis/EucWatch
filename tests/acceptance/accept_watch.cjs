@@ -170,7 +170,7 @@ if(wanted==='--list')console.log(Object.keys(tests).join('\n'));
 else (async()=>{
   assert.ok(!wanted||Object.hasOwn(tests,wanted),'unknown criterion '+wanted);
   for(const name of wanted?[wanted]:Object.keys(tests)){
-    const hung=()=>{console.error(name+': FAILED\nit never finished');process.exitCode=1;};try{process.once('exit',hung);await tests[name]();console.log(name+': passed');}
-    catch(error){console.error(name+': FAILED\n'+error.stack);process.exitCode=1;}process.off('exit',hung);
+    try{await tests[name]();console.log(name+': passed');}
+    catch(error){console.error(name+': FAILED\n'+error.stack);process.exitCode=1;}
   }
 })();
