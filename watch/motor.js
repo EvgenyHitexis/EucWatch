@@ -13,6 +13,7 @@ exports.create=function(options){
     }
     if(timer!==null){options.timers.clearTimeout(timer);timer=null;}
   }
+  function shutdownOff(){try{off('shutdown');}catch(failed){off('shutdown');}}
   return {output:function(row){
       if(stopped)throw new Error('Watch vibration output unavailable after shutdown');
       if(row.phase==='stop'){off('scheduler');return;}
@@ -23,8 +24,9 @@ exports.create=function(options){
       // A pulse never runs without its deadline.
       try{timer=options.timers.setTimeout(function(){timer=null;off('deadline');},row.duration_s*1000);}
       catch(exception){try{off('deadline');}catch(ignored){}error=String(exception);throw exception;}
+    },
     // Nothing calls stop again after a shutdown, so a failed switch-off is tried once more here.
-    },stop:function(){stopped=true;try{off('shutdown');}catch(failed){off('shutdown');}options.write(0);},
+    stop:function(){stopped=true;shutdownOff();options.write(0);},
     view:function(){return {active:on,error:error,event_count:eventCount,events:JSON.parse(JSON.stringify(events))};}
   };
 };
