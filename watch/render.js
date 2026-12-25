@@ -126,8 +126,8 @@ exports.draw = function (g, state) {
     }else{
       var targets=layout.targets(state);
       for(i=0;i<state.devices.length;i++){
-        var row=slots.devices[i],name=row.name;box(targets[i].rect);
-        put(cutToWidth(state.devices[i].name||'Unnamed wheel',name.size,name.rect[2]-name.rect[0]),name);
+        var row=slots.devices[i],nameSlot=row.name;box(targets[i].rect);
+        put(cutToWidth(state.devices[i].name||'Unnamed wheel',nameSlot.size,nameSlot.rect[2]-nameSlot.rect[0]),nameSlot);
         put(state.devices[i].id,row.address);
       }
     }
