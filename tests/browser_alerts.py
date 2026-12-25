@@ -55,7 +55,7 @@ async def exercise(page, app, clock):
     await tap(120, 140)
     await snapshot('alerts', 'Alert editor 1 of 4')
     await tap(120, 88)
-    await label('; enabled;')
+    await label('; Enabled;')
     await page.evaluate(FRAME_TEXT)
     await tap(176, 217)
     await label('Error:')
@@ -126,7 +126,7 @@ async def exercise(page, app, clock):
         await tap(220, 20)
     await label('Alert editor 1 of 4')
     await tap(120, 88)
-    await label('; disabled;')
+    await label('; Disabled;')
     await tap(64, 217)  # Whole alert editor Cancel preserves the saved PWM setting.
     await label('Settings.')
     assert app.view()['config'] == expected
@@ -144,7 +144,7 @@ async def exercise(page, app, clock):
         await page.tap_target(app.view(), '>')
         await label(f'Alert editor {number} of 4')
     await page.tap_target(app.view(), 'Disabled')
-    await label('; enabled;')
+    await label('; Enabled;')
     await page.tap_target(app.view(), 'Save')
     await label('Error:')
     await heading(page, ['Low wheel battery', 'A threshold is required', 'to enable Low wheel', 'battery'])

@@ -201,7 +201,7 @@ function renderPresetMenu(view: View, available: boolean): string[] {
   else if (view.preset_message) renderPresetMessage(view.preset_message, slots);
   else painter.put('RIDING PRESETS', slots.title);
   if (result && !result.pending) painter.put('At attempt: actual/requested, now = fresh value', slots.note);
-  watchTargets(view).forEach((target, index) => {
+  const spokenSlots = watchTargets(view).map((target, index) => {
     const disabled = target.disabled || !available, color = disabled ? muted : white;
     painter.button(target, color);
     // Only the laptop can lose its application; the watch's layout has no word for that. The last view's reason
@@ -210,11 +210,13 @@ function renderPresetMenu(view: View, available: boolean): string[] {
     const reason = !available && slot.configured ? 'No app' : target.disabled ? slot.reason : null;
     if (reason) painter.put(reason, slots.unavailable[index], color);
     // The preset the wheel confirmed: black on a filled band.
-    if (available && target.payload.slot === view.confirmed_preset) {
+    const confirmed = available && target.payload.slot === view.confirmed_preset;
+    if (confirmed) {
       const mark = slots.confirmed[index];
       painter.fill(mark.rect);
       painter.put('Confirmed', mark.text, '#000000');
     }
+    return [target.label, reason, confirmed ? 'Confirmed' : ''].filter(Boolean).join(', ');
   });
   if (result && !result.pending && !view.horn_feedback) {
     const labels: Record<string, string> = { pedal_sensitivity: 'Sensitivity', dynamic_assist: 'Assist', pedal_dip_compensation: 'Dip' };
@@ -225,8 +227,8 @@ function renderPresetMenu(view: View, available: boolean): string[] {
       painter.put(line, slots.results[index]);
     });
   }
-  const names = view.config.presets.map(preset => `slot ${preset.id}: ${preset.name}, ${preset.configured ? 'configured' : 'unconfigured'}`).join('; ');
-  canvas.setAttribute('aria-label', `Preset menu. Four fixed slots: ${names}. ${view.presets_menu?.some(slot=>slot.available) && available ? 'Tap one eligible slot to apply immediately.' : 'Application unavailable.'} Swipe up or right to return without applying.${view.confirmed_preset ? ` Slot ${view.confirmed_preset} confirmed by the wheel.` : ''}${view.preset_message ? ` ${spoken(view.preset_message)}.` : ''}${view.horn_feedback ? ` ${view.horn_feedback.message}` : ''}`);
+  const tap = view.presets_menu.some(slot => slot.available) && available ? ' Tap one eligible slot to apply immediately.' : '';
+  canvas.setAttribute('aria-label', `Preset menu. Four fixed slots: ${spokenSlots.join('; ')}.${tap} Swipe up or right to return without applying.${view.preset_message ? ` ${spoken(view.preset_message)}.` : ''}${view.horn_feedback ? ` ${view.horn_feedback.message}` : ''}`);
   return view.preset_message ? [spoken(view.preset_message)] : [];
 }
 
@@ -308,30 +310,34 @@ function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>
   painter.put(label, notice ? slots.title_over_notice : slots.title);
   if (notice) painter.put(notice, slots.notice);
   painter.put(`${entry.text || '-'} ${unit}`, notice ? slots.value_under_notice : slots.value);
-  watchTargets(view).forEach(target => painter.button(target));
-  canvas.setAttribute('aria-label', `Watch threshold keypad. ${label} threshold ${entry.text || 'empty'} ${unit}. Digits 1 through 9, decimal point, 0, Del. Cancel or Set value updates the unsaved draft.${notice ? ` Error: ${notice}` : ''}`);
+  const targets = watchTargets(view);
+  targets.forEach(target => painter.button(target));
+  canvas.setAttribute('aria-label', `Watch threshold keypad. ${label} threshold ${entry.text || 'empty'} ${unit}. Keys: ${targets.map(target => target.label).join(', ')}.${notice ? ` Error: ${notice}` : ''}`);
   canvas.dataset.alert = entry.alert;
   return [label, notice];
 }
 function renderAlerts(view: View, draft: AlertSettings, error: string): string[] {
-  const slots = watchSlots(view), page = view.alert_page, alert = alertNames[page], setting = draft[alert];
-  const { label, unit, limit } = view.alert_definitions[alert];
-  watchTargets(view).forEach(target => painter.button(target));
+  const slots = watchSlots(view), page = view.alert_page, alert = alertNames[page];
+  const { label } = view.alert_definitions[alert];
+  const targets = watchTargets(view);
+  targets.forEach(target => painter.button(target));
+  const message = drawn(error).replace(/^Error: /, '');
   if (error) {
     const lines = slots.message as Slot[];
     // The alert title stays above a message.
     painter.put(label, slots.title_over_message);
-    wrapLines(drawn(error).replace(/^Error: /, ''), lines[0].chars!, lines.length).forEach((line, index) => painter.put(line, lines[index]));
+    wrapLines(message, lines[0].chars!, lines.length).forEach((line, index) => painter.put(line, lines[index]));
   } else {
     painter.put(label, slots.title);
     painter.put(`${page + 1}/4`, slots.position);
   }
   if (alert === 'lost') painter.put('1 short pulse', slots.lost_note);
-  const threshold = 'threshold' in setting && setting.threshold !== null ? setting.threshold : 'not configured';
-  const thresholdText = limit === null ? '' : `; threshold ${threshold} ${unit}`;
-  canvas.setAttribute('aria-label', `Alert editor ${page + 1} of 4. ${label}; ${setting.enabled ? 'enabled' : 'disabled'}${thresholdText}. Previous and next alert; toggle enabled; decrease or increase threshold or tap value for keypad; Test vibration pattern; Cancel; Save. Unsaved draft.${error ? ` Error: ${error}` : ''}`);
+  // What the watch's buttons read.
+  const reads = (action: string) => targets.find(target => target.action === action)?.label;
+  const threshold = reads('threshold_begin');
+  canvas.setAttribute('aria-label', `Alert editor ${page + 1} of 4. ${label}; ${reads('alerts_update')}; ${threshold ? `threshold ${threshold}` : '1 short pulse'}. ${reads('alert_test')}, ${reads('alerts_cancel')}, ${reads('alerts_save')}.${message ? ` Error: ${message}` : ''}`);
   canvas.dataset.alert = alert;
-  return [label, error];
+  return [label, message];
 }
 
 // The touched control's action, from the watch's layout.

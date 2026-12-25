@@ -70,7 +70,7 @@ async def preset_menu_without_app(connected):
     async with watch_page(Application(clock=ManualClock())) as page:
         await page.wait("document.querySelector('#backend-status')?.textContent==='Application ready'")
         if connected:await start_simulator(page)
-        await page.pointer((215,220),(20,220));await page.screen('presets')
+        await page.pointer((215,220),(20,220));await page.screen('presets');await page.label('Tap one eligible slot' if connected else 'No wheel')
         await page.evaluate("window.fetch=()=>Promise.reject(new Error())")
         await page.wait("document.querySelector('#backend-status').textContent.startsWith('Application unavailable')")
         return await picture(page)
