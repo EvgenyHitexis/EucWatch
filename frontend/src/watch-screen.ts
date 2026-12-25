@@ -237,10 +237,9 @@ function renderPresetMenu(view: View, available: boolean): string[] {
 const spoken = ({ text, reason }: PresetMessage): string => text.replace(/, (?=[^,]*$)/, ' \u00b7 ') + (reason ? `: ${reason}` : '');
 
 function renderPresetMessage({ text, reason }: PresetMessage, slots: Slots): void {
-  const line = (value: string, slot: Slot) => painter.put(value, slot, white, painter.fitted(value, slot.size, slot.rect[2] - slot.rect[0]));
-  if (!reason) return line(text, slots.preset_line);
-  line(text, slots.preset_lines[0]);
-  line(reason, slots.preset_lines[1]);
+  if (!reason) return painter.putFitted(text, slots.preset_line);
+  painter.putFitted(text, slots.preset_lines[0]);
+  painter.putFitted(reason, slots.preset_lines[1]);
 }
 
 function renderSettings(view: View): string[] {

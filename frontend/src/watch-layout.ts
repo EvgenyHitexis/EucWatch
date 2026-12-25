@@ -85,6 +85,10 @@ export class Painter {
     const { rect: [left, top, right], align, size: own } = slot;
     this.text(value, align < 0 ? left : align > 0 ? right : (left + right) / 2, top, size ?? own, color, align, right - left);
   }
+  /** Puts value at the slot's size, or smaller so that it fits the slot's width. */
+  putFitted(value: string, slot: Slot): void {
+    this.put(value, slot, white, this.fitted(value, slot.size, slot.rect[2] - slot.rect[0]));
+  }
   box([left, top, right, bottom]: Rect, color = white): void {
     this.ctx.strokeStyle = color;
     this.ctx.strokeRect(left, top, right - left, bottom - top);
