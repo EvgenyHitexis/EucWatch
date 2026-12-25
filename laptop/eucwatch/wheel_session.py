@@ -13,8 +13,8 @@ class WheelSession:
 
     def __init__(self) -> None:
         self.mode = "idle"
-        self.wheel: str | None = None  # the last one connected, whose alerts are remembered
-        self.attempted_wheel: str | None = None
+        self.address: str | None = None  # the last one connected, whose alerts are remembered
+        self.attempted_address: str | None = None
         self.number = 0
         self.connected = False
         self.established_connection = False
@@ -52,9 +52,9 @@ class WheelSession:
 
     def remember_wheel(self, alerts: AlertScheduler, now: float) -> None:
         """The attempted wheel has connected: another one starts the alerts afresh, as on the watch."""
-        if self.wheel is not None and self.attempted_wheel != self.wheel:
+        if self.address is not None and self.attempted_address != self.address:
             alerts.reset(now)
-        self.wheel = self.attempted_wheel
+        self.address = self.attempted_address
 
     def restart_parser(self) -> None:
         """Drop a partly received frame, and the count of rejected ones with it."""

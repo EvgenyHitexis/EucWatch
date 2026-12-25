@@ -325,7 +325,7 @@ class Application:
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
         self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live")
-        self.wheel.attempted_wheel = payload.get("wheel")
+        self.wheel.attempted_address = payload.get("wheel")
         self.replay = None
         self.simulating = False
         self.controlled = False
@@ -340,7 +340,7 @@ class Application:
 
     def _live_connected(self, name: str, payload: dict[str, Any]) -> None:
         if self.mode == "live" and payload.get("session") == self.session:
-            previous = self.wheel.wheel
+            previous = self.wheel.address
             self.wheel.remember_wheel(self.alerts, self.elapsed())
             self.wheel.connected = True
             self.wheel.established_connection = True
@@ -348,7 +348,7 @@ class Application:
             # A recording never names the wheel; it only says that the rider changed it.
             self._event(
                 "transport", transition="connected",
-                another_wheel=previous not in (None, self.wheel.wheel),
+                another_wheel=previous not in (None, self.wheel.address),
             )
 
     def _live_disconnected(self, name: str, payload: dict[str, Any]) -> None:
