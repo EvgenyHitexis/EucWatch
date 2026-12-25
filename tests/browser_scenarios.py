@@ -52,5 +52,30 @@ async def run():
     print('scenarios: passed')
 
 
+# What is wrong with the panel: its headed parts, and any error line that does not stand beside its control.
+MISPLACED = """(()=>{const wrong=[],parts=[...document.querySelectorAll('.panel>.part')];
+const headed=parts.map(part=>part.firstElementChild.matches('h2')&&part.firstElementChild.textContent);
+if(headed.join()!=='Live wheel,Simulator,Presets and alerts,Tools')wrong.push('parts headed '+headed.join());
+for(const line of document.querySelectorAll('[data-error-for]')){
+  const name=line.dataset.errorFor,control=document.getElementById(name);
+  if(name==='watch'){if(!line.closest('.watch-area'))wrong.push(name);continue;}
+  line.textContent='Refused';
+  const at=line.getBoundingClientRect(),by=(control.closest('.actions')||control).getBoundingClientRect();
+  line.textContent='';
+  // Below its control, or below its control's row of buttons, in the control's own part.
+  if(line.closest('.part')!==control.closest('.part')||at.top<by.bottom-1||at.top-by.bottom>60)wrong.push(name);
+}
+return wrong;})()"""
+
+
+async def panel_parts():
+    """Criterion 14 of #84: four headed parts, and every error next to the control that caused it."""
+    async with served_laptop() as laptop:
+        assert await laptop.page.evaluate("document.querySelectorAll('[data-error-for]').length>=15")
+        wrong = await laptop.page.evaluate(MISPLACED)
+        assert not wrong, wrong
+    print('scenarios panel parts: passed')
+
+
 if __name__ == '__main__':
-    main(run)
+    main(run, panel_parts)
