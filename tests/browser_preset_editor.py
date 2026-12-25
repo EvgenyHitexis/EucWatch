@@ -71,7 +71,7 @@ async def exercise(page, app, output):
     assert app.view()['config']==saved
     await tap(64,226);await tap(64,226);await wait('Settings Presets.')
     await tap(80,55);await page_index(1);await number('')
-    await tap(176,226);await snap('invalid-save','Pedal sensitivity: enter')
+    await tap(176,226);await snap('invalid-save','Enter whole % (0-100)')
     assert app.view()['config']==saved
     await number('32');await tap(176,226)
     # A controlled file boundary fault around real FileStore, then local retry.

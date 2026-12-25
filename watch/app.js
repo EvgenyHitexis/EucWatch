@@ -3,7 +3,7 @@ var protocol = require('sw-protocol');
 var configuration=require('sw-configuration');
 exports.create = function (options) {
   var clock = options.clock, battery = options.battery;
-  var parser = protocol.create(), session = 0, wheel = null, connected = false, established = false;
+  var parser = protocol.create(), session = 0, wheel = null, attempted = null, connected = false, established = false;
   var telemetry = null, lastValid = null, validFrames = 0, rejectedFrames = 0;
   var awake = true, screen = 'dashboard', lastInteraction = clock.now();
   var buttonDown = false, wakeCycle = false, buttonStarted = null, recovery = false;
@@ -18,7 +18,7 @@ exports.create = function (options) {
   var saved=null,settingsFallback=null; // 'last_good' or 'standard' while saved settings are damaged, until a Save succeeds.
   if(options.store){try{saved=options.store.load();if(saved!==null&&saved!==undefined)config=configuration.validate(saved);persistenceError=options.store.warning||null;}catch(error){persistenceError='Saved configuration requires review: '+String(error);}
     if(options.store.damaged)settingsFallback=saved?'last_good':'standard';}
-  // The motor's last error, until a later pulse starts.
+  // The motor's last error, until a later pulse starts or a switch-off that failed once works.
   var motorError=null;
   function vibrate(row){
     try{options.vibration_output(row);}catch(error){motorError=String(error);throw error;}
@@ -72,8 +72,8 @@ exports.create = function (options) {
     feedback=horn.view().message;
   }
   function fresh() { return connected && lastValid !== null && clock.now() - lastValid < 1; }
-  // Another wheel starts the alerts afresh; a reconnect to the same one goes on with them.
-  function chooseWheel(id) { if (wheel && id !== wheel) alerts.reset(clock.now()); wheel = id; }
+  // Another wheel that connects starts the alerts afresh; a reconnect to the same one goes on with them.
+  function rememberWheel() { if (wheel && attempted !== wheel) alerts.reset(clock.now()); wheel = attempted; }
   function resetSession() { session++; connected = false; lastValid = null; parser = protocol.create(); }
   function store(proposed){
     try{if(options.store)options.store.save(proposed);}
@@ -113,6 +113,49 @@ exports.create = function (options) {
       received_at:receivedAt,recovery_in:recoveryIn(),motor_error:motorError};
   }
   function updateAlerts(){alerts.evaluate(clock.now(),{fresh:fresh(),pwm:telemetry?telemetry.pwm_percent:null,speed:telemetry?Math.abs(telemetry.speed_kmh):null,battery:telemetry?percent(telemetry.voltage_V):null});}
+  // presetAction and alertAction return false where act() ends at once: the screen's refusal reason and the idle clock stay.
+  function presetAction(name,payload){
+    if(name==='preset_slots'){
+      if(!awake||recovery)throw new Error('Preset editing unavailable');
+      leaveEditor();alertEditor.close();screen='preset_slots';
+    }else if(name==='preset_begin'){
+      if(!awake||recovery)throw new Error('Preset editing unavailable');
+      editor.open(config,payload.slot);screen='preset_editor';
+    }else if(name==='preset_apply'){
+      if(control.pending()){feedback='Preset already applying';presetMessage={text:feedback,reason:null};return false;}
+      if(typeof payload.slot!=='number'||Math.floor(payload.slot)!==payload.slot||payload.slot<1||payload.slot>4)throw new Error('A fixed preset slot is required');
+      var preset=config.presets[payload.slot-1];
+      if(!preset.configured)throw new Error('Preset slot is unconfigured');
+      if(!awake||!fresh()||recovery||!options.command_output)throw new Error('Preset unavailable: healthy fresh connection and control transport required');
+      screen='dashboard';parser=protocol.create();control.start(preset,config.revision,session,clock.now(),config.presets);
+    }else{
+      var edited=editor.action(name,payload,awake&&!recovery,config);
+      if(edited&&edited.invalid)return false;
+      if(edited&&(edited.leave||saveEditor(edited.save))){leaveEditor();screen='preset_slots';}
+    }
+    return true;
+  }
+  function alertAction(name,payload){
+    if(name==='alert_test')alerts.test(payload.alert,clock.now());
+    else if(name==='alerts_begin'){
+      if(!awake||screen!=='settings')throw new Error('Open alert editing inside Settings');
+      alertEditor.open(config.alerts);screen=alertScreen();
+    }else{
+      var outcome;try{outcome=alertEditor.action(name,payload,config);}catch(error){core.tick();throw error;}
+      if(outcome&&outcome.save){
+        if(!store(outcome.save)){core.tick();return false;}
+        alertEditor.close();alerts.configure(config.alerts,clock.now());
+      }
+      screen=alertScreen();
+    }
+    return true;
+  }
+  function reloadSettings(){
+    if(!options.store)throw new Error('Saved configuration adapter unavailable');
+    var loaded=configuration.validate(options.store.load()||configuration.defaults());
+    if(!configuration.equal(loaded,config))control.invalidate(clock.now(),loaded.presets);
+    leaveEditor();alertEditor.close();config=loaded;screen='dashboard';alerts.configure(config.alerts,clock.now());persistenceError=options.store.warning||null;settingsFallback=options.store.damaged?'last_good':null;
+  }
   // One input or event, applied. It builds no view: action() does that for a caller that asks.
   function act(name,payload){
     payload = payload || {};
@@ -120,8 +163,8 @@ exports.create = function (options) {
     var before=screen;
     if(name==='interact'||name==='swipe')dismissMessage();
     // Link events from the transport: they change connection state, never the screen.
-    if (name === 'session_start') { chooseWheel(payload.wheel); resetSession(); }
-    else if (name === 'connected') { if (payload.session === session) { connected = true; established = true; awake = true; } }
+    if (name === 'session_start') { attempted = payload.wheel; resetSession(); }
+    else if (name === 'connected') { if (payload.session === session) { rememberWheel(); connected = true; established = true; awake = true; } }
     else if (name === 'disconnect') { if (payload.session === session) resetSession(); }
     else if(name==='devices'){devices=(payload.devices||[]).slice(0,4);}
     else if (name === 'swipe') { if (awake && !recovery) {
@@ -150,48 +193,16 @@ exports.create = function (options) {
       else if(name==='transport_toggle'){if(awake)screen='connection';if(!askTransport(function(){transport.discover();}))screen=before;}
       else{if(screen==='connection')screen='dashboard';if(!askTransport(function(){transport.select(payload.id);}))screen=before;}
     }
-    else if(name==='preset_slots'){
-      if(!awake||recovery)throw new Error('Preset editing unavailable');
-      leaveEditor();alertEditor.close();screen='preset_slots';
-    }else if(name==='preset_begin'){
-      if(!awake||recovery)throw new Error('Preset editing unavailable');
-      editor.open(config,payload.slot);screen='preset_editor';
-    }else if(presetEditor.actions.indexOf(name)>=0){
-      var edited=editor.action(name,payload,awake&&!recovery,config);
-      if(edited&&edited.invalid)return;
-      if(edited&&(edited.leave||saveEditor(edited.save))){leaveEditor();screen='preset_slots';}
-    }
-    else if(name==='preset_apply'){
-      if(control.pending()){feedback='Preset already applying';presetMessage={text:feedback,reason:null};return;}
-      if(typeof payload.slot!=='number'||Math.floor(payload.slot)!==payload.slot||payload.slot<1||payload.slot>4)throw new Error('A fixed preset slot is required');
-      var preset=config.presets[payload.slot-1];
-      if(!preset.configured)throw new Error('Preset slot is unconfigured');
-      if(!awake||!fresh()||recovery||!options.command_output)throw new Error('Preset unavailable: healthy fresh connection and control transport required');
-      screen='dashboard';parser=protocol.create();control.start(preset,config.revision,session,clock.now(),config.presets);
-    }else if(name==='command_result'){
+    else if(name==='preset_slots'||name==='preset_begin'||name==='preset_apply'||presetEditor.actions.indexOf(name)>=0){if(!presetAction(name,payload))return;}
+    else if(name==='alert_test'||name==='alerts_begin'||alertEditorModule.actions.indexOf(name)>=0){if(!alertAction(name,payload))return;}
+    else if(name==='configuration_reload')reloadSettings();
+    else if(name==='command_result'){
       if(typeof payload.success!=='boolean'||typeof payload.attempt!=='number'||typeof payload.session!=='number'||typeof payload.index!=='number')throw new Error('Explicit command result required');
       var prior=control.view().attempt;control.result(payload,clock.now());var after=control.view().attempt;
       if(prior&&after&&prior.status==='submitting'&&after.status==='confirming')parser=protocol.create();
     }else if(name==='horn_result'){
       if(typeof payload.success!=='boolean'||typeof payload.request!=='number'||typeof payload.session!=='number')throw new Error('Explicit horn transport result required');
       horn.result(payload,clock.now());
-    }else if(name==='configuration_reload'){
-      if(!options.store)throw new Error('Saved configuration adapter unavailable');
-      var loaded=configuration.validate(options.store.load()||configuration.defaults());
-      if(!configuration.equal(loaded,config))control.invalidate(clock.now(),loaded.presets);
-      leaveEditor();alertEditor.close();config=loaded;screen='dashboard';alerts.configure(config.alerts,clock.now());persistenceError=options.store.warning||null;settingsFallback=options.store.damaged?'last_good':null;
-    }
-    else if(name==='alert_test')alerts.test(payload.alert,clock.now());
-    else if(name==='alerts_begin'){
-      if(!awake||screen!=='settings')throw new Error('Open alert editing inside Settings');
-      alertEditor.open(config.alerts);screen=alertScreen();
-    }else if(alertEditorModule.actions.indexOf(name)>=0){
-      var outcome;try{outcome=alertEditor.action(name,payload,config);}catch(error){core.tick();throw error;}
-      if(outcome&&outcome.save){
-        if(!store(outcome.save)){core.tick();return;}
-        alertEditor.close();alerts.configure(config.alerts,clock.now());
-      }
-      screen=alertScreen();
     }
     else throw new Error('Unknown action: '+name);
     // A refusal reason belongs to the screen it was shown on.
@@ -241,6 +252,8 @@ exports.create = function (options) {
       if (now - lastBattery >= 30) { watchBattery = battery(); lastBattery = now; }
       if (buttonDown && buttonStarted !== null && now - buttonStarted >= 30) { recovery = true; awake = true; feedback = 'Recovery mode'; if (options.recover&&!recoveryCalled) {recoveryCalled=true;options.recover();} }
       if (!established && !buttonDown && !recovery && !alertEditor.editing() && !editor.view().request && now - lastInteraction >= 30) awake = false;
+      // The motor's own deadline may switch it off, and drop its error, between ticks.
+      if(motorError&&options.vibration_status){var motor=options.vibration_status();if(!motor.active&&!motor.error)motorError=null;}
       // A failed paint loses no input or event: a host that counts failing turns is told, and the input is applied.
       try{screenView.paint(now);}catch(error){if(!options.paint_failed)throw error;options.paint_failed(error);}
     }

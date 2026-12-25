@@ -12,6 +12,7 @@ from .application import Application
 from .control import SUBMISSION_LIMIT, command
 from .horn import PACKET
 from .live import CHARACTERISTIC, SERVICE, LiveSession
+from .persistence import plain_cause
 
 
 class LiveControl:
@@ -57,12 +58,21 @@ class LiveControl:
             raise ValueError("FFE1 requires explicit write-without-response support for 20-byte chunks")
         return characteristic
 
+    def _reason(self, exc: Exception) -> str:
+        """Why a command failed, with no file path or wheel address; a refusal of this module keeps its words."""
+        return self.live.without_address(plain_cause(exc))
+
+    def _named_reason(self, exc: Exception) -> str:
+        """The error's type, a colon and its reason. PresetMessage reads a timeout by the type and colon."""
+        name, reason = type(exc).__name__, self._reason(exc)
+        return f"{name}: {'no further details' if reason == name else reason}"
+
     def submit(self, row: dict[str, Any]) -> None:
         client = self.live.client
         try:
             self._guard(row, client)
         except (BleakError, OSError) as exc:
-            raise ValueError(f"Live command unavailable: {type(exc).__name__}: {exc}") from exc
+            raise ValueError(f"Live command unavailable: {self._named_reason(exc)}") from exc
         if self.worker is not None and not self.worker.done() and self.worker.cancelling():
             raise ValueError("Live command writer is stopping; request discarded")
         if self.queued is not None or self.current is not None:
@@ -100,7 +110,7 @@ class LiveControl:
                             await client.write_gatt_char(characteristic, packet[offset:offset + 20], response=False)
                         self._guard(row, client)
                 except (BleakError, OSError, ValueError) as exc:
-                    error = f"Live command failed: {type(exc).__name__}: {exc}"
+                    error = f"Live command failed: {self._named_reason(exc)}"
                 except asyncio.CancelledError:
                     self.current = None
                     self._result(row, False, "Live command cancelled; no retry")
@@ -123,7 +133,7 @@ class LiveControl:
             if self.worker is not None:
                 self.worker.cancel()
             if abandoned is not None:
-                self._result(abandoned[0], False, str(exc))
+                self._result(abandoned[0], False, self._reason(exc))
 
     async def close(self) -> None:
         self.closed = True

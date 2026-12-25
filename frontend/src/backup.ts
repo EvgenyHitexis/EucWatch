@@ -1,3 +1,5 @@
+import { errorLine } from './error-line';
+
 interface Preview { content: unknown; base_revision: number; migration: { from:number; to:number; changes:string[] } }
 interface BackupView { configuration_preview: Preview | null; configuration_export: unknown; config:{revision:number}; persistence_error:string|null }
 
@@ -6,10 +8,10 @@ export function mountBackup(action:(name:string,payload:Record<string,unknown>,c
   section.innerHTML=`<div class="divider"></div><h3>Configuration backup</h3>
     <p class="intro">Back up the four saved preset definitions and alert settings. Restore only after reviewing the complete content. Wheel readings and confirmation are excluded.</p>
     <button id="configuration-export" data-control>Export saved configuration</button>
-    <p class="messages" data-error-for="configuration-export" role="alert"></p>
+    ${errorLine('configuration-export')}
     <label>Configuration file<input id="configuration-file" type="file" accept=".json,application/json"></label>
     <div class="actions"><button id="configuration-review" data-control>Review import</button><button id="configuration-restore" data-control>Restore reviewed configuration</button><button id="configuration-cancel" data-control>Cancel import</button></div>
-    <p class="messages" data-error-for="configuration-review" role="alert"></p><p class="messages" data-error-for="configuration-restore" role="alert"></p><p class="messages" data-error-for="configuration-cancel" role="alert"></p>
+    ${errorLine('configuration-review')}${errorLine('configuration-restore')}${errorLine('configuration-cancel')}
     <p id="configuration-status" role="status"></p><pre id="configuration-preview" class="metadata"></pre>`;
   document.querySelector('#backup')!.append(section);
   const status=section.querySelector<HTMLElement>('#configuration-status')!;
@@ -36,7 +38,7 @@ export function mountBackup(action:(name:string,payload:Record<string,unknown>,c
       if(started!==epoch())return refuse('Session or saved content changed while reading; review again.');
       const accepted=await action('configuration_import_prepare',{content},'configuration-review');
       status.textContent=accepted ? 'Review the complete candidate, then Restore or Cancel.' : 'Import refused; active content preserved. See the validation message.';
-    } catch(error){refuse(error instanceof Error ? error.message : 'Configuration file could not be read.');}
+    } catch {refuse('Configuration file could not be read.');}
     finally {reading=false;}
   });
   section.querySelector('#configuration-restore')!.addEventListener('click',async()=>{

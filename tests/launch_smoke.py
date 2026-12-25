@@ -12,6 +12,43 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
+def stale_page():
+    """A page older than a build input is rebuilt; one that cannot be built is kept and one line says so (#136)."""
+    with tempfile.TemporaryDirectory(prefix='eucwatch-stale-') as temporary:
+        copy = Path(temporary)
+        inputs = ['frontend/' + name for name in ('package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts')]
+        sources = ['frontend/index.html', 'frontend/src/main.ts'] + [f'watch/{name}.js' for name in
+                   ('controls', 'preset-editor', 'alert-editor', 'configuration')]
+        # npm reports that it ran; curl finds the port taken, which ends the launcher right after the page stage.
+        files = {'scripts/launch.sh': (Path(__file__).resolve().parents[1] / 'scripts/launch.sh').read_text(),
+                 'experiments/laptop-feasibility/.venv/bin/python': '', 'frontend/dist/index.html': '',
+                 'bin/npm': '#!/bin/sh\necho npm-build\nexit "$BUILD"\n', 'bin/curl': '#!/bin/sh\n'}
+        for name, text in (dict.fromkeys(inputs + sources, '') | files).items():
+            (copy / name).parent.mkdir(parents=True, exist_ok=True)
+            (copy / name).write_text(text)
+            (copy / name).chmod(0o755)
+            os.utime(copy / name, (1, 1))
+        os.utime(copy / 'frontend/src', (1, 1))
+        os.utime(copy / 'frontend/dist/index.html', (2, 2))
+
+        def launch(changed, build=0):
+            os.utime(copy / changed)
+            environment = os.environ | {'PATH': f'{copy}/bin:{os.environ["PATH"]}', 'BUILD': str(build)}
+            done = subprocess.run([copy / 'scripts/launch.sh'], env=environment, capture_output=True, text=True, timeout=20)
+            os.utime(copy / changed, (1, 1))
+            return done.stdout + done.stderr
+
+        (copy / 'frontend/node_modules').mkdir()
+        assert 'npm-build' not in launch('bin/curl'), 'a page that is up to date is built again'
+        for name in inputs:
+            assert 'npm-build' in launch(name), name
+        failed = launch(inputs[0], build=1)
+        (copy / 'frontend/node_modules').rmdir()
+        for output in (failed, launch(inputs[0])):
+            assert output.count('out of date') == 1 and './scripts/setup.sh' in output and 'occupied' in output, output
+    print('stale page rebuilt, or kept with a notice: passed')
+
+
 def run():
     root = Path(__file__).resolve().parents[1]
     fixture = json.loads((root / 'docs/acceptance/scenarios/freshness.json').read_text())
@@ -144,4 +181,5 @@ def run():
 
 
 if __name__ == '__main__':
+    stale_page()
     run()

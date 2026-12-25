@@ -105,7 +105,7 @@ async def exercise(page, app, output):
     await tap(220, 20)
     await number('101')
     await tap(176, 226)
-    await snapshot('invalid-percentage', 'Pedal sensitivity: enter')
+    await snapshot('invalid-percentage', 'Enter whole % (0-100)')
     entry = app.view()['preset_input']
     for start, end in [((215, 220), (20, 220)), ((20, 220), (215, 220)),
                        ((220, 20), (220, 20))]:
@@ -116,7 +116,7 @@ async def exercise(page, app, output):
     assert app.view()['preset_draft']['pedal_sensitivity'] == 40
     await number('')
     await tap(176, 226)
-    await label('Pedal sensitivity: enter')
+    await label('Enter whole % (0-100)')
     assert app.view()['preset_input']['text'] == ''
     await tap(64, 226)
     # Dip inclusion is independent of cancelling a numeric value.
@@ -124,7 +124,7 @@ async def exercise(page, app, output):
     await tap(220, 20)
     await number('101')
     await tap(176, 226)
-    await snapshot('invalid-dip', 'Pedal dip compensation: enter')
+    await snapshot('invalid-dip', 'Enter whole % (0-100)')
     assert app.view()['preset_input']['text'] == '101'
     await tap(64, 226)
     await number('99')

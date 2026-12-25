@@ -5,7 +5,7 @@ from .protocol import Assembler, Telemetry
 
 
 class WheelSession:
-    """One wheel session at a time; reset() starts the next one.
+    """One wheel session at a time; reset() starts the next one and disconnect() does so without a wheel.
 
     Times are the caller's elapsed seconds: the session owns no clock. The telemetry outlives its session,
     so that the last figures can still be shown dimmed; only a valid reading of this session is fresh.
@@ -13,7 +13,8 @@ class WheelSession:
 
     def __init__(self) -> None:
         self.mode = "idle"
-        self.wheel: str | None = None
+        self.address: str | None = None  # the last one connected, whose alerts are remembered
+        self.attempted_address: str | None = None
         self.number = 0
         self.connected = False
         self.established_connection = False
@@ -28,33 +29,38 @@ class WheelSession:
         self.last_valid = None
         self.restart_parser()
 
-    def reset_alerts(
-        self,
-        alerts: AlertScheduler,
-        now: float,
-        entering: str | None = None,
-        by_connect: bool = False,
-        wheel: str | None = None,
-    ) -> None:
-        """The one place that decides when the alerts are reset, and how much of them.
+    def connect(self) -> None:
+        self.connected = True
+        self.established_connection = True  # there has been a connection, and it stays so
 
-        `entering` is the mode of the session about to start, told before `mode` changes. Without it the
-        same ride goes on after an interruption: a resume, or a replayed reconnection. `wheel` is the address
-        of the wheel a live session is for.
-        """
-        if entering is None:
-            alerts.reset(now, keep_signs=True)
-        elif entering != "live":
-            # Connect in the mode already used is a reconnect, which keeps the alert signs.
-            alerts.reset(now, clear_trace=True, keep_signs=by_connect and self.mode == entering)
-        else:
-            # A live reconnect to the same wheel goes on with the same ride and leaves the alerts alone.
-            # Another wheel starts them afresh, as on the watch.
-            if self.mode != "live":
-                alerts.reset(now, clear_trace=True)
-            elif wheel != self.wheel:
-                alerts.reset(now)
-            self.wheel = wheel
+    def disconnect(self) -> None:
+        """Start a new session with no wheel connected; reset() alone keeps the connection, as a resume does."""
+        self.reset()
+        self.connected = False
+
+    def enter(self, mode: str, alerts: AlertScheduler, now: float, *, by_connect: bool = False) -> None:
+        """Enter the simulator or a replay, resetting as much of the alerts as that change asks."""
+        # Connect in the mode already used is a reconnect, which keeps the alert signs.
+        alerts.reset(now, clear_trace=True, keep_signs=by_connect and self.mode == mode)
+        self.mode = mode
+
+    def enter_live(self, address: str, alerts: AlertScheduler, now: float) -> None:
+        """Enter a live attempt on the wheel at `address`."""
+        # A live attempt in live mode leaves the alerts alone: see remember_wheel().
+        if self.mode != "live":
+            alerts.reset(now, clear_trace=True)
+        self.mode = "live"
+        self.attempted_address = address
+
+    def resume_alerts(self, alerts: AlertScheduler, now: float) -> None:
+        """The same ride goes on after an interruption, a resume or a replayed reconnection."""
+        alerts.reset(now, keep_signs=True)
+
+    def remember_wheel(self, alerts: AlertScheduler, now: float) -> None:
+        """The attempted wheel has connected: another one starts the alerts afresh, as on the watch."""
+        if self.address is not None and self.attempted_address != self.address:
+            alerts.reset(now)
+        self.address = self.attempted_address
 
     def restart_parser(self) -> None:
         """Drop a partly received frame, and the count of rejected ones with it."""

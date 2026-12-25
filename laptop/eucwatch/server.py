@@ -3,7 +3,6 @@
 import argparse
 import asyncio
 import logging
-import re
 import secrets
 from contextlib import suppress
 from pathlib import Path
@@ -13,24 +12,23 @@ from aiohttp import web
 from eucwatch import Application
 from eucwatch.clock import SystemClock
 from eucwatch.lease import Conflict, ControllerExpired, ControllerLease, Refused
-from eucwatch.live import LiveSession
+from eucwatch.live import EXPECTED, LiveSession
 from eucwatch.live_control import LiveControl
-from eucwatch.persistence import FileStore
+from eucwatch.persistence import FileStore, plain_cause
 from eucwatch.recording import Recorder
 from eucwatch.scenarios import FileScenarioStore, ScenarioLibrary
 
 ROOT = Path(__file__).resolve().parents[2]
 log = logging.getLogger(__name__)
-# A file path in an error message: quoted whole, or a bare word that starts like one ("km/h" does not).
-FILE_PATH = re.compile(
-    r"""(['"])(?:~|\.{1,2}|[A-Za-z]:)?[\\/].*?\1|(?<![\w.])(?:~|\.{1,2}|[A-Za-z]:)?[\\/][^\s'",:;()]+"""
-)
-
-
+REQUEST_BYTES = 16 * 1024 * 1024 + 4096  # a recording's own limit and the fields around it
 def cause(exc: Exception) -> str:
-    """A failure as the page tells it: the error's type and message, and no file path."""
-    message = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
-    return f"{type(exc).__name__}: {FILE_PATH.sub('a file', message)}"
+    """A failure as the page tells it: the error's type and plain cause, or that it was unexpected."""
+    name = type(exc).__name__
+    # A bare RuntimeError carries a sentence; another unforeseen error carries a programmer's words.
+    if type(exc) is not RuntimeError and not isinstance(exc, EXPECTED):
+        return f"{name}: unexpected error"
+    reason = plain_cause(exc)
+    return name if reason == name else f"{name}: {reason}"
 
 
 def create_app(
@@ -52,20 +50,33 @@ def create_app(
     behavior.live_command_output = control.submit
     behavior.live_link = live.link_state
     credential = secrets.token_urlsafe(32)
+    background_error = None  # what the page is told of the app's own failed work
     lease = ControllerLease(
         behavior,
         live,
         ScenarioLibrary(scenario_store),
         clock or SystemClock(),
         recorder=recorder,
+        background_error=lambda: background_error,
         timeout=controller_timeout,
         result_limit=result_limit,
     )
 
+    first = None
+    logged = set()
+
     def failed(exc):
-        """Keep and log the first failure of the work the app does on its own."""
-        if lease.background_error is None:
-            lease.background_error = cause(exc)
+        """Tell the first failure of the app's own work and the latest different one; log each once."""
+        nonlocal first, background_error
+        told = cause(exc)
+        first = first or told
+        if told != first:
+            background_error = f"{first}; latest: {told}"
+        elif background_error is None:
+            background_error = first
+        # A turn that keeps failing comes many times a second.
+        if (kind := (type(exc), str(exc))) not in logged:
+            logged.add(kind)
             log.error("Background work failed", exc_info=exc)
 
     behavior.turn_failed = failed
@@ -107,15 +118,21 @@ def create_app(
             request.headers.get("X-EucWatch-Key", ""), credential
         ):
             raise web.HTTPForbidden(text="Launch credential required")
+        # Only a chosen file makes a request this large; aiohttp's own refusal is plain text.
+        too_large = web.json_response(
+            {"error": "The file exceeds the size limit"}, status=413
+        )
         try:
+            body = await request.read()
             payload = await request.json()
         except web.HTTPRequestEntityTooLarge:
-            # Only a chosen file makes a request this large; aiohttp's own refusal is plain text.
-            return web.json_response(
-                {"error": "The file exceeds the size limit"}, status=413
-            )
+            return too_large
         except (ValueError, LookupError, RecursionError):
             payload = None
+        # A recording is sent as escaped text, up to six times its own bytes; nothing else gets that room.
+        replaying = isinstance(payload, dict) and payload.get("action") == "replay_start"
+        if len(body) > REQUEST_BYTES and not replaying:
+            return too_large
         if not isinstance(payload, dict):
             return web.json_response(
                 {"error": "The request body must be a JSON object"}, status=400
@@ -128,8 +145,10 @@ def create_app(
             return web.json_response({"error": str(exc)}, status=409)
         except Refused as exc:
             return web.json_response({"error": str(exc), "refused_by": "application"}, status=400)
-        except (KeyError, TypeError, ValueError, OSError) as exc:
+        except (KeyError, TypeError, ValueError) as exc:
             return web.json_response({"error": str(exc)}, status=400)
+        except OSError as exc:
+            return web.json_response({"error": plain_cause(exc)}, status=400)
 
     async def index(request):
         local(request)
@@ -183,10 +202,12 @@ def create_app(
 
     async def lifetime(app):
         async def run():
-            lease.tick()
-            behavior.tick()
-            live.tick()
-            control.tick()
+            # One that keeps failing must not keep the ones after it from running.
+            for tick in (lease.tick, behavior.tick, live.tick, control.tick):
+                try:
+                    tick()
+                except Exception as exc:
+                    failed(exc)
 
         task = asyncio.create_task(repeat(run, 0.02))
         writer = (
@@ -202,7 +223,7 @@ def create_app(
         if recorder is not None:
             await clean_up(recorder.close())
 
-    app = web.Application(client_max_size=16 * 1024 * 1024 + 4096)
+    app = web.Application(client_max_size=6 * REQUEST_BYTES)
     app.cleanup_ctx.append(lifetime)
     app.add_routes(
         [

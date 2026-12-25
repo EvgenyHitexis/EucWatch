@@ -16,6 +16,7 @@ ACTIONS = ("alerts_update", "alerts_page", "alerts_adjust", "alerts_save", "aler
 KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "backspace")
 ENTRY_LENGTH = 8
 OUT_OF_RANGE = "Threshold outside supported range"
+NO_DIGIT = "Enter a number"
 # The entry texts Set value reads as a number, as JavaScript's Number() reads them; any other text is no number.
 _NUMBER = re.compile(r"(\d+\.?\d*|\.\d+)(e[+-]?\d+)?")
 
@@ -51,7 +52,9 @@ class AlertEditor:
     - open(alerts) starts a draft of those alerts on page 0; close() discards the draft and the entry.
     - is_open(): whether a draft is open; entry_open(): whether a threshold entry is open.
     - A threshold entry opens on the present threshold, which the first digit or point ('0.')
-      replaces; backspace edits it instead. Set value refuses a point with no digit typed.
+      replaces; backspace edits it instead. Set value refuses a point with no digit typed with
+      "Enter a number".
+    - back(): one step back, closing the entry or else the draft.
     - action(name, payload, config): one name from ACTIONS. A refused action raises ValueError and
       leaves the reason alone, except that a refused Save or Set value sets it. Every other accepted
       action clears the reason; an accepted Save leaves it to the caller's close(). Returns None,
@@ -85,6 +88,14 @@ class AlertEditor:
 
     def entry_open(self) -> bool:
         return self._entry is not None
+
+    def back(self) -> None:
+        """One step back: close the threshold entry, or else the draft."""
+        if self._entry is None:
+            self.close()
+        else:
+            self._entry = None
+            self._reason = ""
 
     def action(self, name: str, payload: dict[str, Any], config: dict[str, Any]) -> dict[str, Any] | None:
         if name == "alerts_save":
@@ -178,12 +189,13 @@ class AlertEditor:
         alert, text = self._entry["alert"], self._entry["text"]
         value: int | float | None = None
         if text:
-            # A point with no digit typed ("." or the "0." it opens with) or any other text that is not
-            # a number is refused like a value out of range.
-            number = float(text) if text != "0." and _NUMBER.fullmatch(text) else math.nan
+            # A point with no digit typed ("." or the "0." it opens with) asks for a number; any other
+            # text that is not a number is refused like a value out of range.
+            point = text in (".", "0.")
+            number = float(text) if not point and _NUMBER.fullmatch(text) else math.nan
             if not math.isfinite(number) or not 0 <= number <= ALERT_DEFINITIONS[alert].limit:
-                self._reason = OUT_OF_RANGE
-                raise ValueError(OUT_OF_RANGE)
+                self._reason = NO_DIGIT if point else OUT_OF_RANGE
+                raise ValueError(self._reason)
             value = int(number) if number.is_integer() else number
         self._draft[alert]["threshold"] = value
         self._entry = None

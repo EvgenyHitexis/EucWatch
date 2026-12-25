@@ -17,5 +17,6 @@ for(const [row,index,state,names] of [['Watch Settings rows',0,settings,'Connect
   const documented=table.find(line=>line.startsWith('| '+row)).split('|')[2].match(/\d+×\d+/g)[index];
   for(const name of names.split(','))assert.equal(size(target(state,name).rect),documented,row+': '+name);
 }
-assert.deepEqual(plain(layout.targets(settings,{laptop:true})),plain(layout.targets(settings).slice(1)),'the laptop lacks only the Connect wheel row');
+for(const state of [settings,{...base,screen:'presets',presets_menu:[{},{},{},{}]},{...base,screen:'preset_slots'},editor,dip,entry,alerts,{...base,screen:'threshold'}])
+  assert.deepEqual(plain(layout.targets(state,{laptop:true})),plain(layout.targets(state).slice(state===settings?1:0)),'the laptop lacks only the Connect wheel row: '+state.screen);
 console.log('watch target sizes match the documented table; the laptop lacks only Connect wheel: passed');

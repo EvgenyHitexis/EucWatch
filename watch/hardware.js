@@ -54,7 +54,8 @@ exports.create=function(options){
     stop:function(){
       watches.forEach(function(id){clearWatch(id);});if(touchTimer!==null)clearTimeout(touchTimer);
       if(touchWatch!==null)clearWatch(touchWatch);
-      motor.stop();
+      // The display is switched off even when the motor cannot be; the motor's fault still reaches the caller.
+      try{motor.stop();}catch(error){g.off();throw error;}
       g.off();
     }
   };

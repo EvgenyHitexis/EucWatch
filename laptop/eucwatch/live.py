@@ -1,21 +1,42 @@
 """Explicit ordinary-user Bleak telemetry; no wheel-writing capability."""
 
 import asyncio
+import logging
 import math
 import re
 from contextlib import suppress
 from typing import Any
 
 from bleak import BleakClient, BleakScanner
+from bleak.exc import BleakError
 
 from .application import Application
+from .persistence import plain_cause
 
 SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
 CHARACTERISTIC = "0000ffe1-0000-1000-8000-00805f9b34fb"
+log = logging.getLogger(__name__)
+
+
+class LinkFault(ValueError):
+    """What this module itself finds wrong with a connection, worded for the rider."""
+
+
+# What a transport is known to fail with; anything else is unexpected.
+EXPECTED = (OSError, BleakError, LinkFault)
+
+
+def _failure(exc: Exception) -> str:
+    """The error's type with its plain cause, or with no more than that it was unexpected."""
+    name = type(exc).__name__
+    if not isinstance(exc, EXPECTED):
+        return f"{name}: unexpected error"
+    reason = str(exc) if isinstance(exc, LinkFault) else plain_cause(exc)
+    return name if reason in ("", name) else f"{name}: {reason}"
 
 
 def plain_reason(exc: Exception) -> str:
-    """A connection failure in a few plain words, or its own text when none fits."""
+    """A connection failure in a few plain words, or the error's plain cause when none fits."""
     text = str(exc)
     if isinstance(exc, TimeoutError):
         return "No answer"
@@ -23,7 +44,15 @@ def plain_reason(exc: Exception) -> str:
         return "Lost during connecting"
     if re.search("powered|turned off|not ?ready|not enabled|bluetooth is off", text, re.IGNORECASE):
         return "Bluetooth is off"
-    return re.sub("[^ -~]+", "?", text) or type(exc).__name__
+    if not isinstance(exc, EXPECTED):
+        return _failure(exc)
+    reason = text if isinstance(exc, LinkFault) else plain_cause(exc)
+    return re.sub("[^ -~]+", "?", reason) or type(exc).__name__
+
+
+def _log_unexpected(exc: Exception) -> None:
+    if not isinstance(exc, EXPECTED):
+        log.error("Unexpected Bluetooth error", exc_info=exc)
 
 
 class LiveSession:
@@ -110,14 +139,15 @@ class LiveSession:
                 for device, advertisement in results.values()
             }
             self.link = "discovered"
-        # Here and below: the library raises types of its own choosing, e.g. EOFError.
+        # All of them: the library raises types of its own choosing, e.g. EOFError.
         # Cancellation and KeyboardInterrupt are no Exception, so they pass through.
         except Exception as exc:
+            _log_unexpected(exc)
             self.link = "failed"
-            self.error = self._without_address(
-                f"Bluetooth discovery failed: {type(exc).__name__}: {exc}"
+            self.error = self.without_address(
+                f"Bluetooth discovery failed: {_failure(exc)}"
             )
-            self.reason = self._without_address(plain_reason(exc))
+            self.reason = self.without_address(plain_reason(exc))
             self.unanswered = isinstance(exc, TimeoutError)
         return self.status()["devices"]
 
@@ -198,6 +228,18 @@ class LiveSession:
         self.session = None
         self.lost.set()
 
+    def _tell_ended(self, reason: str) -> None:
+        """Tell the application that the link ended, if the session it holds is still this one."""
+        state = self.application.view()
+        if (
+            self.session is not None
+            and state["mode"] == "live"
+            and state["session"] == self.session
+        ):
+            self.application.transport_callback(
+                "live_disconnected", session=self.session, reason=reason
+            )
+
     def _ensure_owned(self, session: int) -> None:
         state = self.application.view()
         if (
@@ -206,11 +248,11 @@ class LiveSession:
             or state["mode"] != "live"
             or state["session"] != session
         ):
-            raise ValueError(
+            raise LinkFault(
                 "Connection attempt belongs to an ended application session"
             )
 
-    def _without_address(self, text: str) -> str:
+    def without_address(self, text: str) -> str:
         # Bleak's own errors can name the wheel, BlueZ's as dev_AA_BB_…; recordings,
         # views and the status shown to the rider must not, however it is spelled.
         if self.selected is None:
@@ -246,13 +288,15 @@ class LiveSession:
             async with asyncio.timeout(self.transport_timeout):
                 await client.disconnect()
             if client.is_connected:
-                raise ValueError("Bluetooth client remains connected after disconnect")
+                raise LinkFault("Bluetooth client remains connected after disconnect")
+        # All of them: the library raises types of its own choosing; see discover().
         except Exception as exc:
-            self.error = self._without_address(
-                f"Bluetooth cleanup failed: {type(exc).__name__}: {exc}"
+            _log_unexpected(exc)
+            self.error = self.without_address(
+                f"Bluetooth cleanup failed: {_failure(exc)}"
             )
             self.link = "failed"
-            self.reason = self._without_address(plain_reason(exc))
+            self.reason = self.without_address(plain_reason(exc))
             self.desired = False
             return False
         return True
@@ -265,88 +309,7 @@ class LiveSession:
                 if attempted and self.application.view()["mode"] != "live":
                     break
                 attempted = True
-                client = None
-                self.lost = asyncio.Event()
-                try:
-                    token = self.application.transport_callback(
-                        "live_start", wheel=self.selected
-                    )["session"]
-                    self.session = token
-                    self.firmware = None
-                    self.link = "connecting"
-                    client = self.client_factory(
-                        device,
-                        timeout=self.transport_timeout,
-                        disconnected_callback=lambda _client, session=token: (
-                            self._source_lost(session, "Bluetooth source disconnected")
-                        ),
-                    )
-                    self.client = client
-                    async with asyncio.timeout(self.transport_timeout):
-                        await client.connect()
-                    self._ensure_owned(token)
-                    service = client.services.get_service(SERVICE)
-                    characteristic = client.services.get_characteristic(CHARACTERISTIC)
-                    if (
-                        service is None
-                        or characteristic is None
-                        or characteristic.service_uuid.lower() != SERVICE
-                        or "notify" not in characteristic.properties
-                    ):
-                        raise ValueError(
-                            "Selected device lacks FFE0/FFE1 notification support"
-                        )
-                    self.application.transport_callback("live_connected", session=token)
-                    self.link = "subscribing"
-                    async with asyncio.timeout(self.transport_timeout):
-                        await client.start_notify(
-                            characteristic,
-                            lambda _characteristic, data, session=token: self._receive(
-                                session, bytes(data)
-                            ),
-                            bluez={"use_start_notify": True},
-                        )
-                    self._ensure_owned(token)
-                    self.link = "subscribed"
-                    self.error = None
-                    self.recovering = False
-                    failures = 0
-                    if not ready.done():
-                        ready.set_result(self.status())
-                    else:
-                        self.reconnections += 1
-                    await self.lost.wait()
-                except Exception as exc:
-                    self.error = self._without_address(
-                        f"Bluetooth connection failed: {type(exc).__name__}: {exc}"
-                    )
-                    self.link = "failed"
-                    self.reason = (
-                        "Lost during connecting"
-                        if self.lost.is_set()
-                        else self._without_address(plain_reason(exc))
-                    )
-                    failures += 1
-                    if not ready.done() or failures >= self.reconnect_attempts:
-                        self.desired = False
-                finally:
-                    # The client is released even when the application cannot be told.
-                    try:
-                        state = self.application.view()
-                        if (
-                            self.session is not None
-                            and state["mode"] == "live"
-                            and state["session"] == self.session
-                        ):
-                            self.application.transport_callback(
-                                "live_disconnected",
-                                session=self.session,
-                                reason=self.error or "Live session stopped",
-                            )
-                    finally:
-                        self.session = None
-                        if client is not None and await self._cleanup_client(client):
-                            self.client = None
+                failures = await self._attempt(device, ready, failures)
                 if not ready.done():
                     ready.set_result(self.status())
                 if self.reconnect_attempts == 0:
@@ -360,6 +323,90 @@ class LiveSession:
             if not ready.done():
                 ready.set_result(self.status())
 
+    async def _attempt(
+        self, device: Any, ready: asyncio.Future[dict[str, Any]], failures: int
+    ) -> int:
+        """One connection, kept until it fails or is lost; returns the failures in a row."""
+        client = None
+        self.lost = asyncio.Event()
+        try:
+            token = self.application.transport_callback(
+                "live_start", wheel=self.selected
+            )["session"]
+            self.session = token
+            self.firmware = None
+            self.link = "connecting"
+            client = self.client_factory(
+                device,
+                timeout=self.transport_timeout,
+                disconnected_callback=lambda _client, session=token: (
+                    self._source_lost(session, "Bluetooth source disconnected")
+                ),
+            )
+            self.client = client
+            async with asyncio.timeout(self.transport_timeout):
+                await client.connect()
+            self._ensure_owned(token)
+            service = client.services.get_service(SERVICE)
+            characteristic = client.services.get_characteristic(CHARACTERISTIC)
+            if (
+                service is None
+                or characteristic is None
+                or characteristic.service_uuid.lower() != SERVICE
+                or "notify" not in characteristic.properties
+            ):
+                raise LinkFault(
+                    "Selected device lacks FFE0/FFE1 notification support"
+                )
+            self.application.transport_callback("live_connected", session=token)
+            self.link = "subscribing"
+            async with asyncio.timeout(self.transport_timeout):
+                await client.start_notify(
+                    characteristic,
+                    lambda _characteristic, data, session=token: self._receive(
+                        session, bytes(data)
+                    ),
+                    bluez={"use_start_notify": True},
+                )
+            self._ensure_owned(token)
+            self.link = "subscribed"
+            self.error = None
+            self.recovering = False
+            failures = 0
+            if not ready.done():
+                ready.set_result(self.status())
+            else:
+                self.reconnections += 1
+            await self.lost.wait()
+        # All of them: the library raises types of its own choosing; see discover().
+        except Exception as exc:
+            _log_unexpected(exc)
+            self.error = self.without_address(
+                f"Bluetooth connection failed: {_failure(exc)}"
+            )
+            self.link = "failed"
+            self.reason = (
+                "Lost during connecting"
+                if self.lost.is_set()
+                else self.without_address(plain_reason(exc))
+            )
+            failures += 1
+            if not ready.done() or failures >= self.reconnect_attempts:
+                self.desired = False
+        finally:
+            await self._end_attempt(client)
+        return failures
+
+    async def _end_attempt(self, client: Any) -> None:
+        """Tell the application, forget the session and release the client, if one was made."""
+        # The client is released even when the application cannot be told.
+        try:
+            self._tell_ended(self.error or "Live session stopped")
+        finally:
+            self.session = None
+            if client is not None and await self._cleanup_client(client):
+                self.client = None
+
     def tick(self) -> None:
         """Called by the backend owner to notice mode changes and host resume."""
         if self.session is not None:
@@ -371,15 +418,7 @@ class LiveSession:
         self.desired = False
         # The transport is ended even when the application cannot be told.
         try:
-            state = self.application.view()
-            if (
-                self.session is not None
-                and state["mode"] == "live"
-                and state["session"] == self.session
-            ):
-                self.application.transport_callback(
-                    "live_disconnected", session=self.session, reason="Explicit disconnect"
-                )
+            self._tell_ended("Explicit disconnect")
         finally:
             await self._end_transport()
 

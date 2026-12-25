@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from copy import deepcopy
 from datetime import datetime
@@ -13,14 +14,43 @@ from .configuration import default_configuration, validate_configuration
 MAX_CONFIG_BYTES = 32 * 1024
 # How a refused Save is reported to the rider, followed by the store's reason.
 SAVE_FAILED = "Configuration save failed: "
+# Words with a slash that are no path: a unit, and the system's own texts for a failed device.
+SLASHED_WORDS = re.compile("km/h|Input/output|I/O")
+
+
+def plain_cause(exc: Exception) -> str:
+    """Why something failed, from the error's own parts and with no file path; else its kind."""
+    reason = str(exc)
+    if isinstance(exc, OSError) and exc.strerror is not None:
+        reason = exc.strerror if isinstance(exc.strerror, str) else ""
+    # Text that holds a path is left out whole: where a path with a space ends cannot be told.
+    if "/" in SLASHED_WORDS.sub("", reason) or "\\" in reason:
+        reason = ""
+    return reason or type(exc).__name__
 
 
 def _without_path(exc: OSError) -> OSError:
     """The same kind of error in plain words, without its code and file path."""
-    reason = exc.strerror or str(exc)
+    reason = plain_cause(exc)
     if isinstance(exc, IsADirectoryError):
         reason = "A folder is where a settings file belongs"
     return type(exc)(reason)
+
+
+def _verdict(error: Exception, backup_error: Exception | None) -> tuple[Exception, str]:
+    """Which failure tells why the active copy was not used, and the words for it.
+
+    backup_error is None when the backup stood in for the active copy.
+    """
+    missing = isinstance(error, FileNotFoundError)
+    if backup_error is not None:
+        # With no active copy, the backup is what cannot be read, as on the watch.
+        cause = backup_error if missing else error
+        return cause, f"Saved configuration cannot be loaded; review required: {cause}"
+    # The watch's words for a missing active copy.
+    if missing:
+        return error, "Recovered previous good configuration: active copy missing"
+    return error, f"Recovered last-known-good configuration: {error}"
 
 
 class ConfigStore(Protocol):
@@ -69,19 +99,16 @@ class FileStore:
             content = json.loads(data)
         except RecursionError as exc:
             raise ValueError("Configuration is nested too deeply") from exc
+        except ValueError as exc:
+            # The parser's own words name a column or an interpreter setting.
+            raise ValueError("Configuration is not valid JSON") from exc
         return validate_configuration(content)
 
     def load(self) -> dict[str, Any] | None:
         self.warning = None
         self.damaged = False
-        try:
-            nothing_saved = not self.path.exists() and not self.backup.exists()
-        except OSError as exc:
-            # The Application words a failed load by its cause, so the path must not stay one.
-            raise _without_path(exc) from None
-        if nothing_saved:
-            self.current = None
-            return None
+        # Only a read tells a missing copy from an unreadable one: exists() is false for a
+        # link to itself, and raises for a folder that cannot be entered.
         try:
             self.current = self._read(self.path)
         except (OSError, ValueError, UnicodeError) as exc:
@@ -89,20 +116,15 @@ class FileStore:
             try:
                 self.current = self._read(self.backup)
             except (OSError, ValueError, UnicodeError) as backup_exc:
+                if missing and isinstance(backup_exc, FileNotFoundError):
+                    self.current = None
+                    return None
                 self.damaged = True
-                # With no active copy, the backup is what cannot be read, as on the watch.
-                cause = backup_exc if missing else exc
-                raise ValueError(
-                    f"Saved configuration cannot be loaded; review required: {cause}"
-                ) from cause
-            # The watch's words for a missing active copy.
-            self.warning = (
-                "Recovered previous good configuration: active copy missing"
-                if missing
-                else f"Recovered last-known-good configuration: {exc}"
-            )
+                cause, words = _verdict(exc, backup_exc)
+                raise ValueError(words) from cause
+            _, self.warning = _verdict(exc, None)
             # A missing active copy leaves nothing damaged behind.
-            self.damaged = self.path.exists()
+            self.damaged = not missing
         return deepcopy(self.current)
 
     def _replace(self, path: Path, data: bytes) -> None:

@@ -4,6 +4,8 @@ exports.fields=['name','pedal_sensitivity','dynamic_assist','pedal_dip_compensat
 exports.labels=['Name','Pedal sensitivity','Dynamic assist','Pedal dip compensation'];
 /* The actions that act on the open Preset value entry, so they need its entry id. */
 var entryActions=['preset_input_key','preset_input_page','preset_input_accept','preset_input_cancel'];
+/* The most letters of a name, and the most digits of a percentage (laptop: presets.NAME_LENGTH, PERCENTAGE_LENGTH). */
+var nameLength=24,percentageLength=3;
 /* Every editor-scoped action. */
 exports.actions=['preset_update','preset_cancel','preset_save','preset_include_dip','preset_page','preset_input_begin'].concat(entryActions);
 exports.validateValue=function(field,value){
@@ -16,13 +18,15 @@ exports.validateValue=function(field,value){
 };
 /* The keypad key set of a Preset value entry. */
 function keys(input){if(input.field!=='name')return ['1','2','3','4','5','6','7','8','9','Clear','0','Del'];var text='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.slice(input.letters*12,input.letters*12+12);return (input.lowercase?text.toLowerCase():text).split('');}
-/* text without its last letter. An Espruino string holds UTF-8 bytes, so a letter outside ASCII is a lead byte and the
-   bytes 128-191 that follow it; all of them go at once, as the laptop removes one letter. */
+/* An Espruino string holds UTF-8 bytes, so a letter outside ASCII is a lead byte and the bytes 128-191 that follow it;
+   the two functions below take them as one letter, as the laptop does. */
+function continues(text,index){var code=text.charCodeAt(index);return code>=128&&code<=191;}
 function withoutLastLetter(text){
   var end=text.length-1;
-  while(end>0&&text.charCodeAt(end)>=128&&text.charCodeAt(end)<=191)end--;
+  while(end>0&&continues(text,end))end--;
   return text.slice(0,end);
 }
+function letterCount(text){var count=0,i;for(i=0;i<text.length;i++)if(!continues(text,i))count++;return count;}
 exports.slot=function(slot){if(typeof slot!=='number'||Math.floor(slot)!==slot||slot<1||slot>4)throw new Error('Choose one of the four fixed preset slots');return slot;};
 exports.replacement=function(config,draft){var proposed=configuration.copy(config);proposed.presets[exports.slot(draft.id)-1]=configuration.copy(draft);proposed.revision++;return configuration.validate(proposed);};
 /* create(reason): reason is an optional {get,set} holding the editor's reason ('' when clear). The core passes the
@@ -57,7 +61,10 @@ exports.create=function(reason){
     if(value==='Clear')input.text='';
     else if(value==='Del')input.text=withoutLastLetter(input.text);
     else if(value==='a/A'&&input.field==='name')input.lowercase=!input.lowercase;
-    else if(typeof value==='string'&&(keys(input).indexOf(value)>=0||(value===' '&&input.field==='name'))){if(untouched)input.text='';if(input.text.length<(input.field==='name'?24:3))input.text+=value;}
+    else if(typeof value==='string'&&(keys(input).indexOf(value)>=0||(value===' '&&input.field==='name'))){
+      if(untouched)input.text='';
+      if(letterCount(input.text)<(input.field==='name'?nameLength:percentageLength))input.text+=value;
+    }
     else throw new Error('Invalid preset input key');
     untouched=false;
   }

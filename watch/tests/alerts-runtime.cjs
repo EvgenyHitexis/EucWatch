@@ -1,6 +1,6 @@
 // Exercise actual watch entry, touch, saved Storage and active-high output.
 const assert=require('node:assert/strict');
-const {environment,evidence,tap}=require('./harness.cjs');
+const {environment,evidence,tap,frame}=require('./harness.cjs');
 const env=environment(),running=env.start();env.advance(200);
 env.touch(0,120,10);env.touch(1,120,120);env.advance(400);
 tap(env,running.core,'Vibration alerts');env.advance(600);
@@ -67,6 +67,9 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   heading.forEach((op,index)=>{assert.ok(op.y+op.size<=52,`${op.value} above the keys`);if(index)assert.ok(op.y>=heading[index-1].y+heading[index-1].size,`${op.value} below the line before`);});
   tap(screen,app.core,'0');screen.advance(800);
   assert.deepEqual(screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52).map(op=>op.value),['High PWM','1010 %'],'the next key clears the refusal');
+  for(let count=0;count<4;count++)tap(screen,app.core,'Del');
+  tap(screen,app.core,'.');tap(screen,app.core,'Set value');screen.advance(1200);
+  assert.deepEqual(screen.context.graphics.ops.filter(op=>op.kind==='text'&&op.x===120&&op.y<52).map(op=>op.value),['High PWM','Enter a number','. %']);
   app.stop();
 }
 // One failing write to the motor pin, in a pulse's stop or at shutdown, still leaves the motor off.
@@ -74,7 +77,7 @@ for(const [page,lines] of [[0,['High PWM','A threshold is required','to enable H
   const env=environment(),pin=env.context.D16,write=pin.write.bind(pin);let failures=0;
   pin.write=value=>{if(!value&&failures){failures--;throw Error('pin fault');}write(value);};
   const app=env.start();env.advance(200);app.core.action('alert_test',{alert:'battery'});failures=1;env.advance(1200);
-  assert.equal(pin.state,0,'a later stop switches the motor off');assert.match(app.core.view().vibration.output_error,/pin fault/);
+  assert.equal(pin.state,0,'a later stop switches the motor off');assert.equal(app.core.view().vibration.output_error,null,'no message once it is off');
   app.core.action('alert_test',{alert:'battery'});assert.equal(pin.state,1);failures=1;app.stop();
   assert.equal(pin.state,0,'shutdown switches the motor off');
   const written=[],motor=environment().require('sw-motor').create({write:value=>written.push(value),now:()=>0,
@@ -94,4 +97,27 @@ for(const marker of ['sw-starting','sw-recovery']){
   if(marker==='sw-starting')assert.ok(full.context.global.ShermanWatch,'the app starts without the marker');
   else{assert.deepEqual(advertised,['Sherman-recovery']);assert.ok(full.context.graphics.ops.some(op=>op.value==='RECOVERY'),'the recovery screen is drawn');}
 }
+// Shutdown and recovery go on past what fails.
+{
+  const stuck=environment(),pin=stuck.context.D16,write=pin.write.bind(pin),app=stuck.start();stuck.advance(200);
+  app.core.action('alert_test',{alert:'battery'});assert.equal(stuck.context.graphics.isOn,true);
+  pin.write=value=>{if(!value)throw Error('pin fault');write(value);};
+  assert.throws(()=>app.stop(),/pin fault/);
+  assert.equal(stuck.context.graphics.isOn,false,'the display is off though the motor is not');
+  const full=environment(),load=full.context.require;
+  full.context.require=name=>{const module=load(name);return name!=='Storage'?module:
+    {...module,write:(key,value)=>{if(key==='sw-restart')throw Error('storage full');module.write(key,value);}};};
+  full.context.storage['sw-recovery']='hold';full.boot();full.advance(200);
+  full.context.BTN1.state=1;full.advance(6000);
+  assert.equal(full.context.resets,1,'a held button restarts the watch though its storage is full');
+}
+// A wheel's alerts are remembered from its connection: an attempt that never connects forgets nothing.
+const swap=environment(),swapped=swap.start(),{core}=swapped;let at=0;
+begin(swapped);core.action('alerts_update',{alert:'battery',enabled:true,threshold:60});core.action('alerts_save');
+const attempt=wheel=>core.action('session_start',{wheel}).session;
+const connect=wheel=>{
+  core.action('connected',{session:attempt(wheel)});core.receive(core.view().session,frame({voltage:100}));swap.advance(at+=1000);
+  return core.view().vibration.events.filter(row=>row.alert==='battery'&&row.phase==='start').length;
+};
+assert.equal(connect('A'),1);attempt('B');assert.equal(connect('A'),1);assert.equal(connect('B'),2);swapped.stop();
 console.log('watch physical editor and actual active-high motor adapter: passed');

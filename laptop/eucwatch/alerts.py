@@ -29,19 +29,19 @@ class AlertScheduler:
         self.events: list[dict[str, Any]] = []
         self.queue: list[tuple[str, bool]] = []
         self.pattern: dict[str, Any] | None = None
-        self.active = {name: False for name in ALERTS}
+        # Per alert, from what raises it to what ends it. A raised battery alert does not sound again.
+        self.raised = {name: False for name in ALERTS}
         self.next_repeat: dict[str, float] = {}
-        self.battery_armed = True
         self.battery_rearm_since: float | None = None
         self.had_fresh = False
-        self.lost_reported = False
         self.fresh = False
 
     def configure(self, settings: dict[str, Any], now: float) -> None:
         proposed = validate_alerts(settings)
         for name in ALERTS:
             if proposed[name] != self.settings[name]:
-                self.active[name] = False
+                if name != "lost":  # only a reading ends it: see active_alerts()
+                    self.raised[name] = False
                 self.next_repeat.pop(name, None)
                 self.queue = [
                     entry for entry in self.queue if entry[0] != name or entry[1]
@@ -53,21 +53,19 @@ class AlertScheduler:
                 ):
                     self._cancel_pattern(now)
                 if name == "battery":
-                    self.battery_armed = True
                     self.battery_rearm_since = None
         self.settings = proposed
 
     def reset(self, now: float, *, clear_trace: bool = False, keep_signs: bool = False) -> None:
-        """Drop the motor work. keep_signs, for the same ride going on: only a reading ends lost or battery."""
+        """Drop the motor work. keep_signs, for the same ride going on: lost and battery stay active."""
         self._cancel_pattern(now)
         self.queue.clear()
-        self.active = {name: False for name in ALERTS}
+        self.raised["pwm"] = self.raised["speed"] = False
         self.next_repeat.clear()
         self.battery_rearm_since = None
         if not keep_signs:
-            self.battery_armed = True
+            self.raised["lost"] = self.raised["battery"] = False
             self.had_fresh = False
-            self.lost_reported = False
         self.fresh = False
         if clear_trace:
             self.events.clear()
@@ -121,27 +119,26 @@ class AlertScheduler:
                 and not self.pattern["test"]
             ):
                 self._cancel_pattern(now)
-            for name in ("pwm", "speed", "battery"):
-                self.active[name] = False
+            self.raised["pwm"] = self.raised["speed"] = False
             self.next_repeat.clear()
             self.battery_rearm_since = None
             if (
                 self.had_fresh
-                and not self.lost_reported
+                and not self.raised["lost"]
                 and self.settings["lost"]["enabled"]
             ):
                 self._enqueue("lost")
-                self.lost_reported = True
+                self.raised["lost"] = True
         else:
             self.had_fresh = True
-            self.lost_reported = False
+            self.raised["lost"] = False
             for name, value, hysteresis in (("pwm", pwm, 3), ("speed", speed, 2)):
                 setting = self.settings[name]
                 if not setting["enabled"] or value is None:
                     continue
                 threshold = setting["threshold"]
-                if self.active[name] and value <= threshold - hysteresis:
-                    self.active[name] = False
+                if self.raised[name] and value <= threshold - hysteresis:
+                    self.raised[name] = False
                     self.next_repeat.pop(name, None)
                     self.queue = [
                         entry for entry in self.queue if entry != (name, False)
@@ -152,21 +149,21 @@ class AlertScheduler:
                         and not self.pattern["test"]
                     ):
                         self._cancel_pattern(now)
-                elif not self.active[name] and value >= threshold:
-                    self.active[name] = True
+                elif not self.raised[name] and value >= threshold:
+                    self.raised[name] = True
                     self._enqueue(name)
             setting = self.settings["battery"]
             if setting["enabled"] and battery is not None:
                 threshold = setting["threshold"]
-                if battery <= threshold and self.battery_armed:
-                    self.battery_armed = False
+                if battery <= threshold and not self.raised["battery"]:
+                    self.raised["battery"] = True
                     self.battery_rearm_since = None
                     self._enqueue("battery")
                 elif battery >= threshold + 3:
                     if self.battery_rearm_since is None:
                         self.battery_rearm_since = now
                     if now - self.battery_rearm_since >= 5 - EPSILON:
-                        self.battery_armed = True
+                        self.raised["battery"] = False
                 else:
                     self.battery_rearm_since = None
         self.tick(now)
@@ -220,17 +217,22 @@ class AlertScheduler:
                 self._event("start", deadline)
         if self.fresh:
             for name, deadline in list(self.next_repeat.items()):
-                if self.active[name] and due(deadline):
+                if self.raised[name] and due(deadline):
                     self._enqueue(name)
         # A freshness boundary processes earlier edges only; stale evaluation
         # cancels measurement work before anything can start at the boundary.
         if inclusive:
             self._start_next(now)
 
-    def signs(self) -> list[str]:
-        """The alerts active now, each from the reading that raises it to the one that ends it."""
-        raised = {**self.active, "lost": self.lost_reported, "battery": not self.battery_armed}
-        return [name for name in PRIORITY if raised[name] and self.settings[name]["enabled"]]
+    def active_alerts(self) -> list[str]:
+        """The alerts active now, each from the reading that raises it until something ends it.
+
+        pwm and speed end on a lower reading, stale telemetry, a change of their settings or any reset.
+        lost ends on a fresh reading; battery on a reading that has stayed higher for 5 s or a change of
+        its settings; both also on a reset without keep_signs, as for another wheel or mode. A disabled
+        alert is not told.
+        """
+        return [name for name in PRIORITY if self.raised[name] and self.settings[name]["enabled"]]
 
     def view(self) -> dict[str, Any]:
         current = None

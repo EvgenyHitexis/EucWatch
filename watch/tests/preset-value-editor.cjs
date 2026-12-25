@@ -73,6 +73,12 @@ const bytes=text=>Buffer.from(text).toString('latin1');
 wideAction('preset_input_cancel');wideAction('preset_page',{page:0});
 wideAction('preset_update',{name:bytes('A€é')});wideAction('preset_input_begin');
 for(const left of ['A€','A']){wideAction('preset_input_key',{key:'Del'});assert.equal(wideApp.core.view().preset_input.text,bytes(left));}
+// The name limit counts letters: 23 two-byte letters take one more from the keypad and no other, and 24 are saved.
+wideAction('preset_input_cancel');wideAction('preset_update',{name:bytes('é'.repeat(23))});
+wideAction('preset_input_begin');for(const key of 'AB')wideAction('preset_input_key',{key});
+assert.equal(wideApp.core.view().preset_input.text,bytes('é'.repeat(23)+'A'),'the 24th letter is taken, the 25th refused');
+wideAction('preset_input_cancel');wideAction('preset_update',{name:bytes('é'.repeat(24))});wideAction('preset_save');
+assert.equal(wideApp.core.view().presets[0].name,bytes('é'.repeat(24)),'24 two-byte letters are saved');
 // AC9: a wheel name of 22 wide letters is cut by its drawn width, so it stays inside the screen.
 wide.require('sw-render').draw(wide.context.graphics,{...plain(wideApp.core.view()),screen:'connection',link_state:'idle',devices:[{id:'wheel',name:'W'.repeat(22)}]});
 const wheel=wide.context.graphics.ops.find(op=>op.kind==='text'&&/^W+\.\.\.$/.test(op.value));

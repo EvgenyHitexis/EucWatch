@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
+from .persistence import plain_cause
+
 LEFT_OUT = "left_out"  # the event of a note standing for entries that were not stored
 
 
@@ -64,16 +66,21 @@ class Recorder:
         except (TypeError, ValueError, RecursionError) as exc:
             stored = False
             line = self._line(self._note(row, kind=str(event)[:64], reason=str(exc)[:200]))
-        if len(self.queue) < self.max_queue:
-            self.queue.append(line)
-        else:
+        if not self._enqueue(row, line):
             stored = False
-            if self.overflow is None:
-                self.overflow = self._note(row, reason="Recording queue was full", count=0)
-            self.overflow["count"] += 1
         if not stored:
             self.left_out += 1
         return stored
+
+    def _enqueue(self, row: dict[str, Any], line: str) -> bool:
+        """Queue the line; a full queue leaves it out and notes how many it did."""
+        if len(self.queue) < self.max_queue:
+            self.queue.append(line)
+            return True
+        if self.overflow is None:
+            self.overflow = self._note(row, reason="Recording queue was full", count=0)
+        self.overflow["count"] += 1
+        return False
 
     @staticmethod
     def _line(row: dict[str, Any]) -> str:
@@ -122,7 +129,7 @@ class Recorder:
                             self.rejected += len(lines)
                             raise
             except (OSError, UnicodeError) as exc:
-                self.error = f"Recording storage failed: {exc}"
+                self.error = f"Recording storage failed: {plain_cause(exc)}"
                 self.rejected += len(lines)
             else:
                 self.written += len(lines)

@@ -121,11 +121,12 @@
       ]
     },
     "docs/acceptance/evidence/touch-layout/editor-laptop.json": {
-      "sha256": "828ed8d660dda9d74c66dd1f68c19345108adcfcd7cb4af8276548b5a22e7b23",
-      "commit": "0e6cb5ea8f23b2c9bfa50104e3c0fbd8b0089eac",
+      "sha256": "df657831965998e10f69fa37f61f250da1acdd133747444f9c367d546733ff2e",
+      "commit": "91575c5d0ac3ac8b13d14b434f92208c8afdc53e",
       "earlier_commits": [
         "6ddf5e546be94a4064ff0c409401e2651a035305",
-        "66cbc2145db9641798b548b05cab01ba95910d74"
+        "66cbc2145db9641798b548b05cab01ba95910d74",
+        "0e6cb5ea8f23b2c9bfa50104e3c0fbd8b0089eac"
       ]
     },
     "docs/acceptance/evidence/touch-layout/invalid-name-save.png": {
@@ -162,29 +163,32 @@
       ]
     },
     "watch/evidence/touch-layout/editor.json": {
-      "sha256": "fca37169439ca97710fb2c5a43a56b709618f3950ad6175d337d98e8447f4451",
-      "commit": "f6f92b5da37f9d3b14ca55f42042a29696cb35de",
+      "sha256": "6d29288b7bf8b46db78b3b4e3987cdf507f1c6f09536dc0ffe8ede6b837e3dfe",
+      "commit": "f2687549b94c3981a1408a97c39bef0ddad3c2f1",
       "earlier_commits": [
         "b5fa8cf27f6fda545ddac9bdbec8a3f8109e8392",
         "6ddf5e546be94a4064ff0c409401e2651a035305",
-        "ed879caa0b765aff0aa92e5e66c93d266a10cee7"
+        "ed879caa0b765aff0aa92e5e66c93d266a10cee7",
+        "f6f92b5da37f9d3b14ca55f42042a29696cb35de"
       ]
     },
     "watch/evidence/touch-layout/navigation.json": {
-      "sha256": "6ee025b6017711ae67750e30760d33a9cdfba89a91d176a7f9e1e3ecdf52dfd9",
-      "commit": "f6f92b5da37f9d3b14ca55f42042a29696cb35de",
+      "sha256": "b4468531e33e8c7c9094b5231747f56d42170f57e457e7160bfb1233d4c7b4e0",
+      "commit": "f2687549b94c3981a1408a97c39bef0ddad3c2f1",
       "earlier_commits": [
         "b5fa8cf27f6fda545ddac9bdbec8a3f8109e8392",
         "6ddf5e546be94a4064ff0c409401e2651a035305",
         "3f9bed82b5663336946b515b58e7201af759dda9",
-        "66cbc2145db9641798b548b05cab01ba95910d74"
+        "66cbc2145db9641798b548b05cab01ba95910d74",
+        "f6f92b5da37f9d3b14ca55f42042a29696cb35de"
       ]
     },
     "watch/evidence/touch-layout/value-editor.json": {
-      "sha256": "b848aaba19881c83f0f2405817dd3f52b0e3f90d975d1daa8655711689041cff",
-      "commit": "66cbc2145db9641798b548b05cab01ba95910d74",
+      "sha256": "8430dd0731acde0c07a2baa1f8974a372bb96f6c111be1f773eed39166dcf4ea",
+      "commit": "f2687549b94c3981a1408a97c39bef0ddad3c2f1",
       "earlier_commits": [
-        "6ddf5e546be94a4064ff0c409401e2651a035305"
+        "6ddf5e546be94a4064ff0c409401e2651a035305",
+        "66cbc2145db9641798b548b05cab01ba95910d74"
       ]
     },
     "watch/evidence/touch-layout/navigation-dashboard.svg": {

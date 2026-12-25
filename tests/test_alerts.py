@@ -16,6 +16,28 @@ class AlertTests(unittest.TestCase):
         app.action("alerts_update", alert=alert, enabled=True, threshold=threshold)
         return app.action("alerts_save")
 
+    def test_a_wheels_alerts_are_remembered_from_the_moment_it_connects(self):
+        clock = ManualClock()
+        app = Application(clock=clock)
+        self.enable(app, "battery", 60)
+        app.action("simulator_configure", voltage_V=100)
+
+        def attempt(wheel):
+            return app.transport_callback("live_start", wheel=wheel)["session"]
+
+        def connect(wheel):
+            app.transport_callback("live_connected", session=attempt(wheel))
+            for raw in app.simulator.notifications(now=app.elapsed()):
+                app.receive(app.session, raw)
+            clock.advance(1)
+            events = app.action("interact")["vibration"]["events"]
+            return sum(e["alert"] == "battery" and e["phase"] == "start" for e in events)
+
+        self.assertEqual(connect("A"), 1)
+        attempt("B")
+        self.assertEqual(connect("A"), 1)
+        self.assertEqual(connect("B"), 2)
+
     def test_defaults_and_invalid_enable_do_not_invent_or_save_thresholds(self):
         app = Application(clock=ManualClock())
         state = app.view()

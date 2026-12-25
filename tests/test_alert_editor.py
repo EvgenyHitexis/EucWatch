@@ -218,7 +218,7 @@ class AlertEditorTests(unittest.TestCase):
     def test_set_value_refuses_an_entry_outside_the_limits_or_without_a_number(self):
         # The watch refuses the same entries (shared trace and watch/tests/alert-editor.cjs).
         for page, alert, keys in ((0, "pwm", "101"), (0, "pwm", "707"), (1, "speed", "3276.8"),
-                                  (2, "battery", "."), (2, "battery", "100.01")):
+                                  (2, "battery", "."), (2, "battery", "0."), (2, "battery", "100.01")):
             with self.subTest(alert=alert, keys=keys):
                 app = settings()
                 app.action("alerts_begin")
@@ -228,9 +228,9 @@ class AlertEditorTests(unittest.TestCase):
                     app.action("threshold_key", key=key)
                 with self.assertRaises(ValueError) as refused:
                     app.action("threshold_done")
-                self.assertEqual(str(refused.exception), "Threshold outside supported range")
+                message = "Enter a number" if keys in (".", "0.") else "Threshold outside supported range"
                 state = app.view()
-                self.assertEqual(state["validation_error"], "Threshold outside supported range")
+                self.assertEqual((str(refused.exception), state["validation_error"]), (message, message))
                 self.assertEqual(state["threshold_entry"]["text"], keys)
                 self.assertIsNone(state["alerts_draft"][alert]["threshold"])
                 # The next key is accepted and clears the explanation.

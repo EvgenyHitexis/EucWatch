@@ -1,6 +1,6 @@
 // Actual watch App input/raw-parser/output seam. All radio/time/storage controlled.
 const assert=require('node:assert/strict');
-const {environment,flush,frame,evidence,drawnText,at}=require('./harness.cjs');
+const {environment,flush,frame,evidence,drawnText,at,finishes}=require('./harness.cjs');
 const record={issue:34,provenance:'Original production ES5 watch modules in Node VM; controlled clock/store/NRF, synthetic settings and movement derived from the sanitized WheelLog fixture; no physical operations',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',hardware_acceptance:'Pending owner-authorized actual-device controls, BLE writes, audible horn and recovery coexistence; #9/#31 remain open'};
 // Moving at 25 km/h and reporting the Road preset's settings, unless a step reports others.
 const road={speed:25,settings:{pedal_sensitivity:31,dynamic_assist:26,pedal_dip_compensation:10}};
@@ -34,6 +34,10 @@ assert.deepEqual(Array.from(moving.app.view().preset_attempt.readbacks||[]),[.1,
 console.log('watch one-tap moving preset, serial omitted-dip submission and two-frame confirmation: passed');
 }
 function testHorn(){
+ const riding=scenario(),shown=(over={})=>drawnText(riding.env,{...riding.app.view(),...over}).includes('km/h');
+ assert.equal(shown(),true);assert.equal(shown({settings_damaged:true}),false,'the settings message takes the place of km/h');
+ riding.at(1.2);riding.app.action('button_down');
+ assert.equal(shown(),false,'a horn message takes the place of km/h');
  const test=scenario();test.app.action('swipe',{direction:'down',from_top:true});test.app.action('sleep');
  test.app.action('button_down');test.app.action('button_down');test.at(.1);test.app.action('button_hold');test.app.action('button_up');
  assert.equal(test.writes.length,0,'whole sleeping button cycle consumed');
@@ -112,4 +116,4 @@ async function testWriter(){
  if(!process.env.EUCWATCH_CONTROL_CASE)evidence.json('watch/evidence/local-presets/regression-control.json',record);
  console.log('watch same-session 2v14 property-selected 20-byte writer, horn request, bounded hang and late rejection: passed');
 }
-if(process.env.EUCWATCH_CONTROL_CASE==='horn')testHorn();else if(process.env.EUCWATCH_CONTROL_CASE==='writer')testWriter().catch(error=>{console.error(error);process.exitCode=1;});else{testMoving();testHorn();testFailureTraces();testWriter().catch(error=>{console.error(error);process.exitCode=1;});}
+if(process.env.EUCWATCH_CONTROL_CASE==='horn')testHorn();else if(process.env.EUCWATCH_CONTROL_CASE==='writer')finishes(testWriter);else{testMoving();testHorn();testFailureTraces();finishes(testWriter);}

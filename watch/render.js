@@ -1,6 +1,6 @@
 /* Original 240x240, 1-bpp presentation; Canvas layout carried to Espruino Graphics.
    Both editors wrap a refusal's reason at spaces. The alert editor keeps its title above it, and the
-   threshold keypad keeps the alert's name above "Invalid threshold", as the laptop Canvas does (frontend/src/watch-screen.ts). */
+   threshold keypad keeps the alert's name above "Invalid threshold" or "Enter a number", as the laptop Canvas does (frontend/src/watch-screen.ts). */
 exports.draw = function (g, state) {
   var d = state.dashboard, i, x, y, layout = require('sw-controls'), slots;
   // The font has only plain ASCII: each run of anything else, in a name or a message, shows as one ?.
@@ -15,7 +15,7 @@ exports.draw = function (g, state) {
     return size;
   }
   // value as drawn; one wider than width is cut and ends in ...
-  function cut(value,size,width){
+  function cutToWidth(value,size,width){
     var shown=drawable(value),end='';g.setFont('Vector',size);
     while(shown&&g.stringWidth(shown+end)>width){shown=shown.slice(0,-1);end='...';}
     return shown+end;
@@ -36,10 +36,11 @@ exports.draw = function (g, state) {
     var r=slot.rect;
     text(value,slot.align<0?r[0]:slot.align>0?r[2]:(r[0]+r[2])/2,r[1],size||slot.size,slot.align,ink);
   }
+  function putBlack(value,slot){put(value,slot,0,0);}
   // An active alert's sign: its number swapped, black on a filled block.
   function signed(alert,value,slot,block){
     if(state.alert_signs.indexOf(alert)<0){put(value,slot);return;}
-    var r=block.rect;g.setColor(1);g.fillRect(r[0],r[1],r[2],r[3]);put(value,slot,0,0);
+    var r=block.rect;g.setColor(1);g.fillRect(r[0],r[1],r[2],r[3]);putBlack(value,slot);
   }
   function box(r){g.setColor(1);g.drawRect(r[0],r[1],r[2],r[3]);}
   function button(target){
@@ -104,6 +105,7 @@ exports.draw = function (g, state) {
   } else if (state.screen === 'settings') {
     var message=state.horn_feedback?state.horn_feedback.message:state.validation_error||(state.link_state==='stuck'?d.connection:state.wheel_link_error)||(state.settings_damaged?'Settings damaged':state.persistence_error?'Configuration needs review':'');
     put(message||'SETTINGS',message?slots.message:slots.title);controls();
+    if(state.link_state==='searching'||state.link_state==='none_found')put(d.connection,slots.search);
   }else if(state.screen==='alerts'){
     var name=['pwm','speed','battery','lost'][state.alert_page],label=require('sw-configuration').alertDefinitions[name].label;
     controls();
@@ -113,7 +115,7 @@ exports.draw = function (g, state) {
     if(name==='lost')put('1 short pulse',slots.lost_note);
   }else if(state.screen==='threshold'){
     var entry=state.threshold_entry,definition=require('sw-configuration').alertDefinitions[entry.alert],refused=!!state.validation_error;
-    put(definition.label,refused?slots.title_over_notice:slots.title);if(refused)put('Invalid threshold',slots.notice);
+    put(definition.label,refused?slots.title_over_notice:slots.title);if(refused)put(state.validation_error==='Enter a number'?state.validation_error:'Invalid threshold',slots.notice);
     put((entry.text||'-')+' '+definition.unit,refused?slots.value_under_notice:slots.value);controls();
   } else if(state.screen==='connection'){
     put('SELECT WHEEL',slots.title);
@@ -125,8 +127,8 @@ exports.draw = function (g, state) {
     }else{
       var targets=layout.targets(state);
       for(i=0;i<state.devices.length;i++){
-        var row=slots.devices[i],name=row.name;box(targets[i].rect);
-        put(cut(state.devices[i].name||'Unnamed wheel',name.size,name.rect[2]-name.rect[0]),name);
+        var row=slots.devices[i],nameSlot=row.name;box(targets[i].rect);
+        put(cutToWidth(state.devices[i].name||'Unnamed wheel',nameSlot.size,nameSlot.rect[2]-nameSlot.rect[0]),nameSlot);
         put(state.devices[i].id,row.address);
       }
     }
@@ -136,11 +138,11 @@ exports.draw = function (g, state) {
     var tip=slots.battery_tip.rect;box(slots.battery.rect);g.fillRect(tip[0],tip[1],tip[2],tip[3]);
     if (d.charging) put('+',slots.charging);
     signed('speed',d.speed,slots.speed,slots.speed_sign);
-    var said=!state.horn_feedback&&state.preset_message;
-    if(!said)put('km/h',slots.speed_unit);
+    // A message takes the place of the speed's unit: the two would share a pixel row.
     if(state.horn_feedback)put(state.horn_feedback.message,slots.message);
-    else if(said)presetMessage(said);
+    else if(state.preset_message)presetMessage(state.preset_message);
     else if(state.settings_damaged)put((state.settings_fallback==='standard'?'Standard':'Last good')+' settings in use',slots.message);
+    else put('km/h',slots.speed_unit);
     put('PWM',slots.pwm_label); signed('pwm',d.pwm+'%',slots.pwm,slots.pwm_sign);
     var divider=slots.divider.rect;g.setColor(1); g.drawLine(divider[0],divider[1],divider[2],divider[3]);
     signed('battery',d.wheel_battery_percent+'% est.',slots.wheel_battery,slots.wheel_battery_sign);
