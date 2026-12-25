@@ -20,7 +20,7 @@ fi
 # The acceptance tests; they do not need Chrome.
 locked_python laptop:tests -m unittest discover -s tests/acceptance -p 'test_*.py'
 # A test whose promise never settles lets Node exit 0 in silence, so each name a runner lists needs its passed line.
-for runner in tests/acceptance/accept_watch.cjs tests/acceptance/accept_watch_followup.cjs; do
+for runner in tests/acceptance/accept_*.cjs; do
   names=$(node "$runner" --list)
   output=$(node "$runner") || { echo "$output"; exit 1; }
   echo "$output"
