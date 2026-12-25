@@ -1,6 +1,6 @@
 // Complete bundle build/staging/activation rehearsal and versioned runtime.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),child=require('node:child_process');
-const {environment,flush,evidence,readJson,repo,python,tap}=require('./harness.cjs');
+const {environment,flush,evidence,readJson,repo,python,tap,finishes}=require('./harness.cjs');
 const source=path.join(repo,'watch');
 const digest=crypto.createHash('sha256');for(const name of fs.readdirSync(source).filter(name=>name.endsWith('.js')).sort())digest.update(name).update(fs.readFileSync(path.join(source,name)));
 const version=digest.digest('hex').slice(0,8),directory=path.join(repo,'.test-output/watch-preset-editor',version);
@@ -12,7 +12,7 @@ assert.equal(rehearsal.outcome.status,'verified');assert.equal(rehearsal.writes.
 const manifest=JSON.parse(fs.readFileSync(path.join(directory,'manifest.json'),'utf8'));
 assert.ok(manifest.files.some(row=>row.name==='sw-'+version+'-preset-editor'));
 function install(env){for(const row of manifest.files)env.context.storage[row.name]=fs.readFileSync(path.join(directory,row.name+'.bin'),'utf8');env.context.storage['sw-active.json']=JSON.stringify({schema:1,version,main:manifest.main});}
-(async()=>{
+finishes(async()=>{
   const fixture=readJson('docs/acceptance/scenarios/local-presets.json'),configurations=[];
   let imports=[];
   for(const test of [{name:'fresh',expected:fixture.fresh},...fixture.cases]){
@@ -38,4 +38,4 @@ function install(env){for(const row of manifest.files)env.context.storage[row.na
   assert.ok(failed.context.global.ShermanRecovery);assert.ok(failed.context.storage['sw-starting'],'failed startup retains independent recovery guard');
   evidence.json('watch/evidence/local-presets/bundle.json',{issue:50,manifest,rehearsal,configurations,versioned_runtime:'fresh/migrated/custom local configuration and Save survive compatible startup; no draft, command or confirmation replay',native_imports:imports,recovery:'held button bypasses imports; absent main retains recovery guard',artifact:path.relative(repo,directory),hardware:'all hardware, flash capacity and authorization are simulated; display/input/vibration, memory fit, live controls and deployment pending'});
   console.log('complete versioned watch bundle, synthetic staging/activation and independent recovery: passed ('+version+')');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+});
