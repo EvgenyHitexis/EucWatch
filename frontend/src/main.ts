@@ -1,6 +1,6 @@
 /** Polls the application, posts actions, and joins the watch screen and the panel. */
 import './style.css';
-import { mountPanel, panelMarkup, type Session } from './panel';
+import { mountPanel, panelMarkup, requestFailure, type Session } from './panel';
 import { mountWatchScreen, watchMarkup, type View, type WatchInput } from './watch-screen';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -164,7 +164,7 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
     await refresh();
     return answered;
   } catch (error) {
-    const refusal = error instanceof Error ? error.message : 'Action could not be sent';
+    const refusal = requestFailure(error);
     panel.showError(control, refusal);
     if (alertEditorAction(actionName) && !delivered) undeliveredAlertError = refusal;
     if (actionName.startsWith('preset_')) presetError = refusal;

@@ -12,7 +12,7 @@ from aiohttp import web
 from eucwatch import Application
 from eucwatch.clock import SystemClock
 from eucwatch.lease import Conflict, ControllerExpired, ControllerLease, Refused
-from eucwatch.live import LiveSession
+from eucwatch.live import EXPECTED, LiveSession
 from eucwatch.live_control import LiveControl
 from eucwatch.persistence import FileStore, plain_cause
 from eucwatch.recording import Recorder
@@ -22,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[2]
 log = logging.getLogger(__name__)
 REQUEST_BYTES = 16 * 1024 * 1024 + 4096  # a recording's own limit and the fields around it
 def cause(exc: Exception) -> str:
-    """A failure as the page tells it: the error's type and plain cause."""
-    name, reason = type(exc).__name__, plain_cause(exc)
+    """A failure as the page tells it: the error's type and plain cause, or that it was unexpected."""
+    name = type(exc).__name__
+    # A bare RuntimeError carries a sentence; another unforeseen error carries a programmer's words.
+    if type(exc) is not RuntimeError and not isinstance(exc, EXPECTED):
+        return f"{name}: unexpected error"
+    reason = plain_cause(exc)
     return name if reason == name else f"{name}: {reason}"
 
 

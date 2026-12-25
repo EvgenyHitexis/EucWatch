@@ -38,7 +38,7 @@ export function mountBackup(action:(name:string,payload:Record<string,unknown>,c
       if(started!==epoch())return refuse('Session or saved content changed while reading; review again.');
       const accepted=await action('configuration_import_prepare',{content},'configuration-review');
       status.textContent=accepted ? 'Review the complete candidate, then Restore or Cancel.' : 'Import refused; active content preserved. See the validation message.';
-    } catch(error){refuse(error instanceof Error ? error.message : 'Configuration file could not be read.');}
+    } catch {refuse('Configuration file could not be read.');}
     finally {reading=false;}
   });
   section.querySelector('#configuration-restore')!.addEventListener('click',async()=>{

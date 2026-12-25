@@ -1,5 +1,7 @@
 import asyncio
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from aiohttp.test_utils import TestClient, TestServer
@@ -7,6 +9,9 @@ from aiohttp.test_utils import TestClient, TestServer
 from eucwatch import Application, ManualClock
 from eucwatch.lease import ControllerLease
 from eucwatch.live import LiveSession
+from eucwatch.persistence import FileStore, plain_cause
+from eucwatch.recording import Recorder
+from eucwatch.scenarios import MemoryScenarioStore, ScenarioLibrary
 from eucwatch.server import create_app
 
 
@@ -118,6 +123,43 @@ class LocalApplication(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(transport.call_count, 1)
         self.assertGreater(control.call_count, 1)
         self.assertEqual(len(logged.records), 2)
+
+    async def test_an_unexpected_background_error_is_told_by_its_kind_alone(self):
+        app = Application(clock=ManualClock())
+        fault = AttributeError("'NoneType' object has no attribute 'encode'")
+        with patch.object(app, 'tick', side_effect=fault), self.assertLogs('eucwatch.server', 'ERROR'):
+            async with TestClient(TestServer(create_app(app))) as client:
+                await asyncio.sleep(.1)
+                shown = (await (await client.get('/api/state')).json())['background_error']
+        self.assertEqual(shown, 'AttributeError: unexpected error')
+
+    async def test_each_failure_names_a_plain_cause_and_an_unexpected_one_is_logged(self):
+        def refused(*_, **__):
+            raise PermissionError(13, 'Permission denied', '/home/rider/rides/file')
+        async def lost(**_):
+            raise EOFError
+        app, store = Application(clock=ManualClock()), MemoryScenarioStore()
+        with self.assertRaisesRegex(ValueError, '^Invalid scenario: not valid JSON$'):
+            ScenarioLibrary().review('{bad')
+        store.load = store.save = refused
+        library = ScenarioLibrary(store)
+        self.assertEqual(library.persistence_error, 'Saved scenario could not be loaded: Permission denied')
+        library.save_current(app.view()['simulator'], 'Ride')
+        self.assertEqual(library.persistence_error, 'Scenario could not be saved: Permission denied')
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'settings.json').write_text('{bad')
+            with self.assertRaisesRegex(ValueError, 'Configuration is not valid JSON$'):
+                FileStore(Path(folder) / 'settings.json').load()
+            recorder = Recorder(Path(folder) / 'ride.jsonl', writer=refused)
+            recorder.record('start')
+            await recorder.drain()
+        self.assertEqual(recorder.status()['error'], 'Recording storage failed: Permission denied')
+        self.assertEqual(plain_cause(RuntimeError('/home/rider/my rides broke')), 'RuntimeError')
+        with patch.object(app, 'tick', side_effect=KeyError), self.assertLogs('eucwatch', 'ERROR') as logged:
+            await LiveSession(app, scanner=type('Scanner', (), {'discover': staticmethod(lost)})).discover()
+            async with TestClient(TestServer(create_app(app))):
+                await asyncio.sleep(.1)
+        self.assertEqual([record.exc_info is not None for record in logged.records], [True, True])
 
 
 class GatedLive(LiveSession):
