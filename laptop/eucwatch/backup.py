@@ -15,11 +15,15 @@ def export(config: dict[str, Any]) -> dict[str, Any]:
     return validate_configuration(config)
 
 
+class _Duplicate(ValueError):
+    """The one refusal of the parse that is in our own words."""
+
+
 def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"Duplicate configuration field: {key}")
+            raise _Duplicate(f"Duplicate configuration field: {key}")
         result[key] = value
     return result
 
@@ -53,8 +57,13 @@ def prepare(content: Any, base_revision: int) -> dict[str, Any]:
         raise ValueError("Configuration exceeds the supported size (32 KiB)")
     try:
         parsed = json.loads(content, object_pairs_hook=_object)
-    except (ValueError, RecursionError) as exc:
+    except _Duplicate as exc:
         raise ValueError(f"Invalid configuration JSON: {exc}") from exc
+    except RecursionError as exc:
+        raise ValueError("Configuration is nested too deeply") from exc
+    except ValueError as exc:
+        # The parser's own words name a column or an interpreter setting.
+        raise ValueError("Configuration is not valid JSON") from exc
     normalized, migration = migrate(parsed)
     return {
         "content": normalized,
