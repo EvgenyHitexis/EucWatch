@@ -18,12 +18,17 @@ function connectionLine(linkState, held) {
 }
 // options: the core's own. parts: its alerts, control, editor, alertEditor and horn, and transportStatus(),
 // disconnectAvailable() and current().
+// Comments stay outside the function: Espruino keeps function text in RAM.
+//   - lastView is the signature of what the screen shows, or of a paint given up on; '' after a failed paint.
+//   - screenState(held): what the renderer, the touch targets and the paint signature read. The loop builds this alone:
+//     settings are handed over uncopied, and no figure for diagnosis is gathered.
+//   - view(): the screen state and everything else a caller outside the core may ask for.
+//   - paint(now): now is when the core's tick began. Paints at most every paintInterval, and only when the signature
+//     changed. A paint that fails is retried up to 5 times in a row, then waits for the next change. received_at is
+//     read after present returns.
 exports.create = function (options, parts) {
   var clock=options.clock,alerts=parts.alerts,control=parts.control,editor=parts.editor,alertEditor=parts.alertEditor,horn=parts.horn;
-  // lastView is the signature of what the screen shows, or of a paint given up on; '' after a failed paint.
   var lastAttempt=-Infinity,lastPaint=-Infinity,lastView='',retries=0,paintCount=0,paintDuration=0,maxPaintDuration=0,visibleReceipt=null,maxReceiptToPaint=0;
-  // What the renderer, the touch targets and the paint signature read. The loop builds this alone: settings are handed
-  // over uncopied, and no figure for diagnosis is gathered.
   function screenState(held) {
     held=held||parts.current();
     var live=held.fresh,values=held.telemetry,controlState=control.view(),editing=editor.view(),alertView=alertEditor.view();
@@ -56,7 +61,6 @@ exports.create = function (options, parts) {
         watch_battery_simulated: false, charging: held.watch_battery.charging,
         connection: connectionLine(linkState, held) } };
   }
-  // The screen state and everything else a caller outside the core may ask for.
   function view() {
     var held=parts.current(),state=screenState(held),vibration=alerts.view();
     vibration.output=options.vibration_status?options.vibration_status():null;
@@ -78,8 +82,6 @@ exports.create = function (options, parts) {
       memory: options.memory ? options.memory() : null };
     return state;
   }
-  // now is when the core's tick began. Paints at most every 0.2 s, and only when the signature changed. A paint that
-  // fails is retried up to 5 times in a row, then waits for the next change.
   function paint(now){
     var state,signature;
     if (options.present && now - lastAttempt >= paintInterval - 0.000000001) {
@@ -95,7 +97,7 @@ exports.create = function (options, parts) {
         lastView = signature; retries = 0; lastPaint = now; paintCount++;
         paintDuration=Math.max(0,clock.now()-now);maxPaintDuration=Math.max(maxPaintDuration,paintDuration);
         if(state.awake&&state.fresh){
-          var received=parts.current().received_at; // read after present returns
+          var received=parts.current().received_at;
           if(visibleReceipt!==received){visibleReceipt=received;maxReceiptToPaint=Math.max(maxReceiptToPaint,clock.now()-received);}
         }
       }
