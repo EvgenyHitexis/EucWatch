@@ -70,12 +70,14 @@ function presetEditorSlots(state){
   return {heading:[slot(60,8,180,12,0,state.preset_page===3?9:undefined),slot(60,23,180,12)],
     notice:[slot(60,8,180,10,0,23),slot(60,18,180,10,0,23),slot(60,28,180,10,0,23),slot(60,38,180,10,0,23)],position:row(49,12)};
 }
-// A Preset message is one line, or two when it gives a reason.
+// A Preset message is one line, or two when it gives a reason. A button's line under its name holds why the Preset is
+// unavailable, or the word on the confirmed mark's band.
 function presetsSlots(state){
+  var buttons=exports.targets(state).map(function(target){var r=target.rect;return {rect:r,under:r[3]-18};});
   return {title:row(10,15),preset_line:row(10,16),preset_lines:[row(3,16),row(22,16)],note:slot(0,199,240,8),
     results:[slot(0,208,240,9),slot(0,218,240,9),slot(0,228,240,9)],
-    unavailable:exports.targets(state).map(function(target){var r=target.rect;return slot(r[0],r[3]-18,r[2],10);}),
-    confirmed:exports.targets(state).map(function(target){var r=target.rect;return {rect:[r[0]+3,r[3]-20,r[2]-3,r[3]-3],text:slot(r[0],r[3]-18,r[2],12)};}),
+    unavailable:buttons.map(function(button){var r=button.rect;return slot(r[0],button.under,r[2],10);}),
+    confirmed:buttons.map(function(button){var r=button.rect;return {rect:[r[0]+3,r[3]-20,r[2]-3,r[3]-3],text:slot(r[0],button.under,r[2],12)};}),
     banner:mark(0,0,239,31),banner_text:row(10,11)};
 }
 // search is the Connect wheel row's second line, under its label.
