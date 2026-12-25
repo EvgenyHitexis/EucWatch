@@ -57,7 +57,7 @@ class AlertScheduler:
         self.settings = proposed
 
     def reset(self, now: float, *, clear_trace: bool = False, keep_signs: bool = False) -> None:
-        """Drop the motor work. keep_signs, for the same ride going on: only a reading ends lost or battery."""
+        """Drop the motor work. keep_signs, for the same ride going on: lost and battery stay active."""
         self._cancel_pattern(now)
         self.queue.clear()
         self.raised["pwm"] = self.raised["speed"] = False
@@ -225,7 +225,13 @@ class AlertScheduler:
             self._start_next(now)
 
     def active_alerts(self) -> list[str]:
-        """The alerts active now, each from the reading that raises it to the one that ends it."""
+        """The alerts active now, each from the reading that raises it until something ends it.
+
+        pwm and speed end on a lower reading, stale telemetry, a change of their settings or any reset.
+        lost ends on a fresh reading; battery on a reading that has stayed higher for 5 s or a change of
+        its settings; both also on a reset without keep_signs, as for another wheel or mode. A disabled
+        alert is not told.
+        """
         return [name for name in PRIORITY if self.raised[name] and self.settings[name]["enabled"]]
 
     def view(self) -> dict[str, Any]:
