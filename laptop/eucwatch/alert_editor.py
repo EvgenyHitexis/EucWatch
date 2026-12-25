@@ -54,6 +54,7 @@ class AlertEditor:
     - A threshold entry opens on the present threshold, which the first digit or point ('0.')
       replaces; backspace edits it instead. Set value refuses a point with no digit typed with
       "Enter a number".
+    - back(): one step back, closing the entry or else the draft.
     - action(name, payload, config): one name from ACTIONS. A refused action raises ValueError and
       leaves the reason alone, except that a refused Save or Set value sets it. Every other accepted
       action clears the reason; an accepted Save leaves it to the caller's close(). Returns None,
