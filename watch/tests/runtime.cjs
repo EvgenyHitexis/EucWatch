@@ -1,7 +1,7 @@
 // Execute original main + actual hardware/native-driver modules with fake pins/radio.
 const assert=require('node:assert/strict');
-const {environment,flush,fixture,evidence,tap}=require('./harness.cjs');
-(async()=>{
+const {environment,flush,fixture,evidence,tap,finishes}=require('./harness.cjs');
+finishes(async()=>{
   // Every journey's paints, in order, recorded from the present(state) hook production main gives the core: main
   // creates the core through the environment's cached sw-app module, so wrapping its create sees each call. A repeated
   // identical frame is kept, so an extra paint shows up in the evidence.
@@ -152,4 +152,4 @@ const {environment,flush,fixture,evidence,tap}=require('./harness.cjs');
   }
   evidence.json('watch/evidence/local-presets/regression-offline.json',{issue:32,provenance:'Node VM executes original ES5 application/hardware; fake radio/pins/clock; SVG replays Graphics operations, host fonts',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',observed:'240x240 1-bpp buffer7200; sourcebattery97/avg4.09; battery sampling/pinrelease; raw816 nav/wake; D16 startup0 inactive; failed reconnect retries up to3 and later recovery requires newtelemetry; independent recovery beforeimports',hardware_acceptance:'pending: no deployment, device memory, radio, fonts, timing or physical controls measured',paints});
   console.log('actual watch entry/hardware, battery, touch/button, fake direct BLE and recovery: passed');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+});
