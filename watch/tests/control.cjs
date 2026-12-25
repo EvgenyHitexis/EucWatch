@@ -1,6 +1,6 @@
 // Actual watch App input/raw-parser/output seam. All radio/time/storage controlled.
 const assert=require('node:assert/strict');
-const {environment,flush,frame,evidence,drawnText,at}=require('./harness.cjs');
+const {environment,flush,frame,evidence,drawnText,at,finishes}=require('./harness.cjs');
 const record={issue:34,provenance:'Original production ES5 watch modules in Node VM; controlled clock/store/NRF, synthetic settings and movement derived from the sanitized WheelLog fixture; no physical operations',fixture:'experiments/laptop-feasibility/evidence/fixture-recording.jsonl',hardware_acceptance:'Pending owner-authorized actual-device controls, BLE writes, audible horn and recovery coexistence; #9/#31 remain open'};
 // Moving at 25 km/h and reporting the Road preset's settings, unless a step reports others.
 const road={speed:25,settings:{pedal_sensitivity:31,dynamic_assist:26,pedal_dip_compensation:10}};
@@ -116,4 +116,4 @@ async function testWriter(){
  if(!process.env.EUCWATCH_CONTROL_CASE)evidence.json('watch/evidence/local-presets/regression-control.json',record);
  console.log('watch same-session 2v14 property-selected 20-byte writer, horn request, bounded hang and late rejection: passed');
 }
-if(process.env.EUCWATCH_CONTROL_CASE==='horn')testHorn();else if(process.env.EUCWATCH_CONTROL_CASE==='writer')testWriter().catch(error=>{console.error(error);process.exitCode=1;});else{testMoving();testHorn();testFailureTraces();testWriter().catch(error=>{console.error(error);process.exitCode=1;});}
+if(process.env.EUCWATCH_CONTROL_CASE==='horn')testHorn();else if(process.env.EUCWATCH_CONTROL_CASE==='writer')finishes(testWriter);else{testMoving();testHorn();testFailureTraces();finishes(testWriter);}

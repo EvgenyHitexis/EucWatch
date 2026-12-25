@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
-const {environment,flush,dispatchRecordedInput,snapshot,evidence,laptopTrace,plain,readJson,watchSourceHashes,tap}=require('./harness.cjs');
+const {environment,flush,dispatchRecordedInput,snapshot,evidence,laptopTrace,plain,readJson,watchSourceHashes,tap,finishes}=require('./harness.cjs');
 const laptop=readJson(laptopTrace('touch-layout/navigation-laptop.json'));
-(async()=>{
+finishes(async()=>{
  const env=environment();let running=env.start(),now=200;env.advance(now);const states=[];
  for(const [index,event] of laptop.timeline.entries()){
   dispatchRecordedInput(env,event);
@@ -18,4 +18,4 @@ const laptop=readJson(laptopTrace('touch-layout/navigation-laptop.json'));
  running.stop();
  evidence.json('watch/evidence/touch-layout/navigation.json',{spec:'docs/design/preset-value-editor.md',provenance:'exact laptop pointer trace through production CST816 interrupts/main/controls/Graphics/native Storage; simulated inputs, clock, BLE, flash; no device operations',states,saved,storage:env.storageEffects,packets:[],outcome:'passed',source_sha256:watchSourceHashes()});
  console.log('watch exact laptop swipe trace, input, rendering, Storage and alert hierarchy: passed');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+});

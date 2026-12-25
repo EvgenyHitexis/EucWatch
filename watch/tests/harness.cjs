@@ -243,5 +243,11 @@ const sourceHashes=files=>Object.fromEntries(files.map(file=>[file,sha256(file)]
 const watchSourceHashes=()=>sourceHashes(fs.readdirSync(watch).filter(name=>name.endsWith('.js')).map(name=>'watch/'+name));
 // The laptop interpreter for the differential suites.
 const python=()=>process.env.EUCWATCH_TEST_PYTHON||repoPath('experiments/laptop-feasibility/.venv/bin/python');
+// Node exits 0 when an awaited promise never settles and nothing else is left to do, so a suite that awaits runs here.
+const finishes=suite=>{
+  const unfinished=()=>{console.error(path.relative(repo,process.argv[1])+' did not finish');process.exitCode=1;};
+  process.once('exit',unfinished);
+  suite().catch(error=>{console.error(error);process.exitCode=1;}).then(()=>process.removeListener('exit',unfinished));
+};
 
-module.exports={environment,flush,target,at,tap,dispatchRecordedInput,fixture,frame,svg,evidence,laptopTrace,snapshot,alertEditor,drawnText,fakeTransport,message,replayAlertEditorTrace,plain,repo,repoPath,readJson,sha256,sourceHashes,watchSourceHashes,python};
+module.exports={finishes,environment,flush,target,at,tap,dispatchRecordedInput,fixture,frame,svg,evidence,laptopTrace,snapshot,alertEditor,drawnText,fakeTransport,message,replayAlertEditorTrace,plain,repo,repoPath,readJson,sha256,sourceHashes,watchSourceHashes,python};

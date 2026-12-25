@@ -1,10 +1,10 @@
 // Shared literal contracts through production main, native touch/Graphics/Storage/GATT.
 const assert=require('node:assert/strict');
-const {environment,flush,frame,evidence,plain,readJson,watchSourceHashes,tap}=require('./harness.cjs');
+const {environment,flush,frame,evidence,plain,readJson,watchSourceHashes,tap,finishes}=require('./harness.cjs');
 const fixture=readJson('docs/acceptance/scenarios/local-presets.json');
 const settings=(pedal_sensitivity,dynamic_assist,pedal_dip_compensation)=>({settings:{pedal_sensitivity,dynamic_assist,pedal_dip_compensation}});
 const results=[];
-(async()=>{
+finishes(async()=>{
   for(const test of [{name:'fresh',expected:fixture.fresh},...fixture.cases]){
     const env=environment();if(test.input)env.context.storage['sw-config.json']=JSON.stringify(test.input);
     let running=env.start();assert.deepEqual(plain(running.core.view().config),test.expected);
@@ -61,4 +61,4 @@ const results=[];
   running.stop();
   evidence.json('watch/evidence/local-presets/defaults.json',{issue:45,provenance:'production main, native Storage, CST816, Graphics, parser and GATT; simulated pins, flash, clock and BLE; no hardware operations',results,source_sha256:watchSourceHashes()});
   console.log('watch defaults/migration/recovery/native lists/application: passed');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+});
