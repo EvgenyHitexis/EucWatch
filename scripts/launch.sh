@@ -5,8 +5,11 @@ page=frontend/dist/index.html
 if [[ ! -f "$page" || ! -x experiments/laptop-feasibility/.venv/bin/python ]]; then
   ./scripts/setup.sh
 # The watch modules are those frontend/src/watch-layout.ts builds into the page.
-elif [[ -n "$(find frontend/src frontend/index.html watch/{controls,preset-editor,alert-editor,configuration}.js -newer "$page")" ]]; then
-  npm run build --prefix frontend
+elif [[ -n "$(find frontend/src frontend/index.html frontend/{package.json,package-lock.json,tsconfig.json} watch/{controls,preset-editor,alert-editor,configuration}.js -newer "$page"
+  find frontend -maxdepth 1 -name 'vite.config.*' -newer "$page")" ]]; then
+  if [[ ! -d frontend/node_modules ]] || ! npm run build --prefix frontend; then
+    echo "The page is out of date and could not be built; ./scripts/setup.sh puts it right." >&2
+  fi
 fi
 port="${EUCWATCH_PORT:-8765}"
 url="http://127.0.0.1:$port"
