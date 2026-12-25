@@ -6,6 +6,7 @@ exports.start=function(options){
   var store=options.store||require('sw-store').create(),clock=options.clock||{now:getTime},radio=options.radio||NRF;
   var storage=require('Storage'),started=clock.now(),proven=false,failingSince=null,lastError=null,timer;
   var painted=false,paintThrew=false;
+  var provenAfter=10,failingLimit=1; // seconds
   function guarded(step){try{step();}catch(error){}}
   // Ends the loop, the wheel connection and the hardware; a fault in one step does not stop the next.
   function shutDown(){
@@ -20,9 +21,9 @@ exports.start=function(options){
       if(stopped||paintThrew)return;
       // Until the first paint succeeds no turn is good: it is retried only every 0.2 s, and the turns between would
       // hide that it keeps failing.
-      if(!painted){if(clock.now()-failingSince>=1)failed(lastError);return;}
+      if(!painted){if(clock.now()-failingSince>=failingLimit)failed(lastError);return;}
       if(!BTN1.read())E.kickWatchdog();
-      if(!proven&&clock.now()-started>=10){if(storage.read('sw-starting'))storage.erase('sw-starting');proven=true;}
+      if(!proven&&clock.now()-started>=provenAfter){if(storage.read('sw-starting'))storage.erase('sw-starting');proven=true;}
       failingSince=null;
     }catch(error){failed(error);}
   }
@@ -32,7 +33,7 @@ exports.start=function(options){
     guarded(function(){hardware.vibrationOutput({phase:'stop'});});
     if(stopped)return;
     if(failingSince===null)failingSince=clock.now();
-    if(clock.now()-failingSince<1)return;
+    if(clock.now()-failingSince<failingLimit)return;
     guarded(function(){storage.write('sw-last-error',lastError);});
     if(!proven)guarded(function(){storage.write('sw-starting','failed');});
     shutDown();reset();
@@ -55,5 +56,6 @@ exports.start=function(options){
   // Validation stays visible; a refused input does not stop input.
   hardware.bind(function(name,payload){try{core.gesture(name,payload);}catch(error){}},function(x,y){try{core.touch(x,y);}catch(error){}});
   timer=setInterval(turn,50);
+  // After stop() nothing feeds the watchdog, so the watch resets within 30 seconds.
   return {core:core,transport:transport,lastError:function(){return lastError;},stop:function(){if(stopped)return;stopped=true;clearInterval(timer);transport.disconnect();hardware.stop();}};
 };
