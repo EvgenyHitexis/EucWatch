@@ -4,9 +4,14 @@ var patterns={lost:[0.15],pwm:[0.15,0.15,0.15],speed:[0.15,0.15],battery:[0.5]};
 var repeats={pwm:2,speed:5};
 exports.create=function(options){
   options=options||{};
-  var queue=[],pattern=null,events=[],eventCount=0,outputError=null,settings=options.settings,hadFresh=false,lostReported=false;
-  var active={pwm:false,speed:false,battery:false},nextRepeat={},fresh=false;
-  var batteryArmed=true,batteryRearmSince=null;
+  var pattern=null,events=[],eventCount=0,outputError=null,settings=options.settings;
+  var queue,active,nextRepeat,fresh,hadFresh,lostReported,batteryArmed,batteryRearmSince;
+  // The state that reset() puts back, and that a new set of alerts starts with.
+  function clear(){
+    queue=[];active={pwm:false,speed:false,battery:false};nextRepeat={};fresh=false;
+    hadFresh=false;lostReported=false;batteryArmed=true;batteryRearmSince=null;
+  }
+  clear();
   function cancel(now){if(pattern&&pattern.on)emit('stop',now);pattern=null;}
   function emit(phase,now){
     var row={alert:pattern.alert,test:pattern.test,phase:phase,at_s:now,duration_s:patterns[pattern.alert][pattern.index]};
@@ -79,9 +84,9 @@ exports.create=function(options){
         if(pattern&&pattern.alert===name&&!pattern.test)cancel(now);
         if(name==='battery'){batteryArmed=true;batteryRearmSince=null;}
       }});settings=value;
+    // reset drops a running or queued test vibration too, and keeps the settings and the event history.
     },reset:function(now){
-      cancel(now);queue=[];active={pwm:false,speed:false,battery:false};nextRepeat={};
-      batteryArmed=true;batteryRearmSince=null;hadFresh=false;lostReported=false;fresh=false;
+      cancel(now);clear();
     },evaluate:evaluate,test:function(name,now){enqueue(name,true);tick(now);},tick:tick,
     view:function(){return {simulated:false,current:pattern&&pattern.on?{alert:pattern.alert,test:pattern.test,started_s:pattern.started_s,duration_s:patterns[pattern.alert][pattern.index]}:null,
       events:JSON.parse(JSON.stringify(events)),event_count:eventCount,queued:queue.map(function(item){return item.alert;}),output_error:outputError};}
