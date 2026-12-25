@@ -6,6 +6,13 @@ function percent(voltage) {
 exports.percent=percent;
 // The states of the wheel link that have their own text; connected and idle keep the riding texts.
 var linkWords={searching:'Searching',none_found:'No wheel found',connecting:'Connecting',reconnecting:'Reconnecting',failed:'Connection failed',stuck:'Restart the watch'};
+// The riding screen's connection line: the wheel link's own words where it has them, else what the watch holds.
+function connectionLine(linkState, held) {
+  if (linkWords[linkState]) return linkWords[linkState];
+  if (held.fresh) return 'Connected';
+  if (held.connected) return held.last_valid === null ? 'Waiting for telemetry' : 'Telemetry lost';
+  return held.established ? 'Disconnected' : 'Not connected';
+}
 // options: the core's own. parts: its alerts, control, editor, alertEditor and horn, and transportStatus(),
 // disconnectAvailable() and current().
 exports.create = function (options, parts) {
@@ -44,7 +51,7 @@ exports.create = function (options, parts) {
         average_cell_voltage: values ? (Math.round(values.voltage_V / 36 * 100+1e-9)/100).toFixed(2) : '-',
         wheel_battery_dimmed: !live, watch_battery_percent: String(held.watch_battery.percent),
         watch_battery_simulated: false, charging: held.watch_battery.charging,
-        connection: linkWords[linkState] || (live ? 'Connected' : held.connected ? held.last_valid === null ? 'Waiting for telemetry' : 'Telemetry lost' : held.established ? 'Disconnected' : 'Not connected') } };
+        connection: connectionLine(linkState, held) } };
   }
   // The screen state and everything else a caller outside the core may ask for.
   function view() {
