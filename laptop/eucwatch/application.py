@@ -49,15 +49,18 @@ LINK_WORDS = {
     "stuck": "Restart the app",
 }
 
-# A handler returns this when it ignored the request, which then does not count as an interaction.
-IGNORED = True
+class Ignored:
+    """A handler's result when it ignored the request, which then does not count as an interaction."""
+
+
+IGNORED = Ignored()
 
 
 @dataclass(frozen=True)
 class ActionDeclaration:
     """One action of the Application: the handler that runs it and the rules that apply to it."""
 
-    handler: Callable[..., bool | None]
+    handler: Callable[..., Ignored | None]
     replay: bool = False  # allowed while a replay runs
     disconnect_first: bool = False  # the live session ends before the action runs
     internal: bool = False  # a transport callback, refused from outside
@@ -484,7 +487,7 @@ class Application:
                     self.receive(self.session, bytes.fromhex(row["raw_hex"]))
             # Recorded intents/submissions/results are evidence, never actions.
 
-    def _preset_apply(self, name: str, payload: dict[str, Any]) -> bool | None:
+    def _preset_apply(self, name: str, payload: dict[str, Any]) -> Ignored | None:
         slot = presets.validate_slot(payload.get("slot"))
         if self.control.pending:
             self.preset_message.refuse("Preset already applying")
