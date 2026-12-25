@@ -28,6 +28,14 @@ def failure_text(reason: str) -> str:
     return FAILURES.get(reason, "Could not send")
 
 
+def _worded(attempt: dict[str, Any], status: str) -> dict[str, str | None]:
+    """The message for an attempt's new status; a failed one says why."""
+    reason = None
+    if not attempt["pending"] and status != "Confirmed":
+        reason = failure_text(attempt["reason"])
+    return {"text": f"{attempt['name']}, {status}", "reason": reason}
+
+
 class PresetMessage:
     """A confirmed message lasts 5 s while the confirmation does; a failed one, until the next press or touch."""
 
@@ -45,10 +53,7 @@ class PresetMessage:
         if (attempt["id"], status) != self.key:
             self.key = attempt["id"], status
             self.confirmed_at = now if status == "Confirmed" else None
-            reason = None
-            if not attempt["pending"] and status != "Confirmed":
-                reason = failure_text(attempt["reason"])
-            self.shown = {"text": f"{attempt['name']}, {status}", "reason": reason}
+            self.shown = _worded(attempt, status)
         if self.confirmed_at is not None and (not confirmed or now - self.confirmed_at >= SHOWN_FOR - 1e-9):
             self.shown = self.confirmed_at = None
 
@@ -56,7 +61,11 @@ class PresetMessage:
         self.shown = {"text": text, "reason": None}
 
     def dismiss(self) -> None:
-        """A button press or touch."""
+        """A button press or touch.
+
+        Call it after follow() has seen the attempt as it is in this tick: what stays shown is decided
+        from what follow() noted there.
+        """
         if self.applying is not None:
             self.shown = {"text": f"{self.applying}, Applying", "reason": None}
         elif self.confirmed_at is None:
