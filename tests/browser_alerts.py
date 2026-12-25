@@ -213,10 +213,36 @@ async def side_panel_keys(page, app):
     assert app.view()['config']['alerts']['speed']['threshold'] == 47
 
 
+async def save_behind_a_lost_limit(page, app):
+    """A watch Save queued behind a side-panel limit that is lost on the way saves nothing (#135)."""
+    saved = app.view()['config']
+    await page.pointer((120, 10), (120, 110))
+    await page.screen('settings')
+    await page.tap_target(app.view(), 'Vibration alerts')
+    await page.screen('alerts')
+    await page.wait("!document.querySelector('#alert-pwm-threshold').disabled")
+    await page.evaluate("""(() => { const real = window.fetch.bind(window);
+        window.fetch = async (url, options) => {
+            if (!String(options?.body).includes('alerts_update')) return real(url, options);
+            await new Promise(done => setTimeout(done, 500));
+            throw new Error('network down');
+        };
+        window.scrollTo(0, 0);
+        document.querySelector('#alert-pwm-threshold').focus({preventScroll: true}); })()""")
+    await page.call('Input.insertText', {'text': '55'})
+    await page.tap_target(app.view(), 'Save')
+    await page.wait("document.querySelector('[data-error-for=alert-pwm-threshold]').textContent === 'network down'")
+    await asyncio.sleep(.6)
+    assert app.view()['alerts_draft'] and app.view()['config'] == saved
+    await page.tap_target(app.view(), 'Save')  # A further Save acts at once.
+    await page.screen('settings')
+
+
 async def run():
     async with served_laptop() as laptop:
         result = await exercise(laptop.page, laptop.app, laptop.clock)
         await side_panel_keys(laptop.page, laptop.app)
+        await save_behind_a_lost_limit(laptop.page, laptop.app)
     write_evidence(laptop.output / 'alerts.json', result)
     print('alerts: passed')
 
