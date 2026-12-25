@@ -91,14 +91,8 @@ class FileStore:
     def load(self) -> dict[str, Any] | None:
         self.warning = None
         self.damaged = False
-        try:
-            nothing_saved = not self.path.exists() and not self.backup.exists()
-        except OSError as exc:
-            # The Application words a failed load by its cause, so the path must not stay one.
-            raise _without_path(exc) from None
-        if nothing_saved:
-            self.current = None
-            return None
+        # Only a read tells a missing copy from an unreadable one: exists() is false for a
+        # link to itself, and raises for a folder that cannot be entered.
         try:
             self.current = self._read(self.path)
         except (OSError, ValueError, UnicodeError) as exc:
@@ -106,6 +100,9 @@ class FileStore:
             try:
                 self.current = self._read(self.backup)
             except (OSError, ValueError, UnicodeError) as backup_exc:
+                if missing and isinstance(backup_exc, FileNotFoundError):
+                    self.current = None
+                    return None
                 self.damaged = True
                 # With no active copy, the backup is what cannot be read, as on the watch.
                 cause = backup_exc if missing else exc
@@ -119,7 +116,7 @@ class FileStore:
                 else f"Recovered last-known-good configuration: {exc}"
             )
             # A missing active copy leaves nothing damaged behind.
-            self.damaged = self.path.exists()
+            self.damaged = not missing
         return deepcopy(self.current)
 
     def _replace(self, path: Path, data: bytes) -> None:

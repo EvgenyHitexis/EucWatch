@@ -55,9 +55,9 @@ recovered.stop();env.context.BTN1.state=1;env.boot();
 assert.equal(env.context.consoleEnabled,true,'independent recovery retains BLE console');
 assert.equal(services.at(-1).uart,true,'independent recovery retains UART communication');
 // No room for the copy of damaged settings: the Save is refused and nothing is overwritten.
-const full=environment(),files={'sw-config.json':'{damaged active','sw-config-backup.json':'{damaged backup'};
+const full=environment(),files={'sw-config.json':'{damaged active','sw-config-backup.json':'{}'};
 Object.assign(full.context.storage,files);full.storageFailure('sw-config-damaged.json');
-const refused=full.start();
+const refused=full.start();assert.match(refused.core.view().persistence_error,/SyntaxError/,'the reason is the active copy\'s');
 refused.core.action('swipe',{direction:'down',from_top:true});refused.core.action('alerts_begin');refused.core.action('alerts_save');
 assert.match(refused.core.view().persistence_error,/No room/);
 assert.equal(refused.core.view().settings_damaged,true);

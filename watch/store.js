@@ -25,7 +25,8 @@ exports.create=function(options){
   adapter={warning:null,damaged:false,load:function(){
       adapter.warning=null;adapter.damaged=false;
       try{var active=read('sw-config.json');if(active)return active;var backup=read('sw-config-backup.json');if(backup)adapter.warning='Recovered previous good configuration: active copy missing';return backup;}
-      catch(error){adapter.damaged=true;var backup=read('sw-config-backup.json');if(!backup)throw error;adapter.warning='Recovered previous good configuration: '+String(error);return backup;}
+      /* With both copies damaged the reason is the active copy's: the backup's own is dropped. */
+      catch(error){adapter.damaged=true;var backup=null;try{backup=read('sw-config-backup.json');}catch(ignoredBackup){}if(!backup)throw error;adapter.warning='Recovered previous good configuration: '+String(error);return backup;}
     },stage:function(value){
       var proposed=configuration.validate(value),text=JSON.stringify(proposed);
       if(text.length>4096)throw new Error('Configuration exceeds supported size');
