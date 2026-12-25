@@ -10,6 +10,7 @@ node watch/tests/alerts.cjs
 node watch/tests/alerts-runtime.cjs
 node watch/tests/compare-alerts.cjs
 ```
+`watch/tests/compare-alerts.cjs` was removed in #110; `node watch/tests/parity.cjs` replaces it.
 
 The control harness executes the production ES5 App, parser, preset/horn behavior,
 touch targets, renderer and direct BLE adapter. It injects a clock, ordinary

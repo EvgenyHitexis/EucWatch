@@ -21,6 +21,7 @@ node watch/tests/alerts.cjs
 node watch/tests/alerts-runtime.cjs
 node watch/tests/compare-alerts.cjs
 ```
+`watch/tests/compare-alerts.cjs` was removed in #110; `node watch/tests/parity.cjs` replaces it.
 
 The first harness drives the production application's public actions, session
 transitions, raw notifications and controlled clock. The second executes the
