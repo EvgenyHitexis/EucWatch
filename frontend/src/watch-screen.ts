@@ -1,7 +1,7 @@
 /** The watch on the page: what the 240 × 240 Canvas draws, its touches and its physical button. */
 import { drawn, renderPresets, wrapLines, type Preset, type PresetOperation, type WatchPresetView } from './preset-editor';
 import { mountAnnouncer, mountTargets } from './watch-access';
-import { muted, Painter, watchHit, watchSlots, watchTargets, white, type Rect, type Slot, type Slots } from './watch-layout';
+import { alertEditorSlots, muted, Painter, watchHit, watchSlots, watchTargets, white, type Rect, type Slot, type Slots } from './watch-layout';
 import type { ScenarioView } from './scenarios';
 
 interface Dashboard {
@@ -79,6 +79,7 @@ export interface View extends WatchPresetView {
   preset_message: PresetMessage | null;
   live: LiveStatus | null;
   persistence_error: string | null;
+  background_error?: string | null;
   watch_persistence_error: string | null;
   settings_damaged: boolean;
   settings_fallback: 'last_good' | 'standard' | null;
@@ -317,13 +318,13 @@ function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>
   return [label, notice];
 }
 function renderAlerts(view: View, draft: AlertSettings, error: string): string[] {
-  const slots = watchSlots(view), page = view.alert_page, alert = alertNames[page];
+  const slots = alertEditorSlots(view), page = view.alert_page, alert = alertNames[page];
   const { label } = view.alert_definitions[alert];
   const targets = watchTargets(view);
   targets.forEach(target => painter.button(target));
   const message = drawn(error).replace(/^Error: /, '');
   if (error) {
-    const lines = slots.message as Slot[];
+    const lines = slots.message;
     // The alert title stays above a message.
     painter.put(label, slots.title_over_message);
     wrapLines(message, lines[0].chars!, lines.length).forEach((line, index) => painter.put(line, lines[index]));

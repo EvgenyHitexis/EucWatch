@@ -178,8 +178,7 @@ function syncs(field: HTMLInputElement): boolean { return document.activeElement
 
 function render(view: View | null, available: boolean): void {
   if (view) document.querySelector<HTMLElement>('#diagnostics')!.textContent = `Session ${view.session} · Valid frames: ${view.diagnostics.valid_frames} · CRC/format rejects: ${view.diagnostics.rejected_frames} · Resume events: ${view.diagnostics.resume_events}`;
-  // The shared View type does not list background_error.
-  const failure = (view as (View & { background_error?: string | null }) | null)?.background_error;
+  const failure = view?.background_error;
   const failureLine = document.querySelector<HTMLElement>('#background-error')!;
   failureLine.textContent = failure ? `Background work failed: ${failure}` : '';
   // Damaged or unloadable settings are the app's own fault and stand at the top; a failed Save also stands by Save.

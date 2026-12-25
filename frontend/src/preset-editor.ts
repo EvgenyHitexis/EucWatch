@@ -1,5 +1,5 @@
 /** The watch's Preset screens: what the Canvas writes in the slots and says about them. */
-import { watchSlots, watchTargets, white, type Painter, type Slot } from './watch-layout';
+import { presetScreenSlots, watchTargets, white, type Painter, type Slot } from './watch-layout';
 import type { View } from './watch-screen';
 
 export interface Preset {
@@ -87,10 +87,10 @@ function putWrapped(painter: Painter, value: string, lines: Slot[]): number {
 export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): string[] {
   if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return [];
   watchTargets(view).forEach(target => painter.button(target));
-  const slots = watchSlots(view);
+  const slots = presetScreenSlots(view);
   if (view.screen === 'preset_slots') {
     const notice = drawn(view.watch_persistence_error || error);
-    if (notice) putWrapped(painter, notice, slots.notice as Slot[]);
+    if (notice) putWrapped(painter, notice, slots.notice);
     else painter.put('PRESETS', slots.title);
     canvas.setAttribute('aria-label', `Settings Presets. ${watchTargets(view).map(target => target.label).join('; ')}. Swipe up to Settings. ${notice}`);
     return [notice];
@@ -101,13 +101,12 @@ export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view:
   const notice = problem && drawn(input && available ? view.preset_entry_notice || error : problem);
   const heading = input && field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page];
   if (input) {
-    const used = notice ? putWrapped(painter, notice, slots.notice as Slot[]) : 0;
+    const used = notice ? putWrapped(painter, notice, slots.notice) : 0;
     if (!notice) painter.put(heading, slots.label);
-    const { value_below_notice: below } = slots as unknown as { value_below_notice: Slot };
-    const value = used > 3 ? below : notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
+    const value = used > 3 ? slots.value_below_notice : notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
     painter.put(typed, value, white, painter.fitted(typed, value.size, value.rect[2] - value.rect[0]));
   } else {
-    if (notice) putWrapped(painter, notice, slots.notice as Slot[]);
+    if (notice) putWrapped(painter, notice, slots.notice);
     else {
       const lines = slots.heading, split = lines[0].chars ?? labels[page].length;
       painter.put(labels[page].slice(0, split), lines[0]);
