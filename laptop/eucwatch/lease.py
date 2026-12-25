@@ -10,11 +10,6 @@ from .recording import Replay
 # A side-button press with no browser activity for this long is released.
 ABANDONED_PRESS_S = 2.0
 
-# Application actions that end the live session before they run.
-DISCONNECT_FIRST = tuple(
-    name for name, declared in Application.ACTIONS.items() if declared.disconnect_first
-)
-
 
 class ControllerExpired(Exception):
     """The browser's controller id no longer holds the lease."""
@@ -171,6 +166,7 @@ class ControllerLease:
             return result
 
     async def _route(self, name, payload) -> None:
+        declared = Application.ACTIONS.get(name)
         behavior, live, scenarios = self.behavior, self.live, self.scenarios
         if name.startswith("scenario_"):
             if name == "scenario_save":
@@ -208,7 +204,8 @@ class ControllerLease:
                 payload["recording"] = Replay.from_text(
                     _part(payload, "recording"), name=payload.pop("name", "Imported recording")
                 )
-            if name in DISCONNECT_FIRST:
+            if declared is not None and declared.disconnect_first:
+                # Such an action ends the live session before it runs.
                 await live.disconnect()
             try:
                 behavior.action(name, **payload)
