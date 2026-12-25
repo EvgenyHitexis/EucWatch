@@ -12,7 +12,6 @@ export interface ScenarioView {
 }
 
 export function mountScenarios(
-  action: (name: string, payload: Record<string, unknown>, control: string) => Promise<boolean>,
   submitAction: (name: string, payload: Record<string, unknown>, control: string) => Promise<{scenario: ScenarioView} | null>,
   getView: () => ScenarioView | null | undefined,
   epoch: () => string,
@@ -52,7 +51,7 @@ export function mountScenarios(
   button('save').addEventListener('click', async () => {
     generation++;
     const name = section.querySelector<HTMLInputElement>('#scenario-name')!.value;
-    message = await action('scenario_save', {name}, 'scenario-save') ? getView()?.persistence_error ?? 'Complete simulator inputs saved locally.' : 'Scenario save refused.';
+    message = await submitAction('scenario_save', {name}, 'scenario-save') ? getView()?.persistence_error ?? 'Complete simulator inputs saved locally.' : 'Scenario save refused.';
     update(enabled);
   });
   button('review').addEventListener('click', async () => {
@@ -67,18 +66,18 @@ export function mountScenarios(
     try {
       const content = await file.text();
       if (started !== epoch() || ticket !== generation) return refuse('Session changed while reading; review again.');
-      message = await action('scenario_review', {content}, 'scenario-review') ? 'Review complete inputs and steps, then Start explicitly.' : 'Scenario validation failed; saved content preserved.';
+      message = await submitAction('scenario_review', {content}, 'scenario-review') ? 'Review complete inputs and steps, then Start explicitly.' : 'Scenario validation failed; saved content preserved.';
     } catch (error) {
       refuse(error instanceof Error ? error.message : 'Scenario file could not be read.');
     } finally { reading = false; update(enabled); }
   });
   button('start').addEventListener('click', async () => {
     generation++;
-    message = await action('scenario_start', {}, 'scenario-start') ? 'Scenario started in a fresh controlled simulator session.' : 'Scenario start refused.';
+    message = await submitAction('scenario_start', {}, 'scenario-start') ? 'Scenario started in a fresh controlled simulator session.' : 'Scenario start refused.';
     update(enabled);
   });
   button('step').addEventListener('click', async () => {
-    message = await action('scenario_step', {}, 'scenario-step') ? 'Scenario step completed through the behavior backend.' : 'Scenario step refused; start explicitly again.';
+    message = await submitAction('scenario_step', {}, 'scenario-step') ? 'Scenario step completed through the behavior backend.' : 'Scenario step refused; start explicitly again.';
     update(enabled);
   });
   button('export').addEventListener('click', async () => {

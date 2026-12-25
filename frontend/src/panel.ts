@@ -78,7 +78,7 @@ export const panelMarkup = `<div class="panel">
           <button id="alerts-edit" data-action="alerts_begin" data-control>Edit alerts</button>
           ${errorLines('alerts-edit')}
           <form id="alerts-editor">
-            ${alertNames.map(name => `<div class="alert-row"><label class="check"><input id="alert-${name}-enabled" type="checkbox"><span id="alert-${name}-label"></span></label>${name === 'lost' ? '<span class="metadata">One weak pulse per interruption</span>' : `<label>Threshold (<span id="alert-${name}-unit"></span>)<input id="alert-${name}-threshold" type="number" min="0" step="any" placeholder="Not configured"></label>`}<button type="button" id="alert-${name}-test" data-alert-test="${name}" data-control>Test pattern</button></div>${errorLines(`alert-${name}-enabled`, ...(name === 'lost' ? [] : [`alert-${name}-threshold`]), `alert-${name}-test`)}`).join('')}
+            ${alertNames.map(name => `<div class="alert-row"><label class="check"><input id="alert-${name}-enabled" type="checkbox"><span id="alert-${name}-label"></span></label>${name === 'lost' ? '<span class="metadata">One weak pulse per interruption</span>' : `<label>Threshold (<span id="alert-${name}-unit"></span>)<input id="alert-${name}-threshold" type="number" min="0" step="any" placeholder="Not configured"></label>`}<button type="button" id="alert-${name}-test" data-alert-test="${name}">Test pattern</button></div>${errorLines(`alert-${name}-enabled`, ...(name === 'lost' ? [] : [`alert-${name}-threshold`]), `alert-${name}-test`)}`).join('')}
             <div class="actions"><button type="submit" id="alerts-save" data-action="alerts_save" class="primary">Save alerts</button><button type="button" id="alerts-cancel" data-action="alerts_cancel">Cancel</button></div>
             ${errorLines('alerts-save', 'alerts-cancel')}
           </form>
@@ -153,7 +153,7 @@ function setControls(): void {
   const available = host.available(), current = host.view(), session = host.session(), submitting = host.submitting();
   const alertsBusy = submitting && !pendingChanges;
   document.querySelectorAll<HTMLButtonElement>('[data-control]').forEach(button => {
-    button.disabled = !available || !session?.controller || (button.dataset.alertTest ? alertsBusy : submitting);
+    button.disabled = !available || !session?.controller || submitting;
   });
   document.querySelectorAll<HTMLButtonElement>('[data-simulator]').forEach(button => {
     button.disabled = !available || !session?.controller || submitting || current?.mode !== 'simulator';
@@ -162,6 +162,7 @@ function setControls(): void {
   document.querySelector<HTMLButtonElement>('#replay-load')!.disabled ||= loadingReplay;
   document.querySelector<HTMLButtonElement>('#replay-step')!.disabled = !available || !session?.controller || submitting || current?.mode !== 'replay' || !current.replay || current.replay.finished;
   document.querySelector<HTMLButtonElement>('#recording-download')!.disabled = !available || !session?.credential || !current?.recording;
+  document.querySelectorAll<HTMLButtonElement>('[data-alert-test]').forEach(button => { button.disabled = !available || !session?.controller || alertsBusy; });
   const editable = available && !!session?.controller && !alertsBusy && !!current?.alerts_draft;
   document.querySelectorAll<HTMLInputElement>('#alerts-editor input').forEach(input => { input.disabled = !editable; });
   document.querySelector<HTMLButtonElement>('#alerts-save')!.disabled = !editable;
@@ -356,7 +357,7 @@ export function mountPanel(panelHost: PanelHost) {
   host = panelHost;
   const status = document.querySelector<HTMLElement>('#backend-status')!;
   listen();
-  updateScenarios = mountScenarios(host.action, host.submitAction, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
+  updateScenarios = mountScenarios(host.submitAction, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
   updateBackup = mountBackup(host.submitAction, host.view, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.view()?.config.revision, host.session()?.credential]), showError);
   return {
     render,

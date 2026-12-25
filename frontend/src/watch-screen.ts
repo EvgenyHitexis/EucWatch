@@ -208,7 +208,7 @@ function renderPresetMenu(view: View, available: boolean): string[] {
     // Only the laptop can lose its application; the watch's layout has no word for that. The last view's reason
     // is stale then, except that a preset not set up stays so.
     const slot = view.presets_menu[index];
-    const reason = !available && slot.configured ? 'No app' : target.disabled ? slot.reason : null;
+    const reason = !available && slot.configured ? 'No app' : slot.reason;
     if (reason) painter.put(reason, slots.unavailable[index], color);
     // The preset the wheel confirmed: black on a filled band.
     const confirmed = available && target.payload.slot === view.confirmed_preset;
@@ -350,10 +350,15 @@ function touched(view: View, x: number, y: number): WatchInput | null {
 }
 
 let gesture: { x: number; y: number; pointer: number; editor_id?: number; entry_id?: number } | null = null;
-// Who holds the side button: a pointer's id, or the keyboard.
-let holder: number | 'key' | null = null;
-let holdTimer: number | null = null;
-let buttonCycleOpen = false;
+// The held side button: who holds it (a pointer's id, or the keyboard), its hold timer, and whether the press is
+// still open.
+const side: { holder: number | 'key' | null; holdTimer: number | null; open: boolean } = { holder: null, holdTimer: null, open: false };
+
+// How long the side button is down before it counts as held, and how far a touch goes on the 240-pixel watch.
+const HOLD_MS = 500;
+const SWIPE_MIN_PX = 40;
+const TAP_SLACK_PX = 12;
+const TOP_EDGE_PX = 45;
 
 function watchPoint(event: PointerEvent): { x: number; y: number } {
   const bounds = canvas.getBoundingClientRect();
@@ -391,22 +396,27 @@ function pressTarget([left, top, right, bottom]: Rect, screen: string): void {
 const arrows: Partial<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
 function press(by: number | 'key'): boolean {
-  if (buttonCycleOpen || !host.controls() || host.submitting()) return false;
-  holder = by;
-  buttonCycleOpen = true;
+  if (side.open || !host.controls() || host.submitting()) return false;
+  side.holder = by;
+  side.open = true;
   sideButton.classList.add('pressed');
   host.enqueue('button_down');
-  holdTimer = window.setTimeout(() => host.enqueue('button_hold'), 500);
+  side.holdTimer = window.setTimeout(() => host.enqueue('button_hold'), HOLD_MS);
   return true;
 }
 
 function releaseButton(by: number | 'key'): void {
-  if (holder !== by) return;
-  if (holdTimer !== null) window.clearTimeout(holdTimer);
-  holdTimer = null;
-  holder = null;
+  if (side.holder !== by) return;
+  endPress();
+  void host.release().finally(() => { side.open = false; });
+}
+
+// Lets go of the side button on the page; what is sent of it, and when the press closes, is the caller's part.
+function endPress(): void {
+  if (side.holdTimer !== null) window.clearTimeout(side.holdTimer);
+  side.holdTimer = null;
+  side.holder = null;
   sideButton.classList.remove('pressed');
-  void host.release().finally(() => { buttonCycleOpen = false; });
 }
 
 function listen(watch: HTMLElement): void {
@@ -437,11 +447,11 @@ function listen(watch: HTMLElement): void {
     const end = watchPoint(event);
     const dx = end.x - start.x;
     const dy = end.y - start.y;
-    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
-      host.enqueue('swipe', { direction: dx < 0 ? 'left' : 'right', from_top: start.y <= 45, editor_id: start.editor_id, entry_id: start.entry_id });
-    } else if (Math.abs(dy) >= 40 && Math.abs(dy) > Math.abs(dx)) {
-      host.enqueue('swipe', { direction: dy < 0 ? 'up' : 'down', from_top: start.y <= 45, editor_id: start.editor_id, entry_id: start.entry_id });
-    } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && current) tap(current, end.x, end.y);
+    if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy)) {
+      host.enqueue('swipe', { direction: dx < 0 ? 'left' : 'right', from_top: start.y <= TOP_EDGE_PX, editor_id: start.editor_id, entry_id: start.entry_id });
+    } else if (Math.abs(dy) >= SWIPE_MIN_PX && Math.abs(dy) > Math.abs(dx)) {
+      host.enqueue('swipe', { direction: dy < 0 ? 'up' : 'down', from_top: start.y <= TOP_EDGE_PX, editor_id: start.editor_id, entry_id: start.entry_id });
+    } else if (Math.abs(dx) < TAP_SLACK_PX && Math.abs(dy) < TAP_SLACK_PX && current) tap(current, end.x, end.y);
   });
   canvas.addEventListener('pointercancel', () => { gesture = null; });
 
@@ -472,12 +482,9 @@ function listen(watch: HTMLElement): void {
 // Drops the gesture and the held button without sending anything; true when a press was still open.
 function release(): boolean {
   gesture = null;
-  if (holdTimer !== null) window.clearTimeout(holdTimer);
-  holdTimer = null;
-  const pressed = buttonCycleOpen || !!host.view()?.button.down;
-  holder = null;
-  buttonCycleOpen = false;
-  sideButton.classList.remove('pressed');
+  const pressed = side.open || !!host.view()?.button.down;
+  endPress();
+  side.open = false;
   return pressed;
 }
 
