@@ -120,6 +120,15 @@ function swipeLeftField(actionName: string, before: View | null, after: View): b
     || before.preset_input?.id !== after.preset_input?.id);
 }
 
+// Posts one action under a new id, as this session's controller.
+function postAction(owner: Session, action: Record<string, unknown>, init: RequestInit): Promise<Response> {
+  return fetch('/api/action', {
+    method: 'POST', ...init,
+    headers: { 'Content-Type': 'application/json', 'X-EucWatch-Key': owner.credential },
+    body: JSON.stringify({ id: crypto.randomUUID(), controller: owner.controller, ...action }),
+  });
+}
+
 // The view the Application answered this action's own request with, or null when the action was not
 // sent or was refused. A later state read may fail or be superseded; this view is this action's result.
 async function submitAction(actionName: string, payload: Record<string, unknown>, control: string): Promise<View | null> {
@@ -134,12 +143,8 @@ async function submitAction(actionName: string, payload: Record<string, unknown>
   if (actionName.startsWith('preset_')) presetError = '';
   const shown = current;
   try {
-    const response = await fetch('/api/action', {
-      method: 'POST',
-      signal: AbortSignal.timeout(actionName === 'live_discover' || actionName === 'replay_start' ? 10000 :actionName.startsWith('live_') ? 35000 : 1500),
-      headers: { 'Content-Type': 'application/json', 'X-EucWatch-Key': session.credential },
-      body: JSON.stringify({ id: crypto.randomUUID(), controller: session.controller, action: actionName, epoch:current?.session, ...payload }),
-    });
+    const response = await postAction(session, { action: actionName, epoch: current?.session, ...payload },
+      { signal: AbortSignal.timeout(actionName === 'live_discover' || actionName === 'replay_start' ? 10000 :actionName.startsWith('live_') ? 35000 : 1500) });
     if (!response.ok) {
       if (response.status === 403) {
         session = null;
@@ -220,11 +225,7 @@ async function sendRelease(): Promise<void> {
   try {
     const owner = session ?? await acquireSession();
     if (!owner.controller) return;
-    await fetch('/api/action', {
-      method: 'POST', keepalive: true, signal: AbortSignal.timeout(1500),
-      headers: { 'Content-Type': 'application/json', 'X-EucWatch-Key': owner.credential },
-      body: JSON.stringify({ id: crypto.randomUUID(), controller: owner.controller, action: 'button_up' }),
-    });
+    await postAction(owner, { action: 'button_up' }, { keepalive: true, signal: AbortSignal.timeout(1500) });
     await refresh();
   } catch { /* The backend input lease also releases abandoned presses. */ }
 }
