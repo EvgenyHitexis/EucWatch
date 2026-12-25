@@ -1,5 +1,6 @@
 """Versioned complete saved configuration, excluding wheel/session state."""
 
+import sys
 from copy import deepcopy
 from typing import Any, NamedTuple
 
@@ -35,7 +36,8 @@ def whole_percentage(value: Any) -> bool:
 
 def validate_preset_name(name: Any) -> None:
     if (not isinstance(name, str) or not name.strip() or len(name) > 24
-            or any(ord(c) < 32 for c in name)):
+            # A lone surrogate cannot be written to the settings file.
+            or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in name)):
         raise ValueError("Preset name must contain 1–24 readable characters")
 
 
@@ -95,7 +97,8 @@ def validate_configuration(config: Any) -> dict[str, Any]:
         raise ValueError("A complete configuration is required")
     if type(config["version"]) is not int or config["version"] not in (1, VERSION):
         raise ValueError("Unsupported configuration version; review required")
-    if type(config["revision"]) is not int or config["revision"] < 0:
+    # A whole number past the largest float is infinite on the watch, which refuses it.
+    if type(config["revision"]) is not int or not 0 <= config["revision"] <= sys.float_info.max:
         raise ValueError("Invalid configuration revision")
     validate_alerts(config["alerts"])
     presets = config["presets"]
