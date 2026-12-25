@@ -15,7 +15,7 @@ exports.draw = function (g, state) {
     return size;
   }
   // value as drawn; one wider than width is cut and ends in ...
-  function cut(value,size,width){
+  function cutToWidth(value,size,width){
     var shown=drawable(value),end='';g.setFont('Vector',size);
     while(shown&&g.stringWidth(shown+end)>width){shown=shown.slice(0,-1);end='...';}
     return shown+end;
@@ -36,10 +36,11 @@ exports.draw = function (g, state) {
     var r=slot.rect;
     text(value,slot.align<0?r[0]:slot.align>0?r[2]:(r[0]+r[2])/2,r[1],size||slot.size,slot.align,ink);
   }
+  function putBlack(value,slot){put(value,slot,0,0);}
   // An active alert's sign: its number swapped, black on a filled block.
   function signed(alert,value,slot,block){
     if(state.alert_signs.indexOf(alert)<0){put(value,slot);return;}
-    var r=block.rect;g.setColor(1);g.fillRect(r[0],r[1],r[2],r[3]);put(value,slot,0,0);
+    var r=block.rect;g.setColor(1);g.fillRect(r[0],r[1],r[2],r[3]);putBlack(value,slot);
   }
   function box(r){g.setColor(1);g.drawRect(r[0],r[1],r[2],r[3]);}
   function button(target){
@@ -126,8 +127,8 @@ exports.draw = function (g, state) {
     }else{
       var targets=layout.targets(state);
       for(i=0;i<state.devices.length;i++){
-        var row=slots.devices[i],name=row.name;box(targets[i].rect);
-        put(cut(state.devices[i].name||'Unnamed wheel',name.size,name.rect[2]-name.rect[0]),name);
+        var row=slots.devices[i],nameSlot=row.name;box(targets[i].rect);
+        put(cutToWidth(state.devices[i].name||'Unnamed wheel',nameSlot.size,nameSlot.rect[2]-nameSlot.rect[0]),nameSlot);
         put(state.devices[i].id,row.address);
       }
     }

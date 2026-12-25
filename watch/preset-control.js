@@ -12,9 +12,9 @@ exports.command=function(field,value){
 exports.hex=function(bytes){return bytes.map(function(byte){return ('0'+byte.toString(16)).slice(-2);}).join('');};
 exports.create=function(options){
   var attempt=null,confirmed=null,actual=null,actualSession=null,nextId=1,api;
-  var presets=null; // the saved presets as the attempt started
+  var presetsAtStart=null;
   // Every save raises the revision; the presets tell what changed.
-  function changedReason(saved){return configuration.equal(saved,presets)?'Saved settings changed':'Saved configuration changed';}
+  function changedReason(presetsNow){return configuration.equal(presetsNow,presetsAtStart)?'Saved settings changed':'Saved configuration changed';}
   function pending(){return !!(attempt&&attempt.pending);}
   function finish(now,reason){if(!pending())return;attempt.status=Object.keys(attempt.fields).some(function(name){return attempt.fields[name].state==='confirmed';})?'Partially applied':'Not confirmed';attempt.pending=false;attempt.reason=reason;attempt.finished_s=now;attempt.awaiting=null;confirmed=null;}
   function dispatch(now){
@@ -22,8 +22,8 @@ exports.create=function(options){
     attempt.awaiting=attempt.next_index;
     options.send({kind:'preset',attempt:attempt.id,session:attempt.session,index:attempt.awaiting,field:name,value:value,packet_hex:exports.hex(exports.command(name,value)),at_s:now});
   }
-  api={pending:pending,invalidate:function(now,saved){confirmed=null;finish(now,changedReason(saved));},start:function(preset,revision,session,now,saved){
-      presets=saved;
+  api={pending:pending,invalidate:function(now,presetsNow){confirmed=null;finish(now,changedReason(presetsNow));},start:function(preset,revision,session,now,presetsNow){
+      presetsAtStart=presetsNow;
       var selected={};fields.forEach(function(name){if(Object.prototype.hasOwnProperty.call(preset,name)&&(name!=='pedal_dip_compensation'||preset.dip_included===true))selected[name]={requested:preset[name],actual:null,state:'unknown',submitted_s:null,matches:0};});
       confirmed=null;attempt={id:nextId++,kind:'preset',slot:preset.id,name:preset.name,revision:revision,session:session,status:'submitting',pending:true,requested_s:now,submitted_s:null,finished_s:null,reason:'',fields:selected,readbacks:[],matching_frames:0,next_index:0,awaiting:null};dispatch(now);
     },result:function(row,now){

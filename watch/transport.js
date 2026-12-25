@@ -6,7 +6,9 @@ exports.create=function(options){
   var wheelCharacteristic=null,write=null;
   // A connection attempt that timed out, was cancelled or lost its wheel and has not ended, a new one refused for it, and a search never answered.
   var abandoned=false,refused=false,unanswered=false,failing=false;
-  function refuse(message){if(abandoned&&busy)refused=true;throw new Error(message);}
+  // A new attempt asked for while an abandoned one is still pending: the rider is told to restart the watch.
+  function markRefused(){if(abandoned&&busy)refused=true;}
+  function refuse(message){markRefused();throw new Error(message);}
   function plainReason(text){
     if(/timed out|timeout/i.test(text))return 'No answer';
     if(/disconnected/i.test(text))return 'Lost during connecting';
@@ -101,10 +103,10 @@ exports.create=function(options){
     if(!owned(value))return;
     app.action('disconnect',{session:token});generation++;token=null;
     if(busy)abandoned=true;
-    var first=link==='connecting'&&!recovering;
+    var neverSubscribed=link==='connecting'&&!recovering;
     settledDisconnect(gatt);wheelCharacteristic=null;error='Wheel disconnected';gatt=null;
     // Lost before the first subscription: that attempt failed, so there is nothing to reconnect.
-    if(first){desired=false;link='failed';publish();return;}
+    if(neverSubscribed){desired=false;link='failed';publish();return;}
     link='reconnecting';recovering=true;publish();schedule();
   }
   function connect(){
@@ -119,6 +121,8 @@ exports.create=function(options){
       abandoned=true;desired=false;link='failed';error='Bluetooth operation timed out';close(candidate);publish();
       // An unresolved native connect retains ownership until its late result is cleaned.
     },10000);
+    // Either ending of this attempt: its time limit goes and a new attempt may start.
+    function attemptOver(){timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;}
     function ensure(){if(!owned(value))throw new Error('Ended Bluetooth session');}
     var operation;
     try{operation=radio.connect(selected);}catch(exception){operation=Promise.reject(exception);}
@@ -133,11 +137,11 @@ exports.create=function(options){
       characteristic.on('characteristicvaluechanged',function(event){if(owned(value))app.receive(currentToken,rawBytes(event.target?event.target.value:event.value));});
       return characteristic.startNotifications();
     }).then(function(){
-      timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;
+      attemptOver();
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       link='subscribed';attempts=0;recovering=false;publish();
     },function(exception){
-      timers.clearTimeout(timeout);busy=false;abandoned=false;refused=false;
+      attemptOver();
       if(!owned(value)){close(candidate);if(desired&&link==='reconnecting')schedule();return;}
       app.action('disconnect',{session:token});token=null;
       if(recovering){

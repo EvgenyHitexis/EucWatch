@@ -94,7 +94,7 @@ function thresholdSlots(){
 function connectionSlots(state){
   return {title:row(10,15),notice:slot(0,27,240,8),words:row(70,20),
     reason:[slot(12,104,228,16,0,23),slot(12,124,228,16,0,23),slot(12,144,228,16,0,23)],
-    devices:state.link_state==='none_found'?[]:exports.targets(state).map(function(target){var r=target.rect;return {name:slot(r[0],r[1]+4,r[2],13,0,22),address:slot(r[0],r[1]+19,r[2],9)};})};
+    devices:state.link_state==='none_found'?[]:exports.targets(state).map(function(target){var r=target.rect;return {name:slot(r[0],r[1]+4,r[2],13),address:slot(r[0],r[1]+19,r[2],9)};})};
 }
 // On the riding screen a message takes the place of the speed's unit; a failed connection takes two lines, its words
 // then the reason. A sign is the filled block under an alert's number, as wide as the number gets.
