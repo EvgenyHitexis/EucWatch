@@ -103,10 +103,10 @@ exports.create=function(options){
     if(!owned(value))return;
     app.action('disconnect',{session:token});generation++;token=null;
     if(busy)abandoned=true;
-    var first=link==='connecting'&&!recovering;
+    var neverSubscribed=link==='connecting'&&!recovering;
     settledDisconnect(gatt);wheelCharacteristic=null;error='Wheel disconnected';gatt=null;
     // Lost before the first subscription: that attempt failed, so there is nothing to reconnect.
-    if(first){desired=false;link='failed';publish();return;}
+    if(neverSubscribed){desired=false;link='failed';publish();return;}
     link='reconnecting';recovering=true;publish();schedule();
   }
   function connect(){
