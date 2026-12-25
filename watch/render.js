@@ -36,10 +36,11 @@ exports.draw = function (g, state) {
     var r=slot.rect;
     text(value,slot.align<0?r[0]:slot.align>0?r[2]:(r[0]+r[2])/2,r[1],size||slot.size,slot.align,ink);
   }
+  function putBlack(value,slot){put(value,slot,0,0);}
   // An active alert's sign: its number swapped, black on a filled block.
   function signed(alert,value,slot,block){
     if(state.alert_signs.indexOf(alert)<0){put(value,slot);return;}
-    var r=block.rect;g.setColor(1);g.fillRect(r[0],r[1],r[2],r[3]);put(value,slot,0,0);
+    var r=block.rect;g.setColor(1);g.fillRect(r[0],r[1],r[2],r[3]);putBlack(value,slot);
   }
   function box(r){g.setColor(1);g.drawRect(r[0],r[1],r[2],r[3]);}
   function button(target){
