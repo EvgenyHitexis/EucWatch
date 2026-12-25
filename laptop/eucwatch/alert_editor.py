@@ -88,6 +88,14 @@ class AlertEditor:
     def entry_open(self) -> bool:
         return self._entry is not None
 
+    def back(self) -> None:
+        """One step back: close the threshold entry, or else the draft."""
+        if self._entry is None:
+            self.close()
+        else:
+            self._entry = None
+            self._reason = ""
+
     def action(self, name: str, payload: dict[str, Any], config: dict[str, Any]) -> dict[str, Any] | None:
         if name == "alerts_save":
             return {"save": self._save(config)}

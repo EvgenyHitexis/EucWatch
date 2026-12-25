@@ -541,7 +541,7 @@ class Application:
 
     def _swipe(self, name: str, payload: dict[str, Any]) -> None:
         self.preset_message.dismiss()
-        self.face.swipe(payload, self.config)
+        self.face.swipe(payload)
 
     def _alerts_begin(self, name: str, payload: dict[str, Any]) -> None:
         self.alert_editor.open(self.config["alerts"])

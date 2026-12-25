@@ -130,7 +130,7 @@ class WatchFace:
         if self.screen == "preset_editor":
             self.screen = "preset_slots"
 
-    def swipe(self, payload: dict[str, Any], config: dict[str, Any]) -> None:
+    def swipe(self, payload: dict[str, Any]) -> None:
         direction = payload.get("direction")
         if direction not in ("left", "right", "down", "up"):
             raise ValueError("Invalid swipe direction")
@@ -145,10 +145,8 @@ class WatchFace:
             elif direction == "up" and self.screen == "preset_slots":
                 self.screen = "settings"
             elif direction == "up" and self.screen == "settings":
-                if self.alert_editor.entry_open():
-                    self.alert_editor.action("threshold_cancel", {}, config)
-                elif self.alert_editor.is_open():
-                    self.alert_editor.close()
+                if self.alert_editor.is_open():
+                    self.alert_editor.back()
                 else:
                     self.screen = "dashboard"
             elif direction in ("right", "up") and self.screen == "presets":
