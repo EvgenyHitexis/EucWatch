@@ -1,13 +1,12 @@
 /** The panel beside the watch: what it shows of the view and what its controls ask for. */
 import { mountScenarios } from './scenarios';
 import { mountBackup } from './backup';
+import { errorLine } from './error-line';
 import { alertNames, type AlertName, type View } from './watch-screen';
 
 export interface Session { credential: string; controller: string | null }
 
-// An error stands beside the control that caused it, in the slot named after that control.
-const slot = (control: string): string => `<p class="messages" data-error-for="${control}" role="alert"></p>`;
-const slots = (...controls: string[]): string => controls.map(slot).join('');
+const errorLines = (...controls: string[]): string => controls.map(errorLine).join('');
 const errorSlot = (control: string): HTMLElement => document.querySelector<HTMLElement>(`[data-error-for="${control}"]`)!;
 
 export function showError(control: string, text: string): void { errorSlot(control).textContent = text; }
@@ -20,10 +19,10 @@ export const panelMarkup = `<div class="panel">
           <h2 id="part-live">Live wheel</h2>
           <p class="intro">Discover Bluetooth devices explicitly, then select your wheel. The backend uses ordinary-user BlueZ/Bleak; this panel does not use browser Bluetooth.</p>
           <button id="live-discover" data-action="live_discover" data-control>Discover devices</button>
-          ${slots('live-discover')}
+          ${errorLines('live-discover')}
           <label class="spaced">Discovered device<select id="live-device"><option value="">Discover devices first</option></select></label>
           <div class="actions"><button id="live-select" data-action="live_select" data-control>Connect selected wheel</button><button id="live-disconnect" data-action="live_disconnect" data-control>Disconnect live wheel</button></div>
-          ${slots('live-select', 'live-disconnect')}
+          ${errorLines('live-select', 'live-disconnect')}
           <p class="metadata" id="live-status">Live transport is not active.</p>
           <p class="messages" id="live-error" role="alert"></p>
           <p class="metadata" id="live-diagnostics"></p>
@@ -33,7 +32,7 @@ export const panelMarkup = `<div class="panel">
           <h2 id="part-simulator">Simulator</h2>
           <p class="intro">Protocol-shaped notifications pass through the application's real parser. Start a simulator session explicitly, then choose readings and failure scenarios.</p>
           <div class="actions"><button id="start" class="primary" data-action="simulator_start" data-control>Start simulator</button><button id="stop" data-action="stop" data-control>End session</button></div>
-          ${slots('start', 'stop')}
+          ${errorLines('start', 'stop')}
           <label class="check"><input type="checkbox" id="controlled" checked>Controlled time (advance explicitly)</label>
           <div class="divider"></div>
           <form id="scenario">
@@ -58,11 +57,11 @@ export const panelMarkup = `<div class="panel">
               <label>Readback delay (s)<input id="control-readback-delay" type="number" min="0" max="30" value="0" step="0.1"></label>
             </div>
             <div class="actions"><button type="submit" id="send" class="primary" data-action="simulator_configure" data-simulator>Send simulator readings</button><button type="button" id="emit" data-action="simulator_emit" data-simulator>Emit another frame</button></div>
-            ${slots('send', 'emit')}
+            ${errorLines('send', 'emit')}
           </form>
           <label>Advance elapsed time (s)<input id="advance-seconds" type="number" min="0" max="3600" step="0.1" value="1.1"></label>
           <div class="actions"><button id="advance" data-action="advance" data-simulator>Advance time</button><button id="disconnect" data-action="disconnect" data-simulator>Disconnect</button><button id="connect" data-action="connect" data-simulator>Reconnect</button></div>
-          ${slots('advance', 'disconnect', 'connect')}
+          ${errorLines('advance', 'disconnect', 'connect')}
           <p class="metadata">Simulator results establish software behavior. Physical wheel and watch acceptance remains separate.</p>
           <div id="scenarios"></div>
         </section>
@@ -77,11 +76,11 @@ export const panelMarkup = `<div class="panel">
           <h3>Vibration alerts</h3>
           <p class="intro">Edit the saved alert settings here or in watch Settings. Changes require Save; Cancel and watch back-navigation discard the draft.</p>
           <button id="alerts-edit" data-action="alerts_begin" data-control>Edit alerts</button>
-          ${slots('alerts-edit')}
+          ${errorLines('alerts-edit')}
           <form id="alerts-editor">
-            ${alertNames.map(name => `<div class="alert-row"><label class="check"><input id="alert-${name}-enabled" type="checkbox"><span id="alert-${name}-label"></span></label>${name === 'lost' ? '<span class="metadata">One weak pulse per interruption</span>' : `<label>Threshold (<span id="alert-${name}-unit"></span>)<input id="alert-${name}-threshold" type="number" min="0" step="any" placeholder="Not configured"></label>`}<button type="button" id="alert-${name}-test" data-alert-test="${name}" data-control>Test pattern</button></div>${slots(`alert-${name}-enabled`, ...(name === 'lost' ? [] : [`alert-${name}-threshold`]), `alert-${name}-test`)}`).join('')}
+            ${alertNames.map(name => `<div class="alert-row"><label class="check"><input id="alert-${name}-enabled" type="checkbox"><span id="alert-${name}-label"></span></label>${name === 'lost' ? '<span class="metadata">One weak pulse per interruption</span>' : `<label>Threshold (<span id="alert-${name}-unit"></span>)<input id="alert-${name}-threshold" type="number" min="0" step="any" placeholder="Not configured"></label>`}<button type="button" id="alert-${name}-test" data-alert-test="${name}">Test pattern</button></div>${errorLines(`alert-${name}-enabled`, ...(name === 'lost' ? [] : [`alert-${name}-threshold`]), `alert-${name}-test`)}`).join('')}
             <div class="actions"><button type="submit" id="alerts-save" data-action="alerts_save" class="primary">Save alerts</button><button type="button" id="alerts-cancel" data-action="alerts_cancel">Cancel</button></div>
-            ${slots('alerts-save', 'alerts-cancel')}
+            ${errorLines('alerts-save', 'alerts-cancel')}
           </form>
           <p class="messages" id="persistence-error" role="alert"></p>
           <p class="metadata" id="alerts-status">Loading saved settings…</p>
@@ -94,13 +93,13 @@ export const panelMarkup = `<div class="panel">
           <p class="metadata" id="recording-status">Recording status unavailable.</p>
           <p class="messages" id="recording-error" role="alert"></p>
           <button id="recording-download" data-action="recording_download" disabled>Download recording</button>
-          ${slots('recording-download')}
+          ${errorLines('recording-download')}
           <div class="divider"></div>
           <h3>Read-only replay</h3>
           <p class="intro">Load a versioned JSONL recording to reproduce its notification boundaries and time gaps. Replay cannot submit wheel commands.</p>
           <label>Recording file<input id="replay-file" type="file" accept=".jsonl,application/json,application/x-ndjson"></label>
           <div class="actions"><button id="replay-load" data-action="replay_start" data-control>Load replay</button><button id="replay-step" data-action="replay_step" disabled>Step one event</button></div>
-          ${slots('replay-load', 'replay-step')}
+          ${errorLines('replay-load', 'replay-step')}
           <p class="metadata" id="replay-progress">No replay loaded.</p>
           <p class="metadata replay-provenance" id="replay-provenance"></p>
           <div id="backup"></div>
@@ -121,6 +120,47 @@ function keepInvalid(form: string, button: string): void {
   }, true);
 }
 
+// The alert form's requests: what of it has not reached the draft, and what is still on its way.
+function alertForm(enqueue: PanelHost['enqueue']) {
+  // Alert fields whose change has not reached the draft, each with its latest send, or null once that send was
+  // refused or lost: what was typed in them is not replaced.
+  const unsent = new Map<string, Promise<unknown> | null>();
+  // Alert changes, and a Save or Cancel, waiting their turn or running. What the alert editor sends meanwhile queues
+  // behind them, so its controls stay enabled: a disabled control loses the focus, and a disabled Save ignores Enter.
+  let pending = 0;
+  // Save or Cancel is sent once, though its button stays enabled while a change is still on its way.
+  let closing = false;
+  const close = (send: () => Promise<unknown>): void => {
+    if (closing) return;
+    closing = true;
+    pending++;
+    void send().finally(() => { closing = false; pending--; });
+  };
+  return {
+    busy: (): boolean => pending > 0,
+    unsent: (id: string): boolean => unsent.has(id),
+    forget: (): void => unsent.clear(),
+    change(control: string, payload: Record<string, unknown>): void {
+      pending++;
+      const sent = enqueue('alerts_update', payload, control);
+      unsent.set(control, sent);
+      void sent.then(taken => {
+        pending--;
+        if (unsent.get(control) !== sent) return;
+        // Dropped unsent, with no refusal to show, the field returns to the draft.
+        if (taken || !errorSlot(control).textContent) unsent.delete(control);
+        else unsent.set(control, null);
+      });
+    },
+    // Save first sends a refused or lost change again. It stays unsent if a change queued before it fails.
+    save: (): void => close(() => {
+      for (const [id, sent] of unsent) if (!sent) document.querySelector(`#${id}`)!.dispatchEvent(new Event('change'));
+      return enqueue('alerts_save', {}, 'alerts-save');
+    }),
+    cancel: (): void => close(() => enqueue('alerts_cancel', {}, 'alerts-cancel')),
+  };
+}
+
 export interface PanelHost {
   view(): View | null;
   available(): boolean;
@@ -136,25 +176,22 @@ export interface PanelHost {
   setControls(): void;
 }
 
-// Set by mountPanel, once the page holds panelMarkup.
-let host: PanelHost;
+// What mountPanel makes, once the page holds panelMarkup.
+interface Mounted {
+  host: PanelHost;
+  form: ReturnType<typeof alertForm>;
+  updateScenarios: (enabled: boolean) => void;
+  updateBackup: (enabled: boolean) => void;
+}
 let loadingReplay = false;
 let replayLoadGeneration = 0;
 let discoveredDevices = '';
-// Alert fields whose change has not reached the draft, each with its latest send, or null once that send was refused
-// or lost: what was typed in them is not replaced.
-const unsent = new Map<string, Promise<unknown> | null>();
-// Alert changes, and a Save or Cancel, waiting their turn or running. What the alert editor sends meanwhile queues
-// behind them, so its controls stay enabled: a disabled control loses the focus, and a disabled Save ignores Enter.
-let pendingChanges = 0;
-let updateScenarios: (enabled: boolean) => void;
-let updateBackup: (enabled: boolean) => void;
 
-function setControls(): void {
+function setControls({ host, form, updateScenarios, updateBackup }: Mounted): void {
   const available = host.available(), current = host.view(), session = host.session(), submitting = host.submitting();
-  const alertsBusy = submitting && !pendingChanges;
+  const alertsBusy = submitting && !form.busy();
   document.querySelectorAll<HTMLButtonElement>('[data-control]').forEach(button => {
-    button.disabled = !available || !session?.controller || (button.dataset.alertTest ? alertsBusy : submitting);
+    button.disabled = !available || !session?.controller || submitting;
   });
   document.querySelectorAll<HTMLButtonElement>('[data-simulator]').forEach(button => {
     button.disabled = !available || !session?.controller || submitting || current?.mode !== 'simulator';
@@ -163,6 +200,7 @@ function setControls(): void {
   document.querySelector<HTMLButtonElement>('#replay-load')!.disabled ||= loadingReplay;
   document.querySelector<HTMLButtonElement>('#replay-step')!.disabled = !available || !session?.controller || submitting || current?.mode !== 'replay' || !current.replay || current.replay.finished;
   document.querySelector<HTMLButtonElement>('#recording-download')!.disabled = !available || !session?.credential || !current?.recording;
+  document.querySelectorAll<HTMLButtonElement>('[data-alert-test]').forEach(button => { button.disabled = !available || !session?.controller || alertsBusy; });
   const editable = available && !!session?.controller && !alertsBusy && !!current?.alerts_draft;
   document.querySelectorAll<HTMLInputElement>('#alerts-editor input').forEach(input => { input.disabled = !editable; });
   document.querySelector<HTMLButtonElement>('#alerts-save')!.disabled = !editable;
@@ -175,28 +213,65 @@ function setControls(): void {
   updateScenarios(!submitting && available && !!session?.controller);
 }
 
-function syncs(field: HTMLInputElement): boolean { return document.activeElement !== field && !unsent.has(field.id); }
+function syncs(form: Mounted['form'], field: HTMLInputElement): boolean { return document.activeElement !== field && !form.unsent(field.id); }
 
-function render(view: View | null, available: boolean): void {
+// How the last preset attempt stands, in one line.
+function presetOutcomeLine(view: View | null): string {
+  const outcome = view?.preset_attempt;
+  if (!outcome) return 'No preset requested.';
+  const line = (status: string): string => `${outcome.name} · ${status}${outcome.reason ? ` · ${outcome.reason}` : ''}`;
+  const doubt = ' · Some settings may have changed; the previous preset is not assured.';
+  if (outcome.pending) return line('Applying');
+  if (outcome.status !== 'Confirmed') return line(outcome.status) + doubt;
+  if (outcome.kind === 'preset' && !view.confirmed_preset) return line('Previous result Confirmed; current confirmation lost') + doubt;
+  return line(outcome.status);
+}
+
+function render(mounted: Mounted, view: View | null, available: boolean): void {
+  renderDiagnosis(view);
+  renderProblems(view);
+  renderRidingPresets(view);
+  renderRecording(view, available);
+  renderReplay(view);
+  renderLiveWheel(mounted.host, view);
+  renderVibrationAlerts(mounted.form, view);
+}
+
+function renderDiagnosis(view: View | null): void {
   if (view) document.querySelector<HTMLElement>('#diagnostics')!.textContent = `Session ${view.session} · Valid frames: ${view.diagnostics.valid_frames} · CRC/format rejects: ${view.diagnostics.rejected_frames} · Resume events: ${view.diagnostics.resume_events}`;
-  // The shared View type does not list background_error.
-  const failure = (view as (View & { background_error?: string | null }) | null)?.background_error;
+}
+
+// The app's own faults, and a failed Save.
+function renderProblems(view: View | null): void {
+  const failure = view?.background_error;
   const failureLine = document.querySelector<HTMLElement>('#background-error')!;
   failureLine.textContent = failure ? `Background work failed: ${failure}` : '';
   // Damaged or unloadable settings are the app's own fault and stand at the top; a failed Save also stands by Save.
   const settings = view?.persistence_error ?? '', unsaved = settings.indexOf('Configuration save failed:');
   document.querySelector<HTMLElement>('#settings-problem')!.textContent = view?.settings_damaged || unsaved < 0 ? settings : '';
   document.querySelector<HTMLElement>('#persistence-error')!.textContent = unsaved < 0 ? '' : settings.slice(unsaved);
+}
+
+function renderRidingPresets(view: View | null): void {
   const outcome=view?.preset_attempt;
-  document.querySelector<HTMLElement>('#preset-outcome')!.textContent=outcome ? `${outcome.name} · ${outcome.pending ? 'Applying' : outcome.kind==='preset' && outcome.status==='Confirmed' && !view?.confirmed_preset ? 'Previous result Confirmed; current confirmation lost' : outcome.status}${outcome.reason ? ` · ${outcome.reason}` : ''}${!outcome.pending && (outcome.status!=='Confirmed' || (outcome.kind==='preset' && !view?.confirmed_preset)) ? ' · Some settings may have changed; the previous preset is not assured.' : ''}` : 'No preset requested.';
+  document.querySelector<HTMLElement>('#preset-outcome')!.textContent=presetOutcomeLine(view);
   document.querySelector<HTMLElement>('#preset-field-results')!.textContent=outcome ? Object.entries(outcome.fields).map(([field,result])=>`${field.replaceAll('_',' ')}: requested ${result.requested}, ${result.submitted_s === null ? 'not submitted' : 'submitted'}, actual ${result.actual ?? 'unknown'} · ${result.state}`).join('\n')+`\nRequested ${outcome.requested_s.toFixed(3)} s · submission ${outcome.submitted_s===null ? 'incomplete' : outcome.submitted_s.toFixed(3)+' s'}` : '';
+}
+
+function renderRecording(view: View | null, available: boolean): void {
   const recording = view?.recording;
   const leftOut = recording?.left_out ? ` · ${recording.left_out} ${recording.left_out === 1 ? 'entry' : 'entries'} left out` : '';
   document.querySelector<HTMLElement>('#recording-status')!.textContent = recording ? `${recording.closed ? 'Closed recording' : 'Recording'} · ${recording.written} events written · ${recording.queued} queued · ${recording.rejected} rejected${leftOut}${!available ? ' · last known status' : ''}` : 'Recording is not enabled for this application session.';
   document.querySelector<HTMLElement>('#recording-error')!.textContent = recording?.error ? `Recording failure: ${recording.error}` : '';
+}
+
+function renderReplay(view: View | null): void {
   const replay = view?.replay;
   document.querySelector<HTMLElement>('#replay-progress')!.textContent = replay ? `${replay.finished ? 'Replay finished' : 'Read-only replay'} · ${replay.position} / ${replay.total} events · elapsed ${(view?.elapsed_s ?? 0).toFixed(2)} s` : 'No replay loaded.';
   document.querySelector<HTMLElement>('#replay-provenance')!.textContent = replay ? `${replay.name} · Source: ${replay.source} · SHA-256: ${replay.sha256}` : '';
+}
+
+function renderLiveWheel(host: PanelHost, view: View | null): void {
   const live = view?.live;
   const devices = JSON.stringify(live?.devices ?? []);
   if (devices !== discoveredDevices) {
@@ -213,6 +288,9 @@ function render(view: View | null, available: boolean): void {
   document.querySelector<HTMLElement>('#live-error')!.textContent = live?.error ?? '';
   document.querySelector<HTMLElement>('#live-diagnostics')!.textContent = live ? `${live.notifications} notifications · ${live.valid_frames} valid frames · ${live.rejected_frames} rejects · ${live.notification_rate_hz === null ? 'Cadence pending' : `${live.notification_rate_hz.toFixed(2)} notifications/s`} · max notification gap ${live.maximum_notification_gap_s.toFixed(3)} s · max frame gap ${live.maximum_frame_gap_s.toFixed(3)} s · ${live.disconnects} disconnects · ${live.reconnections} reconnections` : '';
   document.querySelector<HTMLElement>('#live-provenance')!.textContent = live?.provenance ?? 'Physical live evidence remains pending until observed.';
+}
+
+function renderVibrationAlerts(form: Mounted['form'], view: View | null): void {
   const definitions = view?.alert_definitions;
   if (definitions) {
     for (const name of alertNames) {
@@ -227,16 +305,16 @@ function render(view: View | null, available: boolean): void {
   const alertLabel = (name: AlertName): string => definitions?.[name].label ?? name;
   const alerts = view?.alerts_draft ?? view?.config?.alerts;
   // Without a draft there is nothing typed left to keep.
-  if (!view?.alerts_draft) unsent.clear();
+  if (!view?.alerts_draft) form.forget();
   if (alerts) {
     for (const name of alertNames) {
       const enabled = document.querySelector<HTMLInputElement>(`#alert-${name}-enabled`)!;
-      if (syncs(enabled)) enabled.checked = alerts[name].enabled;
+      if (syncs(form, enabled)) enabled.checked = alerts[name].enabled;
       if (name !== 'lost') {
         const input = document.querySelector<HTMLInputElement>(`#alert-${name}-threshold`)!;
         const saved = alerts[name].threshold === null ? '' : String(alerts[name].threshold);
         // An assignment, even of the same empty value, would wipe typed text that is not yet a number.
-        if (syncs(input) && input.value !== saved) input.value = saved;
+        if (syncs(form, input) && input.value !== saved) input.value = saved;
       }
     }
     document.querySelector<HTMLElement>('#alerts-status')!.textContent = view?.alerts_draft ? 'Unsaved draft · Save or Cancel explicitly' : `Saved alert settings · revision ${view?.config?.revision}`;
@@ -250,39 +328,17 @@ function render(view: View | null, available: boolean): void {
 
 function number(id: string): number { return Number(document.querySelector<HTMLInputElement>(`#${id}`)!.value); }
 
-function listen(): void {
+function listen(host: PanelHost, form: Mounted['form']): void {
   document.querySelector('#alerts-edit')!.addEventListener('click', () => void host.action('alerts_begin', {}, 'alerts-edit'));
-  // Save or Cancel is sent once, though its button stays enabled while a change is still on its way.
-  let closing = false;
-  const close = (send: () => Promise<unknown>): void => {
-    if (closing) return;
-    closing = true;
-    pendingChanges++;
-    void send().finally(() => { closing = false; pendingChanges--; });
-  };
-  // Save first sends a refused or lost change again. It stays unsent if a change queued before it fails.
-  const save = (): Promise<unknown> => {
-    for (const [id, sent] of unsent) if (!sent) document.querySelector(`#${id}`)!.dispatchEvent(new Event('change'));
-    return host.enqueue('alerts_save', {}, 'alerts-save');
-  };
-  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); close(save); });
-  document.querySelector('#alerts-cancel')!.addEventListener('click', () => close(() => host.enqueue('alerts_cancel', {}, 'alerts-cancel')));
+  document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); form.save(); });
+  document.querySelector('#alerts-cancel')!.addEventListener('click', () => form.cancel());
   document.querySelectorAll<HTMLButtonElement>('[data-alert-test]').forEach(button => { button.addEventListener('click', () => void host.enqueue('alert_test', { alert: button.dataset.alertTest }, button.id)); });
   for (const name of alertNames) {
     const update = (event: Event): void => {
       const control = (event.target as HTMLInputElement).id;
       const enabled = document.querySelector<HTMLInputElement>(`#alert-${name}-enabled`)!.checked;
       const threshold = name === 'lost' ? undefined : document.querySelector<HTMLInputElement>(`#alert-${name}-threshold`)!.value;
-      pendingChanges++;
-      const sent = host.enqueue('alerts_update', { alert: name, enabled, ...(threshold === undefined ? {} : { threshold: threshold === '' ? null : Number(threshold) }) }, control);
-      unsent.set(control, sent);
-      void sent.then(taken => {
-        pendingChanges--;
-        if (unsent.get(control) !== sent) return;
-        // Dropped unsent, with no refusal to show, the field returns to the draft.
-        if (taken || !errorSlot(control).textContent) unsent.delete(control);
-        else unsent.set(control, null);
-      });
+      form.change(control, { alert: name, enabled, ...(threshold === undefined ? {} : { threshold: threshold === '' ? null : Number(threshold) }) });
     };
     document.querySelector(`#alert-${name}-enabled`)!.addEventListener('change', update);
     if (name !== 'lost') document.querySelector(`#alert-${name}-threshold`)!.addEventListener('change', update);
@@ -354,15 +410,16 @@ function listen(): void {
   });
 }
 
-export function mountPanel(panelHost: PanelHost) {
-  host = panelHost;
+export function mountPanel(host: PanelHost) {
   const status = document.querySelector<HTMLElement>('#backend-status')!;
-  listen();
-  updateScenarios = mountScenarios(host.action, host.submitAction, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
-  updateBackup = mountBackup(host.submitAction, host.view, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.view()?.config.revision, host.session()?.credential]), showError);
+  const form = alertForm(host.enqueue);
+  listen(host, form);
+  const updateScenarios = mountScenarios(host.submitAction, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
+  const updateBackup = mountBackup(host.submitAction, host.view, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.view()?.config.revision, host.session()?.credential]), showError);
+  const mounted: Mounted = { host, form, updateScenarios, updateBackup };
   return {
-    render,
-    setControls,
+    render: (view: View | null, available: boolean): void => render(mounted, view, available),
+    setControls: (): void => setControls(mounted),
     showStatus(text: string, failed: boolean): void { status.textContent = text; status.classList.toggle('error', failed); },
     showError,
     // A replay file still being read when this is called is not loaded.

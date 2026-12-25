@@ -1,5 +1,5 @@
 /** The watch's Preset screens: what the Canvas writes in the slots and says about them. */
-import { watchSlots, watchTargets, white, type Painter, type Slot } from './watch-layout';
+import { presetScreenSlots, watchTargets, type Painter, type Slot } from './watch-layout';
 import type { View } from './watch-screen';
 
 export interface Preset {
@@ -87,34 +87,53 @@ function putWrapped(painter: Painter, value: string, lines: Slot[]): number {
 export function renderPresets(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): string[] {
   if (view.screen === 'preset_editor' && (!view.preset_draft || !view.preset_editor)) return [];
   watchTargets(view).forEach(target => painter.button(target));
-  const slots = watchSlots(view);
-  if (view.screen === 'preset_slots') {
-    const notice = drawn(view.watch_persistence_error || error);
-    if (notice) putWrapped(painter, notice, slots.notice as Slot[]);
-    else painter.put('PRESETS', slots.title);
-    canvas.setAttribute('aria-label', `Settings Presets. ${watchTargets(view).map(target => target.label).join('; ')}. Swipe up to Settings. ${notice}`);
-    return [notice];
-  }
-  const draft = view.preset_draft!, page = view.preset_page, field = view.preset_fields[page], input = view.preset_input, labels = view.preset_labels;
+  if (view.screen === 'preset_slots') return renderPresetList(painter, canvas, view, error);
+  if (view.preset_input) return renderValueKeypad(painter, canvas, view, view.preset_input, error, available);
+  return renderFieldPage(painter, canvas, view, error, available);
+}
+
+function renderPresetList(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string): string[] {
+  const slots = presetScreenSlots(view), notice = drawn(view.watch_persistence_error || error);
+  if (notice) putWrapped(painter, notice, slots.notice);
+  else painter.put('PRESETS', slots.title);
+  canvas.setAttribute('aria-label', `Settings Presets. ${watchTargets(view).map(target => target.label).join('; ')}. Swipe up to Settings. ${notice}`);
+  return [notice];
+}
+
+// What the editor says is wrong, as the watch draws it; '' when clear.
+function editorNotice(view: View, error: string, available: boolean): string {
   const problem = !available ? 'Application unavailable' : view.preset_notice || error;
   // The value entry's header is narrow and shows the short form.
-  const notice = problem && drawn(input && available ? view.preset_entry_notice || error : problem);
-  const heading = input && field === 'pedal_dip_compensation' ? 'Pedal dip %' : labels[page];
-  if (input) {
-    const used = notice ? putWrapped(painter, notice, slots.notice as Slot[]) : 0;
-    if (!notice) painter.put(heading, slots.label);
-    const { value_below_notice: below } = slots as unknown as { value_below_notice: Slot };
-    const value = used > 3 ? below : notice ? slots.value_with_notice : slots.value, typed = input.text || '-';
-    painter.put(typed, value, white, painter.fitted(typed, value.size, value.rect[2] - value.rect[0]));
-  } else {
-    if (notice) putWrapped(painter, notice, slots.notice as Slot[]);
-    else {
-      const lines = slots.heading, split = lines[0].chars ?? labels[page].length;
-      painter.put(labels[page].slice(0, split), lines[0]);
-      painter.put(labels[page].slice(split), lines[1]);
-    }
-    painter.put(`SLOT ${draft.id} - ${page + 1}/4`, slots.position);
+  return problem && drawn(view.preset_input && available ? view.preset_entry_notice || error : problem);
+}
+
+function renderValueKeypad(painter: Painter, canvas: HTMLCanvasElement, view: View, input: NonNullable<View['preset_input']>, error: string, available: boolean): string[] {
+  const slots = presetScreenSlots(view), notice = editorNotice(view, error, available);
+  const page = view.preset_page;
+  const heading = view.preset_fields[page] === 'pedal_dip_compensation' ? 'Pedal dip %' : view.preset_labels[page];
+  const used = notice ? putWrapped(painter, notice, slots.notice) : 0;
+  if (!notice) painter.put(heading, slots.label);
+  const value = used > 3 ? slots.value_below_notice : notice ? slots.value_with_notice : slots.value;
+  painter.putFitted(input.text || '-', value);
+  return describeEditor(canvas, view, `${heading.toLowerCase()} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.`, notice);
+}
+
+function renderFieldPage(painter: Painter, canvas: HTMLCanvasElement, view: View, error: string, available: boolean): string[] {
+  const slots = presetScreenSlots(view), notice = editorNotice(view, error, available);
+  const page = view.preset_page, label = view.preset_labels[page];
+  if (notice) putWrapped(painter, notice, slots.notice);
+  else {
+    const lines = slots.heading, split = lines[0].chars ?? label.length;
+    painter.put(label.slice(0, split), lines[0]);
+    painter.put(label.slice(split), lines[1]);
   }
-  canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${labels[page]}: ${draft[field]}. ${input ? `${heading.toLowerCase()} keypad. Input ${input.text || 'empty'}. OK or Cancel this value; swipe up cancels this entry.` : 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.'} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);
-  return [labels[page], notice];
+  painter.put(`SLOT ${view.preset_draft!.id} - ${page + 1}/4`, slots.position);
+  return describeEditor(canvas, view, 'Swipe left/right through fields; up cancels. Whole-preset Save or Cancel.', notice);
+}
+
+// Says the draft's field on show and how to change it; returns what is announced.
+function describeEditor(canvas: HTMLCanvasElement, view: View, how: string, notice: string): string[] {
+  const draft = view.preset_draft!, field = view.preset_fields[view.preset_page], label = view.preset_labels[view.preset_page];
+  canvas.setAttribute('aria-label', `Preset editor slot ${draft.id}. ${label}: ${draft[field]}. ${how} ${field === 'pedal_dip_compensation' ? `Dip ${draft.dip_included ? 'included' : 'omitted'}.` : ''} ${notice}`);
+  return [label, notice];
 }
