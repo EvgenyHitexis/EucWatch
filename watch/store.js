@@ -9,14 +9,14 @@ exports.create=function(options){
     if(typeof text!=='string'||text.length>4096)throw new Error('Saved configuration exceeds supported size');
     return configuration.validate(JSON.parse(text));
   }
-  function unreadable(name){
+  function damagedText(name){
     var text=storage.read(name);
     if(text!==undefined)try{read(name);}catch(ignored){return text;}
   }
   /* One copy is kept, and a newer one replaces it. When both saved files are damaged the active one is the newer. */
   function keepDamaged(){
-    var text=unreadable('sw-config.json');
-    if(text===undefined)text=unreadable('sw-config-backup.json');
+    var text=damagedText('sw-config.json');
+    if(text===undefined)text=damagedText('sw-config-backup.json');
     if(text===undefined||storage.read('sw-config-damaged.json')===text)return;
     if(storage.write('sw-config-damaged.json',text)===false||storage.read('sw-config-damaged.json')!==text)throw new Error('No room to keep damaged copy');
   }
