@@ -41,6 +41,10 @@ env PYTHONPATH=laptop:tests uv run --offline --no-sync --project experiments/lap
 # One watch suite (plain Node, no test runner)
 node watch/tests/preset-editor.cjs
 
+# One acceptance criterion on the watch, and one Python acceptance test class or module
+node tests/acceptance/accept_watch.cjs AC1
+env PYTHONPATH=laptop:tests:tests/acceptance uv run --offline --no-sync --project experiments/laptop-feasibility python -m unittest test_accept_laptop.Settings
+
 npm run typecheck --prefix frontend
 ```
 
