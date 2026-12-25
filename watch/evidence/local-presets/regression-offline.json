@@ -245,6 +245,14 @@
         "recovery": false
       }
     ],
+    "chosen_wheel": [
+      {
+        "at_s": 0,
+        "screen": "dashboard",
+        "awake": true,
+        "recovery": false
+      }
+    ],
     "recovery_hold": [
       {
         "at_s": 0,
