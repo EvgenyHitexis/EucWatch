@@ -24,6 +24,11 @@ class LinkFault(ValueError):
 
 # What a transport is known to fail with; anything else is unexpected.
 EXPECTED = (OSError, BleakError, LinkFault)
+# Words in a failure's own message, the first that fits, and what the rider is told for them.
+PLAIN_REASONS = (
+    ("disconnected", "Lost during connecting"),
+    ("powered|turned off|not ?ready|not enabled|bluetooth is off", "Bluetooth is off"),
+)
 
 
 def _failure(exc: Exception) -> str:
@@ -40,10 +45,9 @@ def plain_reason(exc: Exception) -> str:
     text = str(exc)
     if isinstance(exc, TimeoutError):
         return "No answer"
-    if re.search("disconnected", text, re.IGNORECASE):
-        return "Lost during connecting"
-    if re.search("powered|turned off|not ?ready|not enabled|bluetooth is off", text, re.IGNORECASE):
-        return "Bluetooth is off"
+    for words, told in PLAIN_REASONS:
+        if re.search(words, text, re.IGNORECASE):
+            return told
     if not isinstance(exc, EXPECTED):
         return _failure(exc)
     reason = text if isinstance(exc, LinkFault) else plain_cause(exc)
@@ -139,7 +143,7 @@ class LiveSession:
                 for device, advertisement in results.values()
             }
             self.link = "discovered"
-        # Here and below: the library raises types of its own choosing, e.g. EOFError.
+        # All of them: the library raises types of its own choosing, e.g. EOFError.
         # Cancellation and KeyboardInterrupt are no Exception, so they pass through.
         except Exception as exc:
             _log_unexpected(exc)
@@ -289,6 +293,7 @@ class LiveSession:
                 await client.disconnect()
             if client.is_connected:
                 raise LinkFault("Bluetooth client remains connected after disconnect")
+        # All of them: the library raises types of its own choosing; see discover().
         except Exception as exc:
             _log_unexpected(exc)
             self.error = self.without_address(
@@ -377,6 +382,7 @@ class LiveSession:
             else:
                 self.reconnections += 1
             await self.lost.wait()
+        # All of them: the library raises types of its own choosing; see discover().
         except Exception as exc:
             _log_unexpected(exc)
             self.error = self.without_address(
