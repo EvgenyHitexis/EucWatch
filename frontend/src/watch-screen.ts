@@ -132,35 +132,39 @@ export interface WatchHost {
   release(): Promise<unknown>;
 }
 
-// Set by mountWatchScreen, once the page holds watchMarkup.
-let host: WatchHost;
-let canvas: HTMLCanvasElement;
-let ctx: CanvasRenderingContext2D;
-let painter: Painter;
-let sideButton: HTMLButtonElement;
-let showTargets: ReturnType<typeof mountTargets>;
-let announce: ReturnType<typeof mountAnnouncer>;
+// What mountWatchScreen finds and makes, once the page holds watchMarkup.
+interface Mounted {
+  host: WatchHost;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  painter: Painter;
+  sideButton: HTMLButtonElement;
+  showTargets: ReturnType<typeof mountTargets>;
+  announce: ReturnType<typeof mountAnnouncer>;
+}
 
-function render(view: View | null, available: boolean, alertError: string, presetError: string): void {
+function render(mounted: Mounted, view: View | null, available: boolean, alertError: string, presetError: string): void {
+  const { host, painter, showTargets, announce } = mounted;
   const name = screenName(view), horn = view?.horn_feedback?.message;
   document.querySelector<HTMLElement>('.watch-caption')!.textContent = caption(view);
-  const told = draw(view, available, alertError, presetError);
+  const told = draw(mounted, view, available, alertError, presetError);
   // Drawn over any screen and left out of what is told: it changes every second.
-  if (view?.awake && view.recovery_in && available) renderCountdown(view, view.recovery_in);
+  if (view?.awake && view.recovery_in && available) renderCountdown(painter, view, view.recovery_in);
   showTargets(name, view ? watchTargets(view) : [], host.controls());
   // Nothing is said before the first view. A horn message has its own status line, which already says it.
   if (view) announce([name, ...told.filter(part => part !== horn)]);
 }
 
 // The time left of a hold into recovery, in the preset menu's banner, where watch/render.js draws it.
-function renderCountdown(view: View, seconds: number): void {
+function renderCountdown(painter: Painter, view: View, seconds: number): void {
   const { banner, banner_text } = watchSlots({ ...view, screen: 'presets' });
   painter.fill(banner.rect, '#000000');
   painter.put(`Recovery in ${seconds}`, banner_text, white, 18);
 }
 
 // Draws the screen and returns its title and messages, never its running numbers.
-function draw(view: View | null, available: boolean, alertError: string, presetError: string): string[] {
+function draw(mounted: Mounted, view: View | null, available: boolean, alertError: string, presetError: string): string[] {
+  const { canvas, ctx, painter } = mounted;
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, 240, 240);
   const screen = view?.screen ?? 'dashboard';
@@ -187,19 +191,19 @@ function draw(view: View | null, available: boolean, alertError: string, presetE
     return ['Button was held', 'Hold the button 5 seconds to restart'];
   }
   if (view && (screen === 'preset_slots' || screen === 'preset_editor')) return renderPresets(painter, canvas, view, presetError, available);
-  if (view && screen === 'presets') return renderPresetMenu(view, available);
-  if (view?.threshold_entry && screen === 'threshold') return renderThreshold(view, view.threshold_entry);
+  if (view && screen === 'presets') return renderPresetMenu(mounted, view, available);
+  if (view?.threshold_entry && screen === 'threshold') return renderThreshold(mounted, view, view.threshold_entry);
   if (view?.alerts_draft && screen === 'alerts') {
-    return renderAlerts(view, view.alerts_draft, alertError || view.validation_error || view.watch_persistence_error || view.horn_feedback?.message || '');
+    return renderAlerts(mounted, view, view.alerts_draft, alertError || view.validation_error || view.watch_persistence_error || view.horn_feedback?.message || '');
   }
-  if (view && screen === 'settings') return renderSettings(view);
-  return renderRiding(view, available);
+  if (view && screen === 'settings') return renderSettings(mounted, view);
+  return renderRiding(mounted, view, available);
 }
 
-function renderPresetMenu(view: View, available: boolean): string[] {
+function renderPresetMenu({ canvas, painter }: Mounted, view: View, available: boolean): string[] {
   const slots = watchSlots(view), result = view.preset_attempt;
   if (view.horn_feedback) painter.put(view.horn_feedback.message, slots.banner_text);
-  else if (view.preset_message) renderPresetMessage(view.preset_message, slots);
+  else if (view.preset_message) renderPresetMessage(painter, view.preset_message, slots);
   else painter.put('RIDING PRESETS', slots.title);
   if (result && !result.pending) painter.put('At attempt: actual/requested, now = fresh value', slots.note);
   const spokenSlots = watchTargets(view).map((target, index) => {
@@ -236,13 +240,13 @@ function renderPresetMenu(view: View, available: boolean): string[] {
 // A message as a screen reader hears it: a dot between the preset's name and its result.
 const spoken = ({ text, reason }: PresetMessage): string => text.replace(/, (?=[^,]*$)/, ' \u00b7 ') + (reason ? `: ${reason}` : '');
 
-function renderPresetMessage({ text, reason }: PresetMessage, slots: Slots): void {
+function renderPresetMessage(painter: Painter, { text, reason }: PresetMessage, slots: Slots): void {
   if (!reason) return painter.putFitted(text, slots.preset_line);
   painter.putFitted(text, slots.preset_lines[0]);
   painter.putFitted(reason, slots.preset_lines[1]);
 }
 
-function renderSettings(view: View): string[] {
+function renderSettings({ canvas, painter }: Mounted, view: View): string[] {
   const slots = watchSlots(view);
   const message = view.horn_feedback?.message || view.validation_error
     || (view.link_state === 'stuck' ? view.dashboard.connection : '')
@@ -256,7 +260,7 @@ function renderSettings(view: View): string[] {
   return [message, search];
 }
 
-function renderRiding(view: View | null, available: boolean): string[] {
+function renderRiding({ canvas, painter }: Mounted, view: View | null, available: boolean): string[] {
   const d = view?.dashboard, slots = watchSlots(view);
   const connected = !!view?.fresh && available;
   // An active alert's sign: its number swapped, black on a filled block.
@@ -274,7 +278,7 @@ function renderRiding(view: View | null, available: boolean): string[] {
   signed('speed', speed, slots.speed, slots.speed_sign);
   // A message takes the place of the speed's unit.
   if(view?.horn_feedback)painter.put(view.horn_feedback.message,slots.message);
-  else if(view?.preset_message) renderPresetMessage(view.preset_message, slots);
+  else if(view?.preset_message) renderPresetMessage(painter, view.preset_message, slots);
   else if(view?.settings_damaged) painter.put(`${view.settings_fallback==='standard' ? 'Standard' : 'Last good'} settings in use`,slots.message);
   else painter.put('km/h', slots.speed_unit);
   painter.put('PWM', slots.pwm_label);
@@ -303,7 +307,7 @@ function renderRiding(view: View | null, available: boolean): string[] {
 }
 
 export interface WatchInput { action: string; payload?: Record<string, unknown> }
-function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>): string[] {
+function renderThreshold({ canvas, painter }: Mounted, view: View, entry: NonNullable<View['threshold_entry']>): string[] {
   const slots = watchSlots(view), { label, unit } = view.alert_definitions[entry.alert];
   // A refused Set value keeps the alert's name above the short notice, as watch/render.js does.
   const notice = view.validation_error === 'Enter a number' ? view.validation_error : view.validation_error ? 'Invalid threshold' : '';
@@ -316,7 +320,7 @@ function renderThreshold(view: View, entry: NonNullable<View['threshold_entry']>
   canvas.dataset.alert = entry.alert;
   return [label, notice];
 }
-function renderAlerts(view: View, draft: AlertSettings, error: string): string[] {
+function renderAlerts({ canvas, painter }: Mounted, view: View, draft: AlertSettings, error: string): string[] {
   const slots = alertEditorSlots(view), page = view.alert_page, alert = alertNames[page];
   const { label } = view.alert_definitions[alert];
   const targets = watchTargets(view);
@@ -360,20 +364,20 @@ const SWIPE_MIN_PX = 40;
 const TAP_SLACK_PX = 12;
 const TOP_EDGE_PX = 45;
 
-function watchPoint(event: PointerEvent): { x: number; y: number } {
+function watchPoint(canvas: HTMLCanvasElement, event: PointerEvent): { x: number; y: number } {
   const bounds = canvas.getBoundingClientRect();
   return { x: (event.clientX - bounds.left) * 240 / bounds.width, y: (event.clientY - bounds.top) * 240 / bounds.height };
 }
 
 // Whether the drawn screen takes a touch.
-function touchable(): View | null {
+function touchable(host: WatchHost): View | null {
   const current = host.view();
   return host.controls() && current?.awake && !current.recovery ? current : null;
 }
 
 const editingAlerts = (view: View): boolean => view.screen === 'alerts' || view.screen === 'threshold';
 
-function tap(current: View, x: number, y: number): void {
+function tap(host: WatchHost, current: View, x: number, y: number): void {
   // Alert editor touches follow one another quickly, so each is read from the view the earlier ones produced.
   if (editingAlerts(current)) host.enqueueInput(() => {
     const latest = host.view();
@@ -386,16 +390,16 @@ function tap(current: View, x: number, y: number): void {
 }
 
 // A button over the watch, pressed: a touch in its middle, unless the watch has left that screen since.
-function pressTarget([left, top, right, bottom]: Rect, screen: string): void {
-  const current = touchable();
+function pressTarget(host: WatchHost, [left, top, right, bottom]: Rect, screen: string): void {
+  const current = touchable(host);
   if (!current || screenName(current) !== screen) return;
   host.enqueue('interact');
-  tap(current, (left + right) / 2, (top + bottom) / 2);
+  tap(host, current, (left + right) / 2, (top + bottom) / 2);
 }
 
 const arrows: Partial<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
-function press(by: number | 'key'): boolean {
+function press({ host, sideButton }: Mounted, by: number | 'key'): boolean {
   if (side.open || !host.controls() || host.submitting()) return false;
   side.holder = by;
   side.open = true;
@@ -405,36 +409,37 @@ function press(by: number | 'key'): boolean {
   return true;
 }
 
-function releaseButton(by: number | 'key'): void {
+function releaseButton(mounted: Mounted, by: number | 'key'): void {
   if (side.holder !== by) return;
-  endPress();
-  void host.release().finally(() => { side.open = false; });
+  endPress(mounted.sideButton);
+  void mounted.host.release().finally(() => { side.open = false; });
 }
 
 // Lets go of the side button on the page; what is sent of it, and when the press closes, is the caller's part.
-function endPress(): void {
+function endPress(sideButton: HTMLButtonElement): void {
   if (side.holdTimer !== null) window.clearTimeout(side.holdTimer);
   side.holdTimer = null;
   side.holder = null;
   sideButton.classList.remove('pressed');
 }
 
-function listen(watch: HTMLElement): void {
+function listen(mounted: Mounted, watch: HTMLElement): void {
+  const { host, canvas, sideButton } = mounted;
   // While the watch has the focus, the arrow keys swipe it.
   watch.addEventListener('keydown', event => {
     const direction = arrows[event.key];
     if (!direction || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    const current = touchable();
+    const current = touchable(host);
     if (event.repeat || !current) return;
     host.enqueue('interact');
     host.enqueue('swipe', { direction, from_top: true, editor_id: current.preset_editor?.id, entry_id: current.preset_input?.id });
   });
 
   canvas.addEventListener('pointerdown', event => {
-    const current = touchable();
+    const current = touchable(host);
     if (!current) return;
-    gesture = { ...watchPoint(event), pointer: event.pointerId, editor_id: current.preset_editor?.id, entry_id: current.preset_input?.id };
+    gesture = { ...watchPoint(canvas, event), pointer: event.pointerId, editor_id: current.preset_editor?.id, entry_id: current.preset_input?.id };
     canvas.setPointerCapture(event.pointerId);
     host.enqueue('interact');
   });
@@ -444,59 +449,65 @@ function listen(watch: HTMLElement): void {
     gesture = null;
     const current = host.view();
     if (start.editor_id !== current?.preset_editor?.id || start.entry_id !== current?.preset_input?.id) return;
-    const end = watchPoint(event);
+    const end = watchPoint(canvas, event);
     const dx = end.x - start.x;
     const dy = end.y - start.y;
     if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy)) {
       host.enqueue('swipe', { direction: dx < 0 ? 'left' : 'right', from_top: start.y <= TOP_EDGE_PX, editor_id: start.editor_id, entry_id: start.entry_id });
     } else if (Math.abs(dy) >= SWIPE_MIN_PX && Math.abs(dy) > Math.abs(dx)) {
       host.enqueue('swipe', { direction: dy < 0 ? 'up' : 'down', from_top: start.y <= TOP_EDGE_PX, editor_id: start.editor_id, entry_id: start.entry_id });
-    } else if (Math.abs(dx) < TAP_SLACK_PX && Math.abs(dy) < TAP_SLACK_PX && current) tap(current, end.x, end.y);
+    } else if (Math.abs(dx) < TAP_SLACK_PX && Math.abs(dy) < TAP_SLACK_PX && current) tap(host, current, end.x, end.y);
   });
   canvas.addEventListener('pointercancel', () => { gesture = null; });
 
   sideButton.addEventListener('pointerdown', event => {
     event.preventDefault();
-    if (press(event.pointerId)) sideButton.setPointerCapture(event.pointerId);
+    if (press(mounted, event.pointerId)) sideButton.setPointerCapture(event.pointerId);
   });
-  sideButton.addEventListener('pointerup', event => releaseButton(event.pointerId));
-  sideButton.addEventListener('pointercancel', event => releaseButton(event.pointerId));
+  sideButton.addEventListener('pointerup', event => releaseButton(mounted, event.pointerId));
+  sideButton.addEventListener('pointercancel', event => releaseButton(mounted, event.pointerId));
   // Space or Enter holds the button for as long as the key is down.
   sideButton.addEventListener('keydown', event => {
     if (event.key !== ' ' && event.key !== 'Enter') return;
     event.preventDefault();
-    if (!event.repeat) press('key');
+    if (!event.repeat) press(mounted, 'key');
   });
   sideButton.addEventListener('keyup', event => {
     if (event.key !== ' ' && event.key !== 'Enter') return;
     event.preventDefault();
-    releaseButton('key');
+    releaseButton(mounted, 'key');
   });
-  sideButton.addEventListener('blur', () => releaseButton('key'));
+  sideButton.addEventListener('blur', () => releaseButton(mounted, 'key'));
   // A screen reader may press with a click alone: a short press.
   sideButton.addEventListener('click', event => {
-    if (event.detail === 0 && press('key')) releaseButton('key');
+    if (event.detail === 0 && press(mounted, 'key')) releaseButton(mounted, 'key');
   });
 }
 
 // Drops the gesture and the held button without sending anything; true when a press was still open.
-function release(): boolean {
+function release({ host, sideButton }: Mounted): boolean {
   gesture = null;
   const pressed = side.open || !!host.view()?.button.down;
-  endPress();
+  endPress(sideButton);
   side.open = false;
   return pressed;
 }
 
-export function mountWatchScreen(watchHost: WatchHost) {
-  host = watchHost;
-  canvas = document.querySelector<HTMLCanvasElement>('#watch')!;
-  ctx = canvas.getContext('2d')!;
-  painter = new Painter(ctx);
-  sideButton = document.querySelector<HTMLButtonElement>('#watch-button')!;
+export function mountWatchScreen(host: WatchHost) {
+  const canvas = document.querySelector<HTMLCanvasElement>('#watch')!;
+  const ctx = canvas.getContext('2d')!;
   const watch = document.querySelector<HTMLElement>('.watch')!;
-  showTargets = mountTargets(document.querySelector<HTMLElement>('.watch-targets')!, watch, pressTarget);
-  announce = mountAnnouncer(document.querySelector<HTMLElement>('#watch-said')!);
-  listen(watch);
-  return { render, release, enable(enabled: boolean): void { sideButton.disabled = !enabled; } };
+  const mounted: Mounted = {
+    host, canvas, ctx,
+    painter: new Painter(ctx),
+    sideButton: document.querySelector<HTMLButtonElement>('#watch-button')!,
+    showTargets: mountTargets(document.querySelector<HTMLElement>('.watch-targets')!, watch, (rect, screen) => pressTarget(host, rect, screen)),
+    announce: mountAnnouncer(document.querySelector<HTMLElement>('#watch-said')!),
+  };
+  listen(mounted, watch);
+  return {
+    render: (view: View | null, available: boolean, alertError: string, presetError: string): void => render(mounted, view, available, alertError, presetError),
+    release: (): boolean => release(mounted),
+    enable(enabled: boolean): void { mounted.sideButton.disabled = !enabled; },
+  };
 }

@@ -176,16 +176,18 @@ export interface PanelHost {
   setControls(): void;
 }
 
-// Set by mountPanel, once the page holds panelMarkup.
-let host: PanelHost;
+// What mountPanel makes, once the page holds panelMarkup.
+interface Mounted {
+  host: PanelHost;
+  form: ReturnType<typeof alertForm>;
+  updateScenarios: (enabled: boolean) => void;
+  updateBackup: (enabled: boolean) => void;
+}
 let loadingReplay = false;
 let replayLoadGeneration = 0;
 let discoveredDevices = '';
-let updateScenarios: (enabled: boolean) => void;
-let updateBackup: (enabled: boolean) => void;
-let form: ReturnType<typeof alertForm>;
 
-function setControls(): void {
+function setControls({ host, form, updateScenarios, updateBackup }: Mounted): void {
   const available = host.available(), current = host.view(), session = host.session(), submitting = host.submitting();
   const alertsBusy = submitting && !form.busy();
   document.querySelectorAll<HTMLButtonElement>('[data-control]').forEach(button => {
@@ -211,7 +213,7 @@ function setControls(): void {
   updateScenarios(!submitting && available && !!session?.controller);
 }
 
-function syncs(field: HTMLInputElement): boolean { return document.activeElement !== field && !form.unsent(field.id); }
+function syncs(form: Mounted['form'], field: HTMLInputElement): boolean { return document.activeElement !== field && !form.unsent(field.id); }
 
 // How the last preset attempt stands, in one line.
 function presetOutcomeLine(view: View | null): string {
@@ -225,14 +227,14 @@ function presetOutcomeLine(view: View | null): string {
   return line(outcome.status);
 }
 
-function render(view: View | null, available: boolean): void {
+function render(mounted: Mounted, view: View | null, available: boolean): void {
   renderDiagnosis(view);
   renderProblems(view);
   renderRidingPresets(view);
   renderRecording(view, available);
   renderReplay(view);
-  renderLiveWheel(view);
-  renderVibrationAlerts(view);
+  renderLiveWheel(mounted.host, view);
+  renderVibrationAlerts(mounted.form, view);
 }
 
 function renderDiagnosis(view: View | null): void {
@@ -269,7 +271,7 @@ function renderReplay(view: View | null): void {
   document.querySelector<HTMLElement>('#replay-provenance')!.textContent = replay ? `${replay.name} · Source: ${replay.source} · SHA-256: ${replay.sha256}` : '';
 }
 
-function renderLiveWheel(view: View | null): void {
+function renderLiveWheel(host: PanelHost, view: View | null): void {
   const live = view?.live;
   const devices = JSON.stringify(live?.devices ?? []);
   if (devices !== discoveredDevices) {
@@ -288,7 +290,7 @@ function renderLiveWheel(view: View | null): void {
   document.querySelector<HTMLElement>('#live-provenance')!.textContent = live?.provenance ?? 'Physical live evidence remains pending until observed.';
 }
 
-function renderVibrationAlerts(view: View | null): void {
+function renderVibrationAlerts(form: Mounted['form'], view: View | null): void {
   const definitions = view?.alert_definitions;
   if (definitions) {
     for (const name of alertNames) {
@@ -307,12 +309,12 @@ function renderVibrationAlerts(view: View | null): void {
   if (alerts) {
     for (const name of alertNames) {
       const enabled = document.querySelector<HTMLInputElement>(`#alert-${name}-enabled`)!;
-      if (syncs(enabled)) enabled.checked = alerts[name].enabled;
+      if (syncs(form, enabled)) enabled.checked = alerts[name].enabled;
       if (name !== 'lost') {
         const input = document.querySelector<HTMLInputElement>(`#alert-${name}-threshold`)!;
         const saved = alerts[name].threshold === null ? '' : String(alerts[name].threshold);
         // An assignment, even of the same empty value, would wipe typed text that is not yet a number.
-        if (syncs(input) && input.value !== saved) input.value = saved;
+        if (syncs(form, input) && input.value !== saved) input.value = saved;
       }
     }
     document.querySelector<HTMLElement>('#alerts-status')!.textContent = view?.alerts_draft ? 'Unsaved draft · Save or Cancel explicitly' : `Saved alert settings · revision ${view?.config?.revision}`;
@@ -326,7 +328,7 @@ function renderVibrationAlerts(view: View | null): void {
 
 function number(id: string): number { return Number(document.querySelector<HTMLInputElement>(`#${id}`)!.value); }
 
-function listen(): void {
+function listen(host: PanelHost, form: Mounted['form']): void {
   document.querySelector('#alerts-edit')!.addEventListener('click', () => void host.action('alerts_begin', {}, 'alerts-edit'));
   document.querySelector('#alerts-editor')!.addEventListener('submit', event => { event.preventDefault(); form.save(); });
   document.querySelector('#alerts-cancel')!.addEventListener('click', () => form.cancel());
@@ -408,16 +410,16 @@ function listen(): void {
   });
 }
 
-export function mountPanel(panelHost: PanelHost) {
-  host = panelHost;
-  form = alertForm(host.enqueue);
+export function mountPanel(host: PanelHost) {
   const status = document.querySelector<HTMLElement>('#backend-status')!;
-  listen();
-  updateScenarios = mountScenarios(host.submitAction, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
-  updateBackup = mountBackup(host.submitAction, host.view, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.view()?.config.revision, host.session()?.credential]), showError);
+  const form = alertForm(host.enqueue);
+  listen(host, form);
+  const updateScenarios = mountScenarios(host.submitAction, () => host.view()?.scenario ?? null, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.session()?.credential]), showError);
+  const updateBackup = mountBackup(host.submitAction, host.view, () => JSON.stringify([host.inputGeneration(), host.view()?.session, host.view()?.config.revision, host.session()?.credential]), showError);
+  const mounted: Mounted = { host, form, updateScenarios, updateBackup };
   return {
-    render,
-    setControls,
+    render: (view: View | null, available: boolean): void => render(mounted, view, available),
+    setControls: (): void => setControls(mounted),
     showStatus(text: string, failed: boolean): void { status.textContent = text; status.classList.toggle('error', failed); },
     showError,
     // A replay file still being read when this is called is not loaded.
