@@ -1,7 +1,10 @@
 /* The state for the screen, the whole view, and whether to paint. app.js holds the session and hands over what it holds now through parts.current(). */
 var configuration=require('sw-configuration');
+// The wheel battery: the voltages that read 0 and 100 percent, the volts in one percent, and the cells in series.
+var emptyVoltage=119.02, fullVoltage=148.05, voltsPerPercent=0.2903, cellsInSeries=36;
+var paintInterval=0.2; // seconds between two paints at least
 function percent(voltage) {
-  return voltage <= 119.02 ? 0 : voltage >= 148.05 ? 100 : Math.max(0, Math.min(100, Math.round((voltage - 119.02) / 0.2903)));
+  return voltage <= emptyVoltage ? 0 : voltage >= fullVoltage ? 100 : Math.max(0, Math.min(100, Math.round((voltage - emptyVoltage) / voltsPerPercent)));
 }
 exports.percent=percent;
 // The states of the wheel link that have their own text; connected and idle keep the riding texts.
@@ -48,7 +51,7 @@ exports.create = function (options, parts) {
       dashboard: { speed: live ? String(Math.round(Math.abs(values.speed_kmh))) : '-',
         pwm: live ? String(Math.round(values.pwm_percent)) : '-',
         wheel_battery_percent: values ? String(percent(values.voltage_V)) : '-',
-        average_cell_voltage: values ? (Math.round(values.voltage_V / 36 * 100+1e-9)/100).toFixed(2) : '-',
+        average_cell_voltage: values ? (Math.round(values.voltage_V / cellsInSeries * 100+1e-9)/100).toFixed(2) : '-',
         wheel_battery_dimmed: !live, watch_battery_percent: String(held.watch_battery.percent),
         watch_battery_simulated: false, charging: held.watch_battery.charging,
         connection: connectionLine(linkState, held) } };
@@ -79,7 +82,7 @@ exports.create = function (options, parts) {
   // fails is retried up to 5 times in a row, then waits for the next change.
   function paint(now){
     var state,signature;
-    if (options.present && now - lastAttempt >= 0.2 - 0.000000001) {
+    if (options.present && now - lastAttempt >= paintInterval - 0.000000001) {
       state = screenState();
       signature = JSON.stringify([state.awake,state.screen,state.recovery,state.recovery_in,state.dashboard,state.feedback,state.devices,state.transport,state.wheel_link_error,state.link_state,state.link_reason,state.alerts_draft,state.alert_page,state.threshold_entry,state.validation_error,state.persistence_error,state.settings_damaged,state.settings_fallback,state.presets,state.preset_attempt,state.confirmed_preset,state.preset_message,state.actual_settings,state.horn_feedback,state.preset_editor,state.preset_draft,state.preset_page,state.preset_input,state.vibration.output_error,state.alert_signs]);
       if (signature !== lastView) {
