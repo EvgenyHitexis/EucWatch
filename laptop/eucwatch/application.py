@@ -324,15 +324,13 @@ class Application:
         return self.clock.read()[0] + self.time_offset
 
     def _live_start(self, name: str, payload: dict[str, Any]) -> None:
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="live")
-        self.wheel.attempted_address = payload.get("wheel")
+        self.wheel.enter_live(payload["wheel"], self.alerts, self.elapsed())
         self.replay = None
         self.simulating = False
         self.controlled = False
         self.clock = self.host_clock
         self.time_offset = 0
         self.previous_clock = self.clock.read()
-        self.wheel.mode = "live"
         self.wheel.disconnect()
         self.face.release()
         self._event("transport", transition="connecting")
@@ -366,12 +364,11 @@ class Application:
         )
         if type(controlled) is not bool:
             raise ValueError("Controlled simulator time must be true or false")
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering=mode, by_connect=name == "connect")
+        self.wheel.enter(mode, self.alerts, self.elapsed(), by_connect=name == "connect")
         self.controlled = controlled
         self.clock = ManualClock() if controlled else self.host_clock
         self.time_offset = 0
         self.previous_clock = self.clock.read()
-        self.wheel.mode = mode
         self.wheel.reset()
         self.wheel.connect()
         self.face.wake()
@@ -419,9 +416,8 @@ class Application:
         recording = payload.get("recording")
         if not isinstance(recording, Replay):
             raise ValueError("A validated wheel recording is required")
-        self.wheel.reset_alerts(self.alerts, self.elapsed(), entering="replay")
+        self.wheel.enter("replay", self.alerts, self.elapsed())
         self.wheel.disconnect()
-        self.wheel.mode = "replay"
         self.simulating = False
         first = recording.rows[0]
         initial_time = first.get("behavior_elapsed_s", first["receipt_elapsed_s"])
@@ -448,7 +444,7 @@ class Application:
             self.clock.monotonic = stamp
             self.previous_clock = self.clock.read()
             if row["event"] == "transport" and row["transition"] == "resume":
-                self.wheel.reset_alerts(self.alerts, self.elapsed())
+                self.wheel.resume_alerts(self.alerts, self.elapsed())
                 self.wheel.last_valid = None
             self.tick()
             event = row["event"]
@@ -472,7 +468,7 @@ class Application:
                     self.wheel.disconnect()
                 self.face.release()
                 if row["transition"] == "connected":
-                    self.wheel.reset_alerts(self.alerts, self.elapsed())
+                    self.wheel.resume_alerts(self.alerts, self.elapsed())
                 if self.wheel.connected:
                     self.face.wake()
                     self.face.interacted(self.elapsed())
@@ -745,7 +741,7 @@ class Application:
             # No missed synthetic notifications are delivered after resume.
             self.last_emission = self.elapsed()
             self.face.release()
-            self.wheel.reset_alerts(self.alerts, self.elapsed())
+            self.wheel.resume_alerts(self.alerts, self.elapsed())
             self._event("transport", transition="resume")
 
     def _emit(self) -> None:

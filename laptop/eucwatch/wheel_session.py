@@ -38,26 +38,23 @@ class WheelSession:
         self.reset()
         self.connected = False
 
-    def reset_alerts(
-        self,
-        alerts: AlertScheduler,
-        now: float,
-        entering: str | None = None,
-        by_connect: bool = False,
-    ) -> None:
-        """Decides when a new or resumed session resets the alerts, and how much of them.
+    def enter(self, mode: str, alerts: AlertScheduler, now: float, *, by_connect: bool = False) -> None:
+        """Enter the simulator or a replay, resetting as much of the alerts as that change asks."""
+        # Connect in the mode already used is a reconnect, which keeps the alert signs.
+        alerts.reset(now, clear_trace=True, keep_signs=by_connect and self.mode == mode)
+        self.mode = mode
 
-        `entering` is the mode of the session about to start, told before `mode` changes. Without it the
-        same ride goes on after an interruption: a resume, or a replayed reconnection.
-        """
-        if entering is None:
-            alerts.reset(now, keep_signs=True)
-        elif entering != "live":
-            # Connect in the mode already used is a reconnect, which keeps the alert signs.
-            alerts.reset(now, clear_trace=True, keep_signs=by_connect and self.mode == entering)
-        elif self.mode != "live":
-            # A live attempt in live mode leaves the alerts alone: see remember_wheel().
+    def enter_live(self, address: str, alerts: AlertScheduler, now: float) -> None:
+        """Enter a live attempt on the wheel at `address`."""
+        # A live attempt in live mode leaves the alerts alone: see remember_wheel().
+        if self.mode != "live":
             alerts.reset(now, clear_trace=True)
+        self.mode = "live"
+        self.attempted_address = address
+
+    def resume_alerts(self, alerts: AlertScheduler, now: float) -> None:
+        """The same ride goes on after an interruption, a resume or a replayed reconnection."""
+        alerts.reset(now, keep_signs=True)
 
     def remember_wheel(self, alerts: AlertScheduler, now: float) -> None:
         """The attempted wheel has connected: another one starts the alerts afresh, as on the watch."""
