@@ -228,6 +228,18 @@ class LiveSession:
         self.session = None
         self.lost.set()
 
+    def _tell_ended(self, reason: str) -> None:
+        """Tell the application that the link ended, if the session it holds is still this one."""
+        state = self.application.view()
+        if (
+            self.session is not None
+            and state["mode"] == "live"
+            and state["session"] == self.session
+        ):
+            self.application.transport_callback(
+                "live_disconnected", session=self.session, reason=reason
+            )
+
     def _ensure_owned(self, session: int) -> None:
         state = self.application.view()
         if (
@@ -364,17 +376,7 @@ class LiveSession:
                 finally:
                     # The client is released even when the application cannot be told.
                     try:
-                        state = self.application.view()
-                        if (
-                            self.session is not None
-                            and state["mode"] == "live"
-                            and state["session"] == self.session
-                        ):
-                            self.application.transport_callback(
-                                "live_disconnected",
-                                session=self.session,
-                                reason=self.error or "Live session stopped",
-                            )
+                        self._tell_ended(self.error or "Live session stopped")
                     finally:
                         self.session = None
                         if client is not None and await self._cleanup_client(client):
@@ -403,15 +405,7 @@ class LiveSession:
         self.desired = False
         # The transport is ended even when the application cannot be told.
         try:
-            state = self.application.view()
-            if (
-                self.session is not None
-                and state["mode"] == "live"
-                and state["session"] == self.session
-            ):
-                self.application.transport_callback(
-                    "live_disconnected", session=self.session, reason="Explicit disconnect"
-                )
+            self._tell_ended("Explicit disconnect")
         finally:
             await self._end_transport()
 
